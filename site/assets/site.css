@@ -104,7 +104,6 @@ kbd{font-size:.8em;border:1px solid var(--border);border-radius:4px;padding:.05e
 .pager{display:flex;justify-content:space-between;flex-wrap:wrap;gap:1rem;margin-top:3.5rem;padding-top:1.25rem;border-top:1px solid var(--grid);font:.875rem var(--mono)}
 .home .pager{margin-top:0}
 .pager a{text-decoration:none}.pager [rel=next]{margin-left:auto}
-.edit{font-size:.85rem}.edit a{color:var(--quiet)}
 
 /* code colors, from the app's palette */
 .chroma :is(.nt,.na,.k,.kt,.kd){color:#7dd3fc}
