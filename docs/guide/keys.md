@@ -54,6 +54,12 @@ Select a pane and press `e` to edit its YAML, with a live preview above it.
 - Inside a `kql: |` block, comments start with `//`, not `#`. `ctrl+/` picks the right one.
 - A stat pane's change from the previous window isn't shown in the preview.
 
+### The whole file
+
+Press `d` to edit the whole dashboard file in the same editor, as written, comments and all. There's no preview: `ctrl+r` checks that the file loads, and `ctrl+s` saves it and redraws the dashboard. If the file changed while you were editing, the save is refused. `u` undoes a save.
+
+Connections from your `settings.yaml` ([shared connections](connections/README.md)) aren't shown, because they aren't in the dashboard file.
+
 ## Line chart
 
 | Key | What it does |
