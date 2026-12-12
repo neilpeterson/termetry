@@ -80,15 +80,19 @@ func edType(m *Model, s string) {
 	}
 }
 
-// TestEditorOpen (#181): e needs a selected pane, and shows its YAML as
-// written, comments and all, with a preview run.
+// TestEditorOpen (#181): e on a selected pane shows its YAML as written,
+// comments and all, with a preview run; the header hint names the scope.
 func TestEditorOpen(t *testing.T) {
 	m, _, _ := edModel(t)
-	key(m, "e")
-	if m.ed.open || !strings.Contains(plain(m), "select a pane to edit") {
-		t.Fatal("e without a selection says to select one")
+	key(m, ".") // the header's key hints
+	if !strings.Contains(plain(m), "e edit file") {
+		t.Error("with no selection the hint reads e edit file")
 	}
 	key(m, "]")
+	if !strings.Contains(plain(m), "e edit pane") {
+		t.Error("with a selection the hint reads e edit pane")
+	}
+	key(m, ".")
 	key(m, "e")
 	if !m.ed.open || m.ed.idx != 0 {
 		t.Fatal("e opens the editor on the selected pane")
@@ -189,14 +193,14 @@ func TestEditorSave(t *testing.T) {
 	}
 }
 
-// TestFileEditor (#250): ctrl+e opens the whole file as written, without a
+// TestFileEditor (#250): e with no pane selected opens the whole file as written, without a
 // selection; ctrl+r checks it, ctrl+s saves it whole as one history version,
 // a bad text or a change on disk is refused, and u undoes the save.
 func TestFileEditor(t *testing.T) {
 	m, path, st := edModel(t)
-	ctrl(m, tea.KeyCtrlE)
+	key(m, "e")
 	if !m.ed.open || !m.ed.whole {
-		t.Fatal("ctrl+e opens the file editor, with no pane selected")
+		t.Fatal("e opens the file editor, with no pane selected")
 	}
 	out := plain(m)
 	for _, s := range []string{"file · ed.yaml", "# ops dashboard", "# keep this comment", "ok · loads · 2 panes", "ctrl+r check · ctrl+s save · esc close"} {
@@ -251,7 +255,7 @@ func TestFileEditorCRLF(t *testing.T) {
 	m, path, _ := edModel(t)
 	crlf := strings.ReplaceAll(edFile, "\n", "\r\n")
 	os.WriteFile(path, []byte(crlf), 0o644)
-	ctrl(m, tea.KeyCtrlE)
+	key(m, "e")
 	m.ed.te.row, m.ed.te.col = 2, len("name: ed")
 	edType(m, "2")
 	ctrl(m, tea.KeyCtrlS)

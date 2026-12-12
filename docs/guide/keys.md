@@ -32,11 +32,11 @@ When a table, bar or text pane is selected, the scroll keys move its own rows.
 
 ## Query editor
 
-Select a pane and press `e` to edit its YAML, with a live preview above it.
+Select a pane and press `e` to edit its YAML, with a live preview above it. With no pane selected, `e` edits the [whole file](#the-whole-file).
 
 | Key | What it does |
 |---|---|
-| `e` | Open the editor |
+| `e` | Open the editor: on the selected pane, or with none selected on the whole file |
 | `ctrl+r` | Run it, without saving |
 | `ctrl+s` | Save this pane |
 | `ctrl+p`, click the preview | Move between the text and the preview |
@@ -56,7 +56,7 @@ Select a pane and press `e` to edit its YAML, with a live preview above it.
 
 ### The whole file
 
-Press `ctrl+e` to edit the whole dashboard file in the same editor, as written, comments and all. There's no preview: `ctrl+r` checks that the file loads, and `ctrl+s` saves it and redraws the dashboard. If the file changed while you were editing, the save is refused. `u` undoes a save.
+With no pane selected (`esc` clears a selection), press `e` to edit the whole dashboard file in the same editor, as written, comments and all. There's no preview: `ctrl+r` checks that the file loads, and `ctrl+s` saves it and redraws the dashboard. If the file changed while you were editing, the save is refused. `u` undoes a save.
 
 Connections from your `settings.yaml` ([shared connections](connections/README.md)) aren't shown, because they aren't in the dashboard file.
 

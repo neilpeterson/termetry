@@ -27,13 +27,13 @@ import (
 // ctrl+s writes just that pane back into the file (one history version);
 // esc closes, asking first when there are unsaved changes.
 //
-// `ctrl+e` (#250) opens the same editor on the whole file, as Grafana's dashboard
+// With no pane selected, `e` (#250) opens the same editor on the whole file, as Grafana's dashboard
 // settings show its JSON model: the text as written, checked with ctrl+r and
 // saved whole with ctrl+s. There is no preview: a save applies the dashboard.
 
 type editorState struct {
 	open    bool
-	whole   bool   // ctrl+e: the whole file (#250), not one pane
+	whole   bool   // e with no selection: the whole file (#250), not one pane
 	crlf    bool   // whole: the file's lines end in CRLF, and a save keeps it
 	panes   int    // whole: the panes in the last text that loaded
 	idx     int    // the pane being edited
@@ -85,13 +85,13 @@ type editorTickMsg struct{ gen int }
 // previewID is the preview's image id: apart from the panes' (their index).
 const previewID = 1 << 20
 
-// openEditor opens the editor on the selected pane.
+// openEditor opens the editor on the selected pane, or on the whole file
+// when no pane is selected (#250).
 func (m *Model) openEditor() tea.Cmd {
 	p := m.selectedPane()
 	switch {
 	case p == nil:
-		m.setNote("select a pane to edit ([ ] or click)")
-		return nil
+		return m.openFile()
 	case m.o.Path == "":
 		m.setNote("no dashboard file to edit")
 		return nil
@@ -355,7 +355,7 @@ func (m *Model) saveEditor() tea.Cmd {
 func (m *Model) saveFile(raw []byte) tea.Cmd {
 	ed := &m.ed
 	if newTextEdit(string(raw)).Value() != ed.base {
-		ed.err = fmt.Errorf("the file changed while you were editing: esc, then ctrl+e to start from the file")
+		ed.err = fmt.Errorf("the file changed while you were editing: esc, then e to start from the file")
 		return nil
 	}
 	out, d, err := m.editedDash()
