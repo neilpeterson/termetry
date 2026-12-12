@@ -30,9 +30,9 @@ var glyphs = map[rune][5]string{
 	'B': {"##.", "#.#", "##.", "#.#", "##."},
 }
 
-// split separates a formatted value into what's drawn big (the number and
+// Split separates a formatted value into what's drawn big (the number and
 // a k, M or B magnitude) and the unit drawn dim beside it.
-func split(s string) (num, unit string) {
+func Split(s string) (num, unit string) {
 	i := 0
 	for _, r := range s {
 		if _, ok := glyphs[r]; !ok {
@@ -43,8 +43,8 @@ func split(s string) (num, unit string) {
 	return s[:i], strings.TrimSpace(s[i:])
 }
 
-// bigWidth is the columns num takes in big digits (a column between glyphs).
-func bigWidth(num string) int {
+// BigWidth is the columns num takes in big digits (a column between glyphs).
+func BigWidth(num string) int {
 	w := 0
 	for i, r := range []rune(num) {
 		if i > 0 {
@@ -57,23 +57,23 @@ func bigWidth(num string) int {
 
 // fits reports whether v's big digits and unit fit in w columns.
 func fits(v Value, w int) bool {
-	num, unit := split(widgets.Format(v.Config, v.V))
+	num, unit := Split(widgets.Format(v.Config, v.V))
 	if !v.OK {
 		return true
 	}
 	if num == "" {
 		return false
 	}
-	need := bigWidth(num)
+	need := BigWidth(num)
 	if unit != "" {
 		need += 1 + render.Width(unit)
 	}
 	return need <= w
 }
 
-// drawBig draws num in big digits from (x, y), three rows tall: a vertical
+// DrawBig draws num in big digits from (x, y), three rows tall: a vertical
 // theme gradient, or flat in the warn or critical color at that level.
-func drawBig(c *render.Canvas, x, y int, num string, ctx widgets.DrawContext, l widgets.Level) {
+func DrawBig(c *render.Canvas, x, y int, num string, ctx widgets.DrawContext, l widgets.Level) {
 	flat, isFlat := widgets.LevelColor(l)
 	drawBigIn(c, x, y, num, func(row int) render.RGB {
 		if isFlat {

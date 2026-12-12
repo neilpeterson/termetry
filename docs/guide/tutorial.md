@@ -317,7 +317,7 @@ Leave the dashboard open, and open `first.yaml` in your editor beside it. Add th
 
 Save, and the pane appears. If you make a mistake, the last good version stays on screen and the header shows what's wrong.
 
-There are seven [pane types](panes/README.md). To arrange them, see [Layout](layout.md).
+There are eight [pane types](panes/README.md). To arrange them, see [Layout](layout.md).
 
 ## Edit dashboard (in app)
 

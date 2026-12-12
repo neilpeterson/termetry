@@ -20,6 +20,7 @@ import (
 	connsql "github.com/neilpeterson/termetry/internal/connect/sqlserver"
 	"github.com/neilpeterson/termetry/internal/widgets"
 	"github.com/neilpeterson/termetry/internal/widgets/bar"
+	"github.com/neilpeterson/termetry/internal/widgets/gauge"
 	"github.com/neilpeterson/termetry/internal/widgets/heatmap"
 	"github.com/neilpeterson/termetry/internal/widgets/line"
 	"github.com/neilpeterson/termetry/internal/widgets/pie"
@@ -30,7 +31,7 @@ import (
 
 // Types are the types of widget, in the order errors list them.
 func Types() []widgets.Type {
-	return []widgets.Type{line.Type, table.Type, stat.Type, bar.Type, pie.Type, heatmap.Type, text.Type}
+	return []widgets.Type{line.Type, table.Type, stat.Type, gauge.Type, bar.Type, pie.Type, heatmap.Type, text.Type}
 }
 
 // Connectors are the kinds of data source.
@@ -204,8 +205,8 @@ func fieldConfig(withMatch bool) obj {
 		"unit":        enum(config.Units),
 		"display":     enum(config.Displays),
 		"mapping":     enum(config.Mappings),
-		"displayName": obj{"type": "string", "description": "Replaces the name shown for the field; \"\" hides it. ${value} is a split value; ${param} parameters work. Today a stat tile's label reads it."},
-		"color":       obj{"enum": config.Colors, "description": "A fixed color: a palette color (blue, teal, violet, pink, lime, sky, purple, sand) or a status color (ok, info, warn, error). A stat pane's filled tiles (options.color: background) use it."},
+		"displayName": obj{"type": "string", "description": "Replaces the name shown for the field; \"\" hides it. ${value} is a split value; ${param} parameters work. A stat tile's label and a gauge's name read it."},
+		"color":       obj{"enum": config.Colors, "description": "A fixed color: a palette color (blue, teal, violet, pink, lime, sky, purple, sand) or a status color (ok, info, warn, error). A stat pane's filled tiles (options.color: background) and a gauge's arc use it."},
 		"decimals":    obj{"type": "integer", "minimum": 0, "maximum": config.MaxDecimals, "description": "Decimals to show; automatic when omitted."},
 		"min":         obj{"type": "number", "description": "Fixes the low end of a scale (a meter, a bar, a heatmap's colors); less than max."},
 		"max":         obj{"type": "number", "description": "Fixes the high end of a scale; automatic when omitted."},

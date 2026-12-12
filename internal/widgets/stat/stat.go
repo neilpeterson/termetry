@@ -264,14 +264,29 @@ func Reduced(r Reduce, agg string, vals []float64) (float64, bool) {
 	return out, true
 }
 
-// Values reads frames as tiles, largest first: every number field is one
-// (a split's fields by their label values; a logs time series with text
-// columns, one per combination of their values). from/to, when set, cut a
-// time series (a zoom preview from the parent window's data).
+// Values reads frames as tiles, largest first (see Read).
 func (p *Pane) Values(fs []frame.Frame, from, to time.Time) []Value {
+	out := Read(fs, p.spec.Fields, p.opt.Reduce, p.opt.Field, from, to)
+	sort.SliceStable(out, func(i, j int) bool {
+		a, b := out[i], out[j]
+		if a.OK != b.OK {
+			return a.OK
+		}
+		return a.OK && a.V > b.V
+	})
+	return out
+}
+
+// Read reads frames as values in the data's order, each reduced under r:
+// every number field is one (a split's fields by their label values; a
+// logs time series with text columns, one per combination of their
+// values). field, when set, pins one. from/to, when set, cut a time series
+// (a zoom preview from the parent window's data). The gauge reads the
+// same way.
+func Read(fs []frame.Frame, fields *config.Fields, r Reduce, field string, from, to time.Time) []Value {
 	var out []Value
 	for fi, f := range fs {
-		out = append(out, read(fi, f, p.spec.Fields, from, to)...)
+		out = append(out, read(fi, f, fields, from, to)...)
 	}
 	// labels that collide across queries get a number
 	seen := map[string]int{}
@@ -281,25 +296,18 @@ func (p *Pane) Values(fs []frame.Frame, from, to time.Time) []Value {
 			out[i].Label += fmt.Sprintf(" #%d", n)
 		}
 	}
-	if p.opt.Field != "" {
+	if field != "" {
 		var pinned []Value
 		for _, v := range out {
-			if v.Key == p.opt.Field || v.Label == p.opt.Field || strings.HasPrefix(v.Key, p.opt.Field+"\x00") {
+			if v.Key == field || v.Label == field || strings.HasPrefix(v.Key, field+"\x00") {
 				pinned = append(pinned, v)
 			}
 		}
 		out = pinned
 	}
 	for i := range out {
-		out[i].V, out[i].OK = Reduced(p.opt.Reduce, out[i].Agg, out[i].Vals)
+		out[i].V, out[i].OK = Reduced(r, out[i].Agg, out[i].Vals)
 	}
-	sort.SliceStable(out, func(i, j int) bool {
-		a, b := out[i], out[j]
-		if a.OK != b.OK {
-			return a.OK
-		}
-		return a.OK && a.V > b.V
-	})
 	return out
 }
 
@@ -550,7 +558,7 @@ func (p *Pane) Draw(c *render.Canvas, r render.Rect, ctx widgets.DrawContext) {
 		t := tiles[i]
 		t.H -= top - t.Y
 		t.Y = top
-		label := tileLabel(v, single)
+		label := TileLabel(v, single)
 		var d delta
 		if compare {
 			d = deltaOf(v, prev, span, ctx.Theme)
@@ -650,7 +658,7 @@ func (p *Pane) drawTile(c *render.Canvas, t render.Rect, v Value, label string, 
 	if !v.OK {
 		lvl = widgets.NoLevel
 	}
-	num, unit := split(widgets.Format(v.Config, v.V))
+	num, unit := Split(widgets.Format(v.Config, v.V))
 	if !v.OK {
 		num, unit = "–", ""
 	}
@@ -661,7 +669,7 @@ func (p *Pane) drawTile(c *render.Canvas, t render.Rect, v Value, label string, 
 			c.Text(center(render.Width(l)), y, l, labelCol, false)
 			y++
 		}
-		w := bigWidth(num)
+		w := BigWidth(num)
 		uw := 0
 		if unit != "" {
 			uw = 1 + render.Width(unit)
@@ -670,7 +678,7 @@ func (p *Pane) drawTile(c *render.Canvas, t render.Rect, v Value, label string, 
 		if fill != nil {
 			drawBigIn(c, x, y, num, func(int) render.RGB { return ink }, soft)
 		} else {
-			drawBig(c, x, y, num, ctx, lvl)
+			DrawBig(c, x, y, num, ctx, lvl)
 		}
 		if unit != "" {
 			c.Text(x+w+1, y+2, unit, unitCol, false)
@@ -736,11 +744,11 @@ func valueColor(ctx widgets.DrawContext, l widgets.Level) render.RGB {
 	return ctx.Theme.G.At(0.85)
 }
 
-// tileLabel is a tile's top line: the field's displayName when set ("" =
+// TileLabel is a tile's top line: the field's displayName when set ("" =
 // none, ${value} = the split value, #209); else none for a pane's only
 // tile, as Grafana's stat shows a lone value without a name; else the
 // field or split name.
-func tileLabel(v Value, single bool) string {
+func TileLabel(v Value, single bool) string {
 	if n := v.Config.DisplayName; n != nil {
 		return strings.ReplaceAll(*n, "${value}", v.Split)
 	}

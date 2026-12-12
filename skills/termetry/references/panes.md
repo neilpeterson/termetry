@@ -71,6 +71,45 @@ panes:
         | summarize availability = countif(ResponseCode < 500) * 1.0 / count()
 ```
 
+## gauge
+
+A value against its range, as Grafana's Gauge: a 270° arc from min to max, filled to the value, the value in the middle. Several values draw a gauge each, in a grid, in the data's order, each named above its arc.
+
+| Option | Values |
+|---|---|
+| `reduce` | As `stat`'s |
+| `field` | Show only this number field or split value |
+| `thresholdMarkers` | `true` (default): a thin band around the arc in the thresholds' colors (only with `thresholds`) |
+| `thresholdLabels` | `false` (default); `true` writes min, the thresholds and max around the arc |
+
+- Data as `stat`: a time series or a single row. Messages: `<n> rows; summarize to one row`.
+- The range: `fields` `min` and `max`; else 0–100 for `unit: percent` and 0–1 for `unit: ratio`; else the lowest and highest value loaded (Grafana's rule), so a value at the bottom of its range is an empty arc. For counts, set `min: 0` and a `max`.
+- With `thresholds`, the arc and value turn amber or red at warn or critical; else the theme's gradient, or the field's `color`.
+- `height: 14` or more for big digits; too small for an arc, each value is a meter row.
+
+```yaml
+name: vm
+connections:
+  azure:
+    type: azure
+panes:
+  - title: vm cpu
+    type: gauge
+    height: 14
+    fields:
+      defaults:
+        unit: percent
+        thresholds:
+          warn: 80
+          critical: 95
+    query:
+      connection: azure
+      kind: metrics
+      resource: /subscriptions/<subscription-id>/resourceGroups/<resource-group>/providers/Microsoft.Compute/virtualMachines/<vm>
+      metric: Percentage CPU
+      aggregation: avg
+```
+
 ## bar
 
 One horizontal bar per category.

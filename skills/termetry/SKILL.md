@@ -1,6 +1,6 @@
 ---
 name: termetry
-description: Write and edit termetry dashboards, the YAML files termetry renders as telemetry dashboards in the terminal (line, table, stat, bar, pie, heatmap and text panes over Azure Monitor metrics, Log Analytics KQL, GitHub issues, pull requests and Actions runs, SQL Server queries, and PromQL on Prometheus). Use when creating, changing, fixing or reviewing a termetry dashboard file, choosing a pane or query for it, when `termetry check` reports a problem, or when making pictures or scheduled snapshots of a dashboard (`termetry export`).
+description: Write and edit termetry dashboards, the YAML files termetry renders as telemetry dashboards in the terminal (line, table, stat, gauge, bar, pie, heatmap and text panes over Azure Monitor metrics, Log Analytics KQL, GitHub issues, pull requests and Actions runs, SQL Server queries, and PromQL on Prometheus). Use when creating, changing, fixing or reviewing a termetry dashboard file, choosing a pane or query for it, when `termetry check` reports a problem, or when making pictures or scheduled snapshots of a dashboard (`termetry export`).
 ---
 
 # termetry dashboards
@@ -45,7 +45,7 @@ connections:
     type: azure
 panes:
   - title: requests            # required, unique in the file
-    type: line                 # line, table, stat, bar, pie, heatmap, text
+    type: line                 # line, table, stat, gauge, bar, pie, heatmap, text
     width: 1/2                 # 1/4, 1/3, 1/2 (default), 2/3, 3/4, full
     query:
       connection: azure
@@ -72,7 +72,7 @@ panes:
 - A pane has `query:` or `queries:` (a list), not both; a `text` pane has neither.
 - Other pane keys: `subtitle` and `caption` (replace the border text; `""` hides it), `height` (rows, borders included), `theme`, `fields`, `options`.
 - Panes fill rows left to right in file order; `full` takes a row of its own; a row that isn't full stretches its panes.
-- Status colors (2xx green, 4xx amber, 5xx red) and threshold colors are fixed, and series take the next palette color; `theme` changes only the look. The one color a file sets is a field's `color` (`blue`, `teal`, `violet`, `pink`, `lime`, `sky`, `purple`, `sand`, `ok`, `info`, `warn`, `error`), for a stat pane's filled tiles.
+- Status colors (2xx green, 4xx amber, 5xx red) and threshold colors are fixed, and series take the next palette color; `theme` changes only the look. The one color a file sets is a field's `color` (`blue`, `teal`, `violet`, `pink`, `lime`, `sky`, `purple`, `sand`, `ok`, `info`, `warn`, `error`), for a stat pane's filled tiles or a gauge's arc.
 - `cache: false` on a connection (any type) keeps its results off disk; suggest it when the user says a source is sensitive. `true` is the default, and only `true` or `false` is allowed.
 - `parameters:` make one file serve several environments: `${env}` in queries, connection settings and titles, or as a query's `connection` to switch between whole connections. See [references/azure.md](references/azure.md#parameters).
 
@@ -83,6 +83,7 @@ panes:
 | How does it move over time? | `line` | Time series: a metric (with an optional `split`), or KQL binned by `_grain` |
 | What happened, row by row? | `table` | One query's rows |
 | What's the number right now / over the range? | `stat` | A time series or a single row (`summarize` to one row) |
+| How close is it to its limit (CPU of 100%, disk of its size)? | `gauge` | Same as `stat`; set `unit: percent` or `min`/`max` |
 | Which categories are biggest? | `bar` | A table (text column + number column) or a split time series |
 | What share is each part? | `pie` | Same as `bar`; no negative values |
 | How is it distributed over time (latency)? | `heatmap` | KQL: time by `_grain`, a bucket, a count |

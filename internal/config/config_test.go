@@ -56,7 +56,7 @@ func TestErrors(t *testing.T) {
 		"unknown key":       {"name: x\npanes: []\ncolor: red\n", "line 3"},
 		"bad range":         {"name: x\nrange: 2h\npanes:\n- {title: a, type: table, query: {kind: logs, resource: " + res + ", kql: T}}\n", "range"},
 		"no query":          {"name: x\npanes:\n- {title: a, type: line}\n", "query is required"},
-		"bad type":          {"name: x\npanes:\n- {title: a, type: gauge, query: {kind: logs, resource: " + res + ", kql: T}}\n", "use one of line, table"},
+		"bad type":          {"name: x\npanes:\n- {title: a, type: radar, query: {kind: logs, resource: " + res + ", kql: T}}\n", "use one of line, table"},
 		"bad agg":           {"name: x\npanes:\n- {title: a, type: line, query: {kind: metrics, resource: " + res + ", metric: M, aggregation: total}}\n", "aggregation"},
 		"old bad agg":       {"name: x\npanes:\n- {title: a, type: line, metric: {resource: " + res + ", name: M, aggregation: total}}\n", "aggregation"},
 		"short height":      {"name: x\npanes:\n- {title: a, type: table, height: 5, query: {kind: logs, resource: " + res + ", kql: T}}\n", "height"},
