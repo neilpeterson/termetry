@@ -144,7 +144,7 @@ func (m *Model) key(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 		return m, nil
 	case "p":
 		return m, m.openParams()
-	case "e": // the query editor (#181)
+	case "e": // the query editor (#181): the selected pane, else the whole file (#250)
 		return m, m.openEditor()
 	case "t": // the theme (c before #111)
 		m.cycleTheme()

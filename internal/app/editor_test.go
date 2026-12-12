@@ -80,15 +80,19 @@ func edType(m *Model, s string) {
 	}
 }
 
-// TestEditorOpen (#181): e needs a selected pane, and shows its YAML as
-// written, comments and all, with a preview run.
+// TestEditorOpen (#181): e on a selected pane shows its YAML as written,
+// comments and all, with a preview run; the header hint names the scope.
 func TestEditorOpen(t *testing.T) {
 	m, _, _ := edModel(t)
-	key(m, "e")
-	if m.ed.open || !strings.Contains(plain(m), "select a pane to edit") {
-		t.Fatal("e without a selection says to select one")
+	key(m, ".") // the header's key hints
+	if !strings.Contains(plain(m), "e edit file") {
+		t.Error("with no selection the hint reads e edit file")
 	}
 	key(m, "]")
+	if !strings.Contains(plain(m), "e edit pane") {
+		t.Error("with a selection the hint reads e edit pane")
+	}
+	key(m, ".")
 	key(m, "e")
 	if !m.ed.open || m.ed.idx != 0 {
 		t.Fatal("e opens the editor on the selected pane")
@@ -186,6 +190,77 @@ func TestEditorSave(t *testing.T) {
 	key(m, "u")
 	if got, _ := os.ReadFile(path); string(got) != edFile {
 		t.Errorf("u restores the file before the edit:\n%s", got)
+	}
+}
+
+// TestFileEditor (#250): e with no pane selected opens the whole file as written, without a
+// selection; ctrl+r checks it, ctrl+s saves it whole as one history version,
+// a bad text or a change on disk is refused, and u undoes the save.
+func TestFileEditor(t *testing.T) {
+	m, path, st := edModel(t)
+	key(m, "e")
+	if !m.ed.open || !m.ed.whole {
+		t.Fatal("e opens the file editor, with no pane selected")
+	}
+	out := plain(m)
+	for _, s := range []string{"file · ed.yaml", "# ops dashboard", "# keep this comment", "ok · loads · 2 panes", "ctrl+r check · ctrl+s save · esc close"} {
+		if !strings.Contains(out, s) {
+			t.Errorf("file editor lacks %q\n%s", s, out)
+		}
+	}
+	// a change that doesn't load is shown, and not saved
+	m.ed.te.row, m.ed.te.col = 3, len("range: 1h")
+	edType(m, "\ncolour: red")
+	ctrl(m, tea.KeyCtrlS)
+	if b, _ := os.ReadFile(path); string(b) != edFile || m.ed.err == nil || !strings.Contains(plain(m), "colour") {
+		t.Fatalf("a bad file: %v", m.ed.err)
+	}
+	for range len("colour: red") + 1 { // take the line back out
+		ctrl(m, tea.KeyBackspace)
+	}
+	m.ed.te.row, m.ed.te.col = 2, len("name: ed")
+	edType(m, "2")
+	ctrl(m, tea.KeyCtrlS)
+	b, _ := os.ReadFile(path)
+	if want := strings.Replace(edFile, "name: ed\n", "name: ed2\n", 1); string(b) != want {
+		t.Fatalf("saved file:\n%s", b)
+	}
+	if m.ed.dirty || m.dash.Name != "ed2" || !strings.Contains(plain(m), "saved the file") {
+		t.Errorf("after save: dirty %v, name %q", m.ed.dirty, m.dash.Name)
+	}
+	if vs, _, _ := st.List(path); len(vs) != 2 || vs[0].Who != history.ByEditor || vs[0].Summary != "edited the file" {
+		t.Errorf("history: %+v", vs)
+	}
+	// someone else changes the file: the save is refused
+	os.WriteFile(path, []byte(strings.Replace(string(b), "range: 1h", "range: 4h", 1)), 0o644)
+	edType(m, "!")
+	ctrl(m, tea.KeyCtrlS)
+	if b2, _ := os.ReadFile(path); !strings.Contains(string(b2), "range: 4h") || m.ed.err == nil || !strings.Contains(m.ed.err.Error(), "the file changed") {
+		t.Errorf("a change on disk: %v", m.ed.err)
+	}
+	key(m, "esc")
+	key(m, "y")
+	if m.ed.open {
+		t.Fatal("esc, y closes")
+	}
+	os.WriteFile(path, b, 0o644)
+	key(m, "u")
+	if got, _ := os.ReadFile(path); string(got) != edFile {
+		t.Errorf("u restores the file before the edit:\n%s", got)
+	}
+}
+
+// TestFileEditorCRLF: a CRLF file is saved with CRLF.
+func TestFileEditorCRLF(t *testing.T) {
+	m, path, _ := edModel(t)
+	crlf := strings.ReplaceAll(edFile, "\n", "\r\n")
+	os.WriteFile(path, []byte(crlf), 0o644)
+	key(m, "e")
+	m.ed.te.row, m.ed.te.col = 2, len("name: ed")
+	edType(m, "2")
+	ctrl(m, tea.KeyCtrlS)
+	if b, _ := os.ReadFile(path); string(b) != strings.Replace(crlf, "name: ed\r\n", "name: ed2\r\n", 1) {
+		t.Errorf("CRLF save: %v\n%q", m.ed.err, b)
 	}
 }
 

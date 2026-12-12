@@ -47,7 +47,7 @@ Smooth line charts with a gradient fill that fades into the background, a hairli
 
 ### Edit
 
-- **Query editor:** `e` opens the selected pane's YAML beside a live preview. `ctrl+r` runs it without touching the file; `ctrl+s` saves just that pane, comments and all.
+- **Query editor:** `e` opens the selected pane's YAML beside a live preview. `ctrl+r` runs it without touching the file; `ctrl+s` saves just that pane, comments and all. With no pane selected, `e` opens the whole file the same way.
 - **Hot reload:** edit the file in any editor (`termetry edit <name>`), and the open dashboard reloads on save. A save that leaves the file invalid keeps the last good dashboard on screen and shows the error.
 - **History:** every change is a version. `u` `U` undo and redo, `h` goes back to any earlier one, up to 200 per dashboard.
 - **Dashboard picker:** `l` switches dashboards (type to filter); plain `termetry` starts there.
@@ -146,7 +146,7 @@ The most-used keys. Press `?` in termetry, or see [the key guide](docs/guide/key
 | drag, `esc` | Zoom every pane to a window; step back out |
 | hover, `i` | Crosshair and exact values; `i` turns them off |
 | click, `]` `[`, `enter` | Select a pane; open it full screen (`esc` backs out) |
-| `e` | Edit the selected pane beside a live preview (`ctrl+r` runs, `ctrl+s` saves) |
+| `e` | Edit the selected pane beside a live preview, or with none selected the whole file (`ctrl+r` runs, `ctrl+s` saves) |
 | `u` `U`, `h` | Undo / redo a change; history |
 | `l` | Switch dashboards |
 | `q` | Quit (`esc` never quits) |

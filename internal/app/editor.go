@@ -1,9 +1,11 @@
 package app
 
 import (
+	"bytes"
 	"context"
 	"fmt"
 	"os"
+	"path/filepath"
 	"strings"
 	"sync"
 	"time"
@@ -24,9 +26,16 @@ import (
 // file has it, beside a live preview. ctrl+r previews without writing;
 // ctrl+s writes just that pane back into the file (one history version);
 // esc closes, asking first when there are unsaved changes.
+//
+// With no pane selected, `e` (#250) opens the same editor on the whole file, as Grafana's dashboard
+// settings show its JSON model: the text as written, checked with ctrl+r and
+// saved whole with ctrl+s. There is no preview: a save applies the dashboard.
 
 type editorState struct {
 	open    bool
+	whole   bool   // e with no selection: the whole file (#250), not one pane
+	crlf    bool   // whole: the file's lines end in CRLF, and a save keeps it
+	panes   int    // whole: the panes in the last text that loaded
 	idx     int    // the pane being edited
 	title   string // its title when opened
 	base    string // its text in the file when opened (or last saved)
@@ -76,13 +85,13 @@ type editorTickMsg struct{ gen int }
 // previewID is the preview's image id: apart from the panes' (their index).
 const previewID = 1 << 20
 
-// openEditor opens the editor on the selected pane.
+// openEditor opens the editor on the selected pane, or on the whole file
+// when no pane is selected (#250).
 func (m *Model) openEditor() tea.Cmd {
 	p := m.selectedPane()
 	switch {
 	case p == nil:
-		m.setNote("select a pane to edit ([ ] or click)")
-		return nil
+		return m.openFile()
 	case m.o.Path == "":
 		m.setNote("no dashboard file to edit")
 		return nil
@@ -98,6 +107,23 @@ func (m *Model) openEditor() tea.Cmd {
 		return nil
 	}
 	m.ed = editorState{open: true, idx: m.sel.pos, title: p.spec.Title, base: text, te: newTextEdit(text)}
+	return m.runEditor()
+}
+
+// openFile opens the editor on the whole dashboard file (#250).
+func (m *Model) openFile() tea.Cmd {
+	if m.o.Path == "" {
+		m.setNote("no dashboard file to edit")
+		return nil
+	}
+	raw, err := m.readDash()
+	if err != nil {
+		m.setNote("can't read the file: " + err.Error())
+		return nil
+	}
+	te := newTextEdit(string(raw))
+	m.ed = editorState{open: true, whole: true, crlf: bytes.Contains(raw, []byte("\r\n")),
+		title: filepath.Base(m.o.Path), base: te.Value(), te: te}
 	return m.runEditor()
 }
 
@@ -118,13 +144,20 @@ func (m *Model) writeDash(raw []byte) error {
 // editedDash is the file with the editor's text in place of the pane,
 // parsed and validated the way a save would be.
 func (m *Model) editedDash() ([]byte, *config.Dashboard, error) {
-	raw, err := m.readDash()
-	if err != nil {
-		return nil, nil, err
-	}
-	out, err := config.SplicePane(raw, m.ed.idx, m.ed.te.Value())
-	if err != nil {
-		return nil, nil, err
+	var out []byte
+	if m.ed.whole {
+		out = []byte(m.ed.te.Value())
+		if m.ed.crlf {
+			out = bytes.ReplaceAll(out, []byte("\n"), []byte("\r\n"))
+		}
+	} else {
+		raw, err := m.readDash()
+		if err != nil {
+			return nil, nil, err
+		}
+		if out, err = config.SplicePane(raw, m.ed.idx, m.ed.te.Value()); err != nil {
+			return nil, nil, err
+		}
 	}
 	d, err := config.Parse(out)
 	if err != nil {
@@ -145,6 +178,10 @@ func (m *Model) runEditor() tea.Cmd {
 	}
 	if err != nil {
 		ed.err = err
+		return nil
+	}
+	if ed.whole { // the file loads: nothing to fetch, the dashboard behind is its preview
+		ed.err, ed.ran, ed.panes = nil, true, len(d.Panes)
 		return nil
 	}
 	if ed.idx >= len(d.Panes) {
@@ -282,6 +319,9 @@ func (m *Model) saveEditor() tea.Cmd {
 		ed.err = err
 		return nil
 	}
+	if ed.whole {
+		return m.saveFile(raw)
+	}
 	if cur, err := config.PaneText(raw, ed.idx); err != nil || cur != ed.base {
 		ed.err = fmt.Errorf("this pane changed in the file while you were editing: esc, then e to start from the file")
 		return nil
@@ -310,6 +350,34 @@ func (m *Model) saveEditor() tea.Cmd {
 	return tea.Batch(m.apply(d), m.runEditor())
 }
 
+// saveFile writes the whole text (#250), refusing when the file changed since
+// the editor opened (or last saved) and when the text doesn't load.
+func (m *Model) saveFile(raw []byte) tea.Cmd {
+	ed := &m.ed
+	if newTextEdit(string(raw)).Value() != ed.base {
+		ed.err = fmt.Errorf("the file changed while you were editing: esc, then e to start from the file")
+		return nil
+	}
+	out, d, err := m.editedDash()
+	if err != nil {
+		ed.err = err
+		return nil
+	}
+	if err := m.writeDash(out); err != nil {
+		ed.err = err
+		return nil
+	}
+	note := "saved the file (u undoes)"
+	if m.o.History != nil {
+		if _, _, err := m.o.History.SaveBytes(m.o.Path, out, history.ByEditor, "edited the file"); err != nil {
+			note = "saved the file, but its history failed: " + err.Error()
+		}
+	}
+	ed.base, ed.dirty = ed.te.Value(), false
+	m.setNote(note)
+	return tea.Batch(m.apply(d), m.runEditor())
+}
+
 // drawEditor draws the editor over the pane area: the preview above, the
 // text below. It returns the area it covers.
 func (m *Model) drawEditor(c *render.Canvas, view render.Rect) render.Rect {
@@ -323,10 +391,16 @@ func (m *Model) drawEditor(c *render.Canvas, view render.Rect) render.Rect {
 			c.Set(x, y, ' ', render.Text, false)
 		}
 	}
-	th := m.themeFor(ed.idx)
-	prevH := max(10, view.H*2/5)
+	th := m.baseTheme()
+	prevH := 0
+	if !ed.whole {
+		th = m.themeFor(ed.idx)
+		prevH = max(10, view.H*2/5)
+	}
 	pr := render.Rect{X: view.X, Y: view.Y, W: view.W, H: prevH}
-	if p := ed.preview; p != nil {
+	if ed.whole {
+		pr = render.Rect{}
+	} else if p := ed.preview; p != nil {
 		var loading time.Duration
 		if !ed.started.IsZero() {
 			loading = max(time.Millisecond, m.o.Now().Sub(ed.started))
@@ -348,11 +422,17 @@ func (m *Model) drawEditor(c *render.Canvas, view render.Rect) render.Rect {
 	}
 	c.Frame(er, edge)
 	title := " edit · " + ed.title + " "
+	if ed.whole {
+		title = " file · " + ed.title + " "
+	}
 	if ed.dirty {
 		title += "● "
 	}
 	c.Text(er.X+2, er.Y, render.Clip(title, er.W-4), render.Title, true)
 	foot := " ctrl+r run · ctrl+s save · ctrl+p results · esc close "
+	if ed.whole {
+		foot = " ctrl+r check · ctrl+s save · esc close "
+	}
 	if ed.onPreview {
 		foot = " "
 		if ed.preview != nil {
@@ -400,6 +480,12 @@ func (m *Model) editorStatus(w int) []statusLine {
 			out = append(out, statusLine{l, render.StatusError, i == 0})
 		}
 		return out
+	}
+	if ed.whole {
+		if !ed.ran {
+			return []statusLine{{"ctrl+r checks the file", render.Dim, false}}
+		}
+		return []statusLine{{fmt.Sprintf("ok · loads · %d %s", ed.panes, map[bool]string{true: "pane", false: "panes"}[ed.panes == 1]), render.StatusOK, true}}
 	}
 	if !ed.ran {
 		if ed.started.IsZero() {
