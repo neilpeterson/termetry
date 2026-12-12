@@ -9,7 +9,7 @@ termetry only reads, whatever your role allows. Every web request must match a l
 
 For GitHub, that leaves only `GET` requests for searches and Actions runs. For Prometheus, only `GET` queries (`/api/v1/query` and `/api/v1/query_range`) on the connection's own server.
 
-A dashboard file can't change this: it has no commands in it. It does name the hosts some sources read from (a Prometheus `url`, a GitHub Enterprise `host`, a SQL `server`), so open files from people you trust. termetry writes only its own files, which are dashboards, their history, cached results and the audit log.
+A dashboard file can't change this: it has no commands in it. It does name the hosts some sources read from (a Prometheus `url`, a GitHub Enterprise `host`, a SQL `server`), so open files from people you trust. termetry writes only its own files, which are dashboards, their history, cached results, the audit log and the pictures you export.
 
 As a backstop, sign in with an identity that can only read.
 
@@ -65,6 +65,12 @@ Whatever termetry draws, from a log row, an issue title or a dashboard file, is 
 ## Links
 
 termetry never opens links itself. Your terminal does, when you click one in a text pane. Only `https:` links work, and each shows where it goes.
+
+## Exported pictures
+
+A picture you export (`x`, or `termetry export`) shows what the pane shows, resource names and values included. It's saved on your disk or copied to your clipboard, and goes nowhere else until you share it. A saved file never replaces another, and `termetry export -o` never writes through a link.
+
+To copy a picture, termetry runs your system's clipboard tool (`osascript`, `wl-copy`, `xclip` or PowerShell) with fixed arguments. The picture goes to it as a file termetry just wrote, or on its input, so nothing from a dashboard reaches its command line.
 
 ## Cached data
 

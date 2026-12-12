@@ -5,6 +5,7 @@ import (
 	"strings"
 
 	"github.com/neilpeterson/termetry/internal/config"
+	"github.com/neilpeterson/termetry/internal/picture"
 )
 
 // The landing page's picture: one terminal window split in two, a dashboard
@@ -27,8 +28,8 @@ func window(demo []byte) ([]byte, error) {
 	if err != nil {
 		return nil, err
 	}
-	s.split(agentPane())
-	return s.inWindow("~/dashboards"), nil
+	split(s, agentPane())
+	return inWindow(s, "~/dashboards"), nil
 }
 
 // The agent's colors, as Claude Code shows them.
@@ -44,26 +45,20 @@ const (
 
 // agentPane is Claude Code building the dashboard with someone. The lines it
 // adds are the demo's, so the two sides agree.
-func agentPane() *screen {
-	s := &screen{w: agentCols, h: windowRows, cells: make([][]cell, windowRows)}
-	for y := range s.cells {
-		s.cells[y] = make([]cell, agentCols)
-		for x := range s.cells[y] {
-			s.cells[y][x].ch = ' '
-		}
-	}
+func agentPane() *picture.Screen {
+	s := picture.New(agentCols, windowRows)
 	y := 1
 	put := func(x int, text, fg string, bold bool) int {
 		for _, r := range text {
-			c := s.at(x, y)
-			c.ch, c.fg, c.bold = r, fg, bold
+			c := s.At(x, y)
+			c.Ch, c.Fg, c.Bold = r, fg, bold
 			x++
 		}
 		return x
 	}
 	fill := func(x int, bg string) {
 		for ; x < agentCols-1; x++ {
-			s.at(x, y).bg = bg
+			s.At(x, y).Bg = bg
 		}
 	}
 	tool := func(name, arg string) {
@@ -156,32 +151,32 @@ func agentPane() *screen {
 
 // split puts a second pane to the right of the screen, after a divider. Its
 // empty background is the screen's.
-func (s *screen) split(right *screen) {
-	bg, dim := s.at(0, 0).bg, "#3a3f52"
-	for y := range s.cells {
-		s.cells[y] = append(s.cells[y], cell{ch: '│', fg: dim, bg: bg})
-		for _, c := range right.cells[y] {
-			if c.bg == "" {
-				c.bg = bg
+func split(s, right *picture.Screen) {
+	bg, dim := s.At(0, 0).Bg, "#3a3f52"
+	for y := range s.Cells {
+		s.Cells[y] = append(s.Cells[y], picture.Cell{Ch: '│', Fg: dim, Bg: bg})
+		for _, c := range right.Cells[y] {
+			if c.Bg == "" {
+				c.Bg = bg
 			}
-			s.cells[y] = append(s.cells[y], c)
+			s.Cells[y] = append(s.Cells[y], c)
 		}
 	}
-	s.w += 1 + right.w
+	s.W += 1 + right.W
 }
 
 // inWindow draws the whole screen inside a terminal window with a title.
-func (s *screen) inWindow(title string) []byte {
+func inWindow(s *picture.Screen, title string) []byte {
 	const bar = 38
-	W, H := s.w*cellW+2*pad, s.h*cellH+2*pad+bar
+	W, H := s.W*picture.CellW+2*picture.Pad, s.H*picture.CellH+2*picture.Pad+bar
 	var b strings.Builder
-	fmt.Fprintf(&b, `<svg xmlns="http://www.w3.org/2000/svg" width="%d" height="%d" viewBox="0 0 %d %d" font-family="%s" font-size="14">`, W, H, W, H, mono)
-	fmt.Fprintf(&b, `<rect x=".5" y=".5" width="%d" height="%d" rx="12" fill="%s"/>`, W-1, H-1, s.at(0, 0).bg)
+	fmt.Fprintf(&b, `<svg xmlns="http://www.w3.org/2000/svg" width="%d" height="%d" viewBox="0 0 %d %d" font-family="%s" font-size="14">`, W, H, W, H, picture.Mono)
+	fmt.Fprintf(&b, `<rect x=".5" y=".5" width="%d" height="%d" rx="12" fill="%s"/>`, W-1, H-1, s.At(0, 0).Bg)
 	for i, c := range []string{"#ff5f57", "#febc2e", "#28c840"} {
 		fmt.Fprintf(&b, `<circle cx="%d" cy="19" r="6" fill="%s"/>`, 22+20*i, c)
 	}
 	fmt.Fprintf(&b, `<text x="%d" y="24" text-anchor="middle" fill="%s">%s</text><path d="M1 %d.5H%d" stroke="#262a38"/>`, W/2, agentDim, title, bar-1, W-1)
-	b.WriteString(strings.Replace(string(s.svgRows(0, s.h)), "<svg ", fmt.Sprintf(`<svg y="%d" `, bar), 1))
+	b.WriteString(strings.Replace(string(s.SVGRows(0, s.H)), "<svg ", fmt.Sprintf(`<svg y="%d" `, bar), 1))
 	// last, so the screen's background doesn't cover it
 	fmt.Fprintf(&b, `<rect x=".5" y=".5" width="%d" height="%d" rx="12" fill="none" stroke="#3a3f52"/></svg>`+"\n", W-1, H-1)
 	return []byte(b.String())

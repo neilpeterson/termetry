@@ -8,6 +8,7 @@ import (
 	"time"
 
 	tea "github.com/charmbracelet/bubbletea"
+	"github.com/neilpeterson/termetry/internal/clipboard"
 	"github.com/neilpeterson/termetry/internal/config"
 	"github.com/neilpeterson/termetry/internal/connect"
 	"github.com/neilpeterson/termetry/internal/data"
@@ -52,6 +53,10 @@ type Options struct {
 	// Folder is the one folder Dashboards lists ("" = all termetry
 	// searches), for saying it has none (#224).
 	Folder string
+	// Downloads is where exports are saved ("" = DownloadsDir()), and Copy
+	// puts a PNG on the clipboard (nil = clipboard.CopyPNG) (#286).
+	Downloads string
+	Copy      func([]byte) error
 }
 
 // demoRefresh is how often demo mode refreshes, so it looks alive.
@@ -112,6 +117,9 @@ type Model struct {
 	frame  frameInfo
 	canvas *render.Canvas
 	ed     editorState // the query editor (#181)
+	exp    exportState // the export menu (#286)
+	// shotAll: View draws every pane, for a picture (#286)
+	shotAll bool
 }
 
 type selection struct {
@@ -161,6 +169,12 @@ func New(o Options) *Model {
 	}
 	if o.Pixels == nil {
 		o.Pixels = pixels.New(false, 0, 0)
+	}
+	if o.Downloads == "" {
+		o.Downloads = DownloadsDir()
+	}
+	if o.Copy == nil {
+		o.Copy = clipboard.CopyPNG
 	}
 	if o.Demo != nil {
 		o.Loader.Every = demoRefresh // demo data changes every refresh

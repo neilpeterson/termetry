@@ -18,6 +18,7 @@ import (
 	"github.com/neilpeterson/termetry/internal/connect/demo"
 	"github.com/neilpeterson/termetry/internal/data"
 	"github.com/neilpeterson/termetry/internal/history"
+	"github.com/neilpeterson/termetry/internal/picture"
 	"github.com/neilpeterson/termetry/internal/render"
 	"github.com/neilpeterson/termetry/internal/render/pixels"
 	"github.com/neilpeterson/termetry/internal/theme"
@@ -65,7 +66,7 @@ func generate(root string) error {
 		if w := wide[ex.slug]; w > 0 {
 			cols = w
 		}
-		svg, err := picture(ex.yaml, cols, exampleRows(ex.dash), true)
+		svg, err := shot(ex.yaml, cols, exampleRows(ex.dash), true)
 		if err != nil {
 			return fmt.Errorf("%s: %q: %w", ex.file, ex.dash.Name, err)
 		}
@@ -157,13 +158,9 @@ func exampleRows(d *config.Dashboard) int {
 	return max(18, total+row) // the smallest screen termetry draws
 }
 
-// The size of a terminal cell in a picture. Charts are drawn at twice it, so
-// they stay sharp.
-const cellW, cellH = 9, 19
-
-// picture draws a dashboard on demo data, as a terminal with Kitty graphics
+// shot draws a dashboard on demo data, as a terminal with Kitty graphics
 // shows it, and returns it as an SVG. crop leaves out the header.
-func picture(raw []byte, cols, rows int, crop bool) ([]byte, error) {
+func shot(raw []byte, cols, rows int, crop bool) ([]byte, error) {
 	d, err := config.Parse(raw)
 	if err != nil {
 		return nil, err
@@ -172,48 +169,30 @@ func picture(raw []byte, cols, rows int, crop bool) ([]byte, error) {
 	if err != nil {
 		return nil, err
 	}
-	return s.svg(crop), nil
+	return s.SVG(crop), nil
 }
 
 // draw opens a dashboard on demo data and returns its screen.
-func draw(d *config.Dashboard, cols, rows int) (*screen, error) {
+func draw(d *config.Dashboard, cols, rows int) (*picture.Screen, error) {
 	now := func() time.Time { return shotNow }
 	conn := demo.New()
 	conn.Now = now
 	m := app.New(app.Options{
 		Path: "picture.yaml", Dashboard: d, Demo: conn, Loader: data.NewLoader(""),
 		Range: "4h", History: history.Memory(), Now: now,
-		Pixels: pixels.New(true, cellW*2, cellH*2), // no Send: charts draw inline
+		Pixels: pixels.New(true, picture.CellW*2, picture.CellH*2), // no Send: charts draw inline
 	})
 	m.Update(tea.WindowSizeMsg{Width: cols, Height: rows})
-	// r loads every pane; Init would also start the refresh timer.
-	_, cmd := m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("r")})
-	settle(m, cmd)
+	m.LoadAll()
 	m.View() // queues the images
-	s, err := parse(m.View(), cols, rows)
+	s, err := picture.Parse(m.View(), cols, rows)
 	if err != nil {
 		return nil, err
 	}
-	if txt := s.plain(); strings.Contains(txt, "can't show this data") || strings.Contains(txt, "loading ") || strings.Contains(txt, "too small") {
+	if txt := s.Plain(); strings.Contains(txt, "can't show this data") || strings.Contains(txt, "loading ") || strings.Contains(txt, "too small") {
 		return nil, fmt.Errorf("a pane didn't draw:\n%s", txt)
 	}
 	return s, nil
-}
-
-// settle runs what cmd starts and feeds the data back in. Timers are never run.
-func settle(m *app.Model, cmd tea.Cmd) {
-	if cmd == nil {
-		return
-	}
-	switch msg := cmd().(type) {
-	case tea.BatchMsg:
-		for _, c := range msg {
-			settle(m, c)
-		}
-	case data.Msg:
-		_, next := m.Update(msg)
-		settle(m, next)
-	}
 }
 
 // writeThemes writes the themes and fixed colors as CSS, so the site's

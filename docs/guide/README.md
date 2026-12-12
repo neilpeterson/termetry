@@ -8,6 +8,7 @@ termetry draws telemetry dashboards in the terminal from YAML files.
 - [Commands](commands.md): every command and flag.
 - [Keys](keys.md): every key.
 - [With an AI agent](agent.md): have an agent write dashboards with you.
+- [Export pictures](export.md): copy or save a dashboard or pane as PNG or SVG, from the app or on a schedule.
 
 **Writing dashboards**
 

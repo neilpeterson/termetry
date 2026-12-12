@@ -5,6 +5,7 @@
 //	termetry list [folder]       the dashboards termetry finds, or a folder's
 //	termetry validate <name>     check a file; non-zero exit on errors
 //	termetry check <name>        run its queries; report what each pane would show
+//	termetry export <name>       draw it, or one pane, as a PNG or SVG
 //	termetry skills [install]    the agent skill: show it, or write it for your AI agent
 //	termetry new [-from <sample>] <name>  write a starter dashboard here
 //	termetry edit <name>         open the file in $EDITOR
@@ -70,6 +71,8 @@ const usage = `usage:
   termetry validate <name or path>  check a dashboard file (non-zero exit on errors)
   termetry check [-range r] [-param n=v] [-json] [-strict] <name or path>
                                     run its queries and report what each pane would show
+  termetry export [-pane t] [-o file.png|.svg] [-demo] <name or path>
+                                    draw the dashboard, or one pane, as a picture
   termetry skills [install [-dir d]]  show the AI agent skill, or install it for your agent
   termetry new [-from <sample>] <name>  write a starter dashboard in this folder
   termetry edit <name or path>      open a dashboard file in $EDITOR
@@ -200,6 +203,8 @@ func run(args []string, stdout, stderr io.Writer) int {
 		return newCommand(rest[1:], stdout, stderr)
 	case "check":
 		return checkCommand(rest[1:], stdout, stderr)
+	case "export":
+		return exportCommand(rest[1:], stdout, stderr)
 	case "skills":
 		return skillsCommand(rest[1:], stdout, stderr)
 	case "edit":
@@ -242,7 +247,7 @@ func run(args []string, stdout, stderr io.Writer) int {
 
 // commands are the words that aren't a dashboard's name.
 var commands = map[string]bool{
-	"help": true, "version": true, "list": true, "validate": true, "new": true, "check": true,
+	"help": true, "version": true, "list": true, "validate": true, "new": true, "check": true, "export": true,
 	"skills": true, "edit": true, "audit": true, "cache": true, "demo": true,
 }
 

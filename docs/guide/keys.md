@@ -60,6 +60,20 @@ With no pane selected (`esc` clears a selection), press `e` to edit the whole da
 
 Connections from your `settings.yaml` ([shared connections](connections/README.md)) aren't shown, because they aren't in the dashboard file.
 
+## Export
+
+Press `x` to make a picture of the selected pane, or with no pane selected the whole dashboard. It shows what's on screen (theme, zoom, sort), and charts are drawn as images even when your terminal draws them as text.
+
+| Key | What it does |
+|---|---|
+| `x` | Open the export menu |
+| `c` | Copy a PNG to the clipboard |
+| `p` | Save a PNG in your Downloads folder |
+| `s` | Save an SVG in your Downloads folder |
+| `esc` | Close the menu |
+
+Files are named for the dashboard, the pane and the time, and never replace another file. Copying uses your system's clipboard tool. See [Export pictures](export.md), including how to take snapshots from a script.
+
 ## Line chart
 
 | Key | What it does |
