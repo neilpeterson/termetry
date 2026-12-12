@@ -27,4 +27,6 @@ Ask for what you want:
 
 The skill teaches the agent the file format, how to write queries that chart well, and to run `termetry check` after each edit, so it sees real results instead of guessing.
 
+The skill also knows [`termetry export`](export.md): an agent can look at a picture of a pane it changed, or set up a schedule (cron, a CI workflow) that saves a snapshot of a dashboard every morning.
+
 termetry itself only reads. What else your agent can run is up to its own permissions.

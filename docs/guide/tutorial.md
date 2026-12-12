@@ -510,6 +510,23 @@ The time range carries over when you switch. So does `env`, if both dashboards h
 
 To keep dashboards in folders of your own, see [Where files live](dashboards.md#where-files-live).
 
+## Export a picture
+
+Share what you're looking at as a picture:
+
+1. **Save a pane.** Press `]` to select a pane, then `x`, then `p`. A PNG of the pane is saved in your Downloads folder, and the header shows its path.
+2. **Copy the dashboard.** Press `esc` to clear the selection, then `x`, then `c`. A PNG of the whole dashboard, every pane included, is on your clipboard. Paste it into a chat or a doc.
+
+`s` in the same menu saves an SVG instead.
+
+The same pictures come from a script, without opening the app:
+
+```bash
+termetry export first -range 1d -o first.png
+```
+
+Run that from cron or a CI pipeline, or ask your agent to set it up, and you get a snapshot every morning. See [Export pictures](export.md#snapshots-on-a-schedule).
+
 ## Validate dashboard
 
 Check the file for mistakes, without running anything:
