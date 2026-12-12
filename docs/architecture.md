@@ -16,7 +16,7 @@ Status: **draft**, written before the rebuild. Change it when a boundary turns o
 ## Packages
 
 ```
-cmd/termetry/                 CLI: open, demo, list, validate, new, check, edit, skills, audit, cache; flags; wiring
+cmd/termetry/                 CLI: open, demo, list, validate, new, check, export, edit, skills, audit, cache; flags; wiring
 internal/config/            dashboard schema (Go types), YAML load, lookup paths, validation
 internal/config/version.go  the file format's version and the migration chain
 internal/config/watch.go    hot reload (file watching)
@@ -34,13 +34,15 @@ internal/prepare/           frames prepared for a widget (#109): series-long piv
 internal/render/            canvas, colors, gradients, box, text, meter, number and time formatting
 internal/render/chart/      line charts as text (blocks, braille lines); curves, axes, tags, hover overlay
 internal/render/pixels/     Kitty graphics: detection, cell size, rasterizer, image compositor
+internal/picture/           a drawn frame as a picture (#286): reads the frame's escapes into cells, writes SVG or PNG (Go Mono, shapes for blocks and box lines); the docs site and exports use it
+internal/clipboard/         copy a PNG to the system clipboard through the OS's own tool, with fixed arguments (#286)
 internal/theme/             named themes (gradients only; status colors and the palette are fixed)
 internal/widgets/           Widget, Type, the capability interfaces, DrawContext, shared helpers (states, border, field settings)
 internal/widgets/line/      the line chart widget (reads time-series frames, from one or more queries)
 internal/widgets/table/     the table widget (reads one frame as rows)
 internal/catalog/           the lists of widgets and connectors; validation and the file's JSON Schema built from them
 internal/check/             termetry check (#167): runs each pane's queries through its connections and the widget's prepare and check, and reports what it would show; no cache, no UI
-internal/app/               Bubble Tea model: panes (sources, connections, data), layout, header, keys, selection, full screen, scroll, zoom, help, the query editor (#181), the disco ball
+internal/app/               Bubble Tea model: panes (sources, connections, data), layout, header, keys, selection, full screen, scroll, zoom, help, the query editor (#181), export (#286), the disco ball
 schema/dashboard.schema.json
 skills/                     the Agent Skill (#168): termetry/SKILL.md and references/, embedded by package skills for `termetry skills install`
 testdata/                   shared fixtures (dashboards, recorded Azure responses, golden frames)

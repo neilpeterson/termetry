@@ -63,6 +63,30 @@ Both exit with an error code when something is wrong, so they work in CI. `check
 | `-json` | Print the report as JSON, for scripts and AI agents |
 | `-strict` | Treat warnings as errors |
 
+## Export a picture
+
+| Command | What it does |
+|---|---|
+| `termetry export <name>` | Draw the dashboard, or one pane, as a PNG or SVG, and print the file's path |
+
+It fetches every pane the way the open dashboard would, then draws it as the [`x` key](keys.md#export) does. It takes `-range`, `-param` and:
+
+| Flag | Default | Meaning |
+|---|---|---|
+| `-o` | `<name>.png`, or `<name>-<pane>.png`, in this folder | The file to write. `.png` or `.svg` picks the format. A file there is replaced; a link isn't followed |
+| `-pane` | the whole dashboard | The title of the one pane to draw, full screen |
+| `-width` | `120` | The screen's width in columns |
+| `-height` | `40` | The screen's height in rows. Panes are laid out for it, and every pane is drawn |
+| `-demo` | off | Use the demo's built-in data. The name can be a [sample](#samples) |
+
+```bash
+termetry export web-app -pane requests -range 1d -o requests.png
+```
+
+```bash
+termetry export -demo aks -o aks.svg
+```
+
 ## Everything else
 
 | Command | What it does |

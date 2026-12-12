@@ -15,6 +15,7 @@ Each source has a reference: [references/azure.md](references/azure.md) (metrics
 2. Edit the YAML.
 3. **Run `termetry check <name> -json` after every edit**, and read the result before saying the pane works. It runs every pane's queries the way the open dashboard would and reports what each pane would show. Fix every `error`, and every `warn` you didn't intend, then check again.
 4. `termetry validate <name>` checks only the file (offline, no sign-in): use it when the user can't reach Azure.
+5. To see a pane as the user will, `termetry export <name> -pane <title> -o pane.png` draws it to a PNG you can look at (`-demo` uses built-in data).
 
 `check` takes `-range 15m|1h|4h|1d|7d|30d` (default: the file's `range`) and `-param name=value`. It exits 1 on errors, and on warnings too with `-strict`. Per pane, the JSON report gives `status` (`ok`, `warn`, `error`), `rows`, `series`, `took_ms`, `problems` (the pane's own messages) and `queries` (each with `connection`, `caption`, `rows`, `series`, `first`/`last` time, `capped`, `took_ms`, `error`).
 

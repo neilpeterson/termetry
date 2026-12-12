@@ -47,6 +47,8 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		m.fileErr = nil
 		m.setNote(msg.Note)
 		return m, m.apply(msg.Dashboard)
+	case exportMsg:
+		m.setNote(msg.note)
 	case editorRunMsg:
 		m.onEditorRun(msg)
 	case editorTickMsg:
@@ -82,6 +84,9 @@ func (m *Model) key(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 	}
 	if m.hist.open {
 		return m, m.histKey(k)
+	}
+	if m.exp.open {
+		return m, m.exportKey(k)
 	}
 	if m.pp.open {
 		return m, m.paramKey(msg)
@@ -146,6 +151,8 @@ func (m *Model) key(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 		return m, m.openParams()
 	case "e": // the query editor (#181): the selected pane, else the whole file (#250)
 		return m, m.openEditor()
+	case "x": // export the selected pane, else the dashboard (#286)
+		return m, m.openExport()
 	case "t": // the theme (c before #111)
 		m.cycleTheme()
 	case "b": // hidden: not in the ? fly-out

@@ -57,9 +57,14 @@ func (m *Model) View() string {
 		m.frame.tall = rects
 	}
 	scroll := 0
-	if m.sel.full {
+	switch {
+	case m.sel.full:
 		total = vh
-	} else {
+	case m.shotAll: // a picture of every pane (#286): laid out for the screen, drawn whole
+		h, vh = top+total, total
+		c = render.NewCanvas(w, h)
+		m.canvas = c
+	default:
 		m.maxScroll = max(0, total-vh)
 		m.scroll = max(0, min(m.scroll, m.maxScroll))
 		scroll = m.scroll
@@ -159,7 +164,7 @@ func (m *Model) View() string {
 	}
 	m.frame.dy, m.frame.view = dy, view
 
-	if m.maxScroll > 0 && !m.sel.full { // scrollbar on the pane area's right edge
+	if m.maxScroll > 0 && !m.sel.full && !m.shotAll { // scrollbar on the pane area's right edge
 		th := max(1, vh*vh/total)
 		ty := top + (vh-th)*m.scroll/m.maxScroll
 		for y := top; y < h; y++ {
@@ -179,6 +184,9 @@ func (m *Model) View() string {
 	}
 	if hr := m.drawHistory(c, view); !hr.Empty() {
 		occluders = append(occluders, hr)
+	}
+	if xr := m.drawExport(c, view); !xr.Empty() {
+		occluders = append(occluders, xr)
 	}
 	m.drawEditor(c, view) // its preview's image, if any, is the only one this frame
 	if pr := m.drawPicker(c, view); !pr.Empty() {
@@ -448,7 +456,7 @@ var helpSections = []struct {
 	keys  [][2]string
 }{
 	{"time", [][2]string{{"1-6", "15m 1h 4h 1d 7d 30d"}, {"← →", "previous / next range"}, {"drag", "zoom in"}, {"esc", "zoom out"}, {"r", "refresh"}}},
-	{"panes", [][2]string{{"[ ]", "previous / next pane"}, {"enter", "full screen"}, {"e", "edit pane, or file"}, {"esc", "back"}, {"↑ ↓ j k", "scroll"}, {"pgup pgdn", "page"}, {"g G", "top / bottom"}}},
+	{"panes", [][2]string{{"[ ]", "previous / next pane"}, {"enter", "full screen"}, {"e", "edit pane, or file"}, {"x", "export pane, or all"}, {"esc", "back"}, {"↑ ↓ j k", "scroll"}, {"pgup pgdn", "page"}, {"g G", "top / bottom"}}},
 	{"line", [][2]string{{"click", "legend: one series"}, {"f", "next series"}}},
 	{"table", [][2]string{{"o O", "sort / reverse"}, {"click", "sort by column"}, {"shift+← →", "scroll columns"}}},
 	{"history", [][2]string{{"u U", "undo / redo"}, {"h", "versions"}}},

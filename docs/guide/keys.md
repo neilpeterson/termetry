@@ -60,6 +60,23 @@ With no pane selected (`esc` clears a selection), press `e` to edit the whole da
 
 Connections from your `settings.yaml` ([shared connections](connections/README.md)) aren't shown, because they aren't in the dashboard file.
 
+## Export
+
+Press `x` to make a picture of the selected pane, or with no pane selected the whole dashboard. It shows what's on screen (theme, zoom, sort), and charts are drawn as images even when your terminal draws them as text.
+
+| Key | What it does |
+|---|---|
+| `x` | Open the export menu |
+| `c` | Copy a PNG to the clipboard |
+| `p` | Save a PNG in your Downloads folder |
+| `s` | Save an SVG in your Downloads folder |
+| `esc` | Close the menu |
+
+- A file is named for the dashboard, the pane and the time (`web-app-requests-20261212-140730.png`), and never replaces another file.
+- The dashboard's picture has every pane, even those scrolled out of view, and the header with the range and parameters. A pane's picture is the pane full screen.
+- Copying uses your system's clipboard tool: `osascript` on macOS, `wl-copy` or `xclip` on Linux (install one), PowerShell on Windows. Over SSH it sets the clipboard of the machine termetry runs on, so save the file instead.
+- For scripts and CI, [`termetry export`](commands.md#export-a-picture) makes the same pictures without opening the app.
+
 ## Line chart
 
 | Key | What it does |
