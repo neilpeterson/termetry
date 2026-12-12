@@ -444,7 +444,7 @@ var helpSections = []struct {
 	keys  [][2]string
 }{
 	{"time", [][2]string{{"1-6", "15m 1h 4h 1d 7d 30d"}, {"← →", "previous / next range"}, {"drag", "zoom in"}, {"esc", "zoom out"}, {"r", "refresh"}}},
-	{"panes", [][2]string{{"[ ]", "previous / next pane"}, {"enter", "full screen"}, {"e", "edit pane"}, {"d", "edit file"}, {"esc", "back"}, {"↑ ↓ j k", "scroll"}, {"pgup pgdn", "page"}, {"g G", "top / bottom"}}},
+	{"panes", [][2]string{{"[ ]", "previous / next pane"}, {"enter", "full screen"}, {"e", "edit pane"}, {"ctrl+e", "edit file"}, {"esc", "back"}, {"↑ ↓ j k", "scroll"}, {"pgup pgdn", "page"}, {"g G", "top / bottom"}}},
 	{"line", [][2]string{{"click", "legend: one series"}, {"f", "next series"}}},
 	{"table", [][2]string{{"o O", "sort / reverse"}, {"click", "sort by column"}, {"shift+← →", "scroll columns"}}},
 	{"history", [][2]string{{"u U", "undo / redo"}, {"h", "versions"}}},

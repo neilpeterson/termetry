@@ -189,14 +189,14 @@ func TestEditorSave(t *testing.T) {
 	}
 }
 
-// TestFileEditor (#250): d opens the whole file as written, without a
+// TestFileEditor (#250): ctrl+e opens the whole file as written, without a
 // selection; ctrl+r checks it, ctrl+s saves it whole as one history version,
 // a bad text or a change on disk is refused, and u undoes the save.
 func TestFileEditor(t *testing.T) {
 	m, path, st := edModel(t)
-	key(m, "d")
+	ctrl(m, tea.KeyCtrlE)
 	if !m.ed.open || !m.ed.whole {
-		t.Fatal("d opens the file editor, with no pane selected")
+		t.Fatal("ctrl+e opens the file editor, with no pane selected")
 	}
 	out := plain(m)
 	for _, s := range []string{"file · ed.yaml", "# ops dashboard", "# keep this comment", "ok · loads · 2 panes", "ctrl+r check · ctrl+s save · esc close"} {
@@ -251,7 +251,7 @@ func TestFileEditorCRLF(t *testing.T) {
 	m, path, _ := edModel(t)
 	crlf := strings.ReplaceAll(edFile, "\n", "\r\n")
 	os.WriteFile(path, []byte(crlf), 0o644)
-	key(m, "d")
+	ctrl(m, tea.KeyCtrlE)
 	m.ed.te.row, m.ed.te.col = 2, len("name: ed")
 	edType(m, "2")
 	ctrl(m, tea.KeyCtrlS)

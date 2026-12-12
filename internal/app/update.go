@@ -146,7 +146,7 @@ func (m *Model) key(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 		return m, m.openParams()
 	case "e": // the query editor (#181)
 		return m, m.openEditor()
-	case "d": // the whole file, in the same editor (#250)
+	case "ctrl+e": // the whole file, in the same editor (#250)
 		return m, m.openFile()
 	case "t": // the theme (c before #111)
 		m.cycleTheme()
