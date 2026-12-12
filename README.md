@@ -104,7 +104,7 @@ The [tutorial](docs/guide/tutorial.md) walks through it, and [Commands](docs/gui
 
 Each pane on a dashboard combines a **widget**, which draws the data, with **queries** on a **connection**, which fetches it. The `azure` connection reads Azure Monitor metrics and Log Analytics logs: a resource's, a whole workspace's (`workspace:`) or an Application Insights component's. Neither side knows about the other, so a line can chart several metrics from different resources, a table can show any KQL, and new widgets and data sources slot in as they're added. **Field settings** (`fields:`) say how values read: units, display and HTTP status coloring.
 
-**Widget types** (a pane's `type:`): [`line`](docs/guide/panes/line.md), [`table`](docs/guide/panes/table.md), [`stat`](docs/guide/panes/stat.md), [`bar`](docs/guide/panes/bar.md), [`pie`](docs/guide/panes/pie.md), [`heatmap`](docs/guide/panes/heatmap.md) and [`text`](docs/guide/panes/text.md). Each page says what it shows, the data it takes and its options, with a whole dashboard to paste.
+**Widget types** (a pane's `type:`): [`line`](docs/guide/panes/line.md), [`table`](docs/guide/panes/table.md), [`stat`](docs/guide/panes/stat.md), [`gauge`](docs/guide/panes/gauge.md), [`bar`](docs/guide/panes/bar.md), [`pie`](docs/guide/panes/pie.md), [`heatmap`](docs/guide/panes/heatmap.md) and [`text`](docs/guide/panes/text.md). Each page says what it shows, the data it takes and its options, with a whole dashboard to paste.
 
 ```yaml
 name: edge

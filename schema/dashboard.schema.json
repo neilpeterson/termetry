@@ -244,6 +244,51 @@
             "if": {
               "properties": {
                 "type": {
+                  "const": "gauge"
+                }
+              }
+            },
+            "then": {
+              "properties": {
+                "height": {
+                  "minimum": 7
+                },
+                "options": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "field": {
+                      "description": "Show only this number field (or split value); default every one, as a grid of gauges.",
+                      "type": "string"
+                    },
+                    "reduce": {
+                      "description": "How a series becomes one value: auto (the default) totals sum and count aggregations and takes the last bucket otherwise.",
+                      "enum": [
+                        "auto",
+                        "last",
+                        "total",
+                        "avg",
+                        "min",
+                        "max"
+                      ]
+                    },
+                    "thresholdLabels": {
+                      "description": "Write min, the thresholds and max around the arc (default false).",
+                      "type": "boolean"
+                    },
+                    "thresholdMarkers": {
+                      "description": "A thin band around the arc in the thresholds' colors (default true; only with thresholds).",
+                      "type": "boolean"
+                    }
+                  },
+                  "type": "object"
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "type": {
                   "const": "bar"
                 }
               }
@@ -388,7 +433,7 @@
                 "additionalProperties": false,
                 "properties": {
                   "color": {
-                    "description": "A fixed color: a palette color (blue, teal, violet, pink, lime, sky, purple, sand) or a status color (ok, info, warn, error). A stat pane's filled tiles (options.color: background) use it.",
+                    "description": "A fixed color: a palette color (blue, teal, violet, pink, lime, sky, purple, sand) or a status color (ok, info, warn, error). A stat pane's filled tiles (options.color: background) and a gauge's arc use it.",
                     "enum": [
                       "blue",
                       "teal",
@@ -421,7 +466,7 @@
                     ]
                   },
                   "displayName": {
-                    "description": "Replaces the name shown for the field; \"\" hides it. ${value} is a split value; ${param} parameters work. Today a stat tile's label reads it.",
+                    "description": "Replaces the name shown for the field; \"\" hides it. ${value} is a split value; ${param} parameters work. A stat tile's label and a gauge's name read it.",
                     "type": "string"
                   },
                   "mapping": {
@@ -489,7 +534,7 @@
                   "additionalProperties": false,
                   "properties": {
                     "color": {
-                      "description": "A fixed color: a palette color (blue, teal, violet, pink, lime, sky, purple, sand) or a status color (ok, info, warn, error). A stat pane's filled tiles (options.color: background) use it.",
+                      "description": "A fixed color: a palette color (blue, teal, violet, pink, lime, sky, purple, sand) or a status color (ok, info, warn, error). A stat pane's filled tiles (options.color: background) and a gauge's arc use it.",
                       "enum": [
                         "blue",
                         "teal",
@@ -522,7 +567,7 @@
                       ]
                     },
                     "displayName": {
-                      "description": "Replaces the name shown for the field; \"\" hides it. ${value} is a split value; ${param} parameters work. Today a stat tile's label reads it.",
+                      "description": "Replaces the name shown for the field; \"\" hides it. ${value} is a split value; ${param} parameters work. A stat tile's label and a gauge's name read it.",
                       "type": "string"
                     },
                     "mapping": {
@@ -1502,6 +1547,7 @@
               "line",
               "table",
               "stat",
+              "gauge",
               "bar",
               "pie",
               "heatmap",

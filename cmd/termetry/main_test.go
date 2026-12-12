@@ -39,9 +39,9 @@ func TestCommands(t *testing.T) {
 	if code := run([]string{"validate", "old"}, &out, &errb); code != 0 {
 		t.Errorf("validate old: %d %s", code, errb.String())
 	}
-	os.WriteFile("bad.yaml", []byte("name: bad\npanes:\n- {title: a, type: gauge}\n"), 0o644)
+	os.WriteFile("bad.yaml", []byte("name: bad\npanes:\n- {title: a, type: radar}\n"), 0o644)
 	errb.Reset()
-	if code := run([]string{"validate", "bad"}, &out, &errb); code == 0 || !strings.Contains(errb.String(), `type "gauge"`) {
+	if code := run([]string{"validate", "bad"}, &out, &errb); code == 0 || !strings.Contains(errb.String(), `type "radar"`) {
 		t.Errorf("validate bad: %d %s", code, errb.String())
 	}
 	out.Reset()

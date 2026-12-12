@@ -51,9 +51,9 @@ panes:
 | `displayName` | A name to show instead. `""` hides it. `${value}` stands for a split's value, as in `"${value} runs"` |
 | `thresholds` | Levels that turn a value amber or red (below) |
 | `display` | How a table column is drawn: `auto`, `text`, `number`, `time`, `status` or `meter` (a value with a bar) |
-| `min`, `max` | A fixed scale for a meter, bar or chart, instead of one that fits the data |
+| `min`, `max` | A fixed scale for a meter, bar, gauge or chart, instead of one that fits the data |
 | `mapping` | `http-status` colors values as HTTP status codes |
-| `color` | A fixed color, for a stat pane's [filled tiles](panes/stat.md#filled-tiles) |
+| `color` | A fixed color, for a stat pane's [filled tiles](panes/stat.md#filled-tiles) or a [gauge](panes/gauge.md#colors)'s arc |
 
 Not every pane uses every setting:
 
@@ -62,6 +62,7 @@ Not every pane uses every setting:
 | line | `unit`, `decimals`, `displayName`, `thresholds`, `mapping` |
 | table | everything but `color` |
 | stat | everything but `display` and `mapping` |
+| gauge | everything but `display` and `mapping` |
 | bar | `unit`, `decimals`, `displayName`, `thresholds`, `min`, `max` |
 | pie | `displayName` |
 | heatmap | `unit` on the buckets, `min` and `max` on the count |

@@ -13,7 +13,7 @@ termetry draws telemetry dashboards in the terminal from YAML files.
 **Writing dashboards**
 
 - [Dashboard files](dashboards.md): the file, its keys and where it lives.
-- [Panes](panes/README.md): the seven pane types.
+- [Panes](panes/README.md): the eight pane types.
 - [Queries](queries.md): several queries in a pane, refresh and slow queries.
 - [Field settings](fields.md): units, thresholds, names and colors.
 - [Layout](layout.md): rows, widths and heights.

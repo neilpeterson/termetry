@@ -22,6 +22,7 @@
     - { path: /docs/panes/line, title: line }
     - { path: /docs/panes/table, title: table }
     - { path: /docs/panes/stat, title: stat }
+    - { path: /docs/panes/gauge, title: gauge }
     - { path: /docs/panes/bar, title: bar }
     - { path: /docs/panes/pie, title: pie }
     - { path: /docs/panes/heatmap, title: heatmap }
