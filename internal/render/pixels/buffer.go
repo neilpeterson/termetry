@@ -91,3 +91,34 @@ func (b *Buffer) Fill(q RoundRect, col func(x int) render.RGB, glow, strength fl
 		}
 	}
 }
+
+// Track paints a meter's faint track: a thin rounded line from x0 to x1
+// centered on cy, in col (the grid color). s scales it.
+func (b *Buffer) Track(x0, x1, cy float64, col render.RGB, s float64) {
+	b.Fill(RoundRect{X0: x0, Y0: cy - 1.5*s, X1: x1, Y1: cy + 1.5*s, R: 1.5 * s},
+		func(int) render.RGB { return col }, 0, 0)
+}
+
+// Bar paints a meter's bar from x a to e, thick pixels tall and centered
+// on cy: anti-aliased with rounded ends, g's gradient along the bar's own
+// length from where it starts (a, or e when left: a negative value growing
+// left from 0), and a soft glow. A bar shorter than it is thick is a round
+// dot; one under half a pixel isn't drawn. The bar and table panes share it.
+func (b *Buffer) Bar(a, e, cy, thick float64, left bool, g render.Gradient, s float64) {
+	if e-a < 0.5 {
+		return
+	}
+	if e-a < thick {
+		if left {
+			a = e - thick
+		} else {
+			e = a + thick
+		}
+	}
+	from, span := a, math.Max(1, e-a)
+	if left {
+		from, span = e, -math.Max(1, e-a)
+	}
+	col := func(x int) render.RGB { return g.At((float64(x) + 0.5 - from) / span) }
+	b.Fill(RoundRect{X0: a, Y0: cy - thick/2, X1: e, Y1: cy + thick/2, R: thick / 2}, col, 5*s, 0.35)
+}

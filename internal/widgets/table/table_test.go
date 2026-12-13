@@ -2,6 +2,7 @@ package table
 
 import (
 	"fmt"
+	"image"
 	"slices"
 	"strings"
 	"testing"
@@ -13,6 +14,7 @@ import (
 	"github.com/neilpeterson/termetry/internal/data"
 	"github.com/neilpeterson/termetry/internal/frame"
 	"github.com/neilpeterson/termetry/internal/render"
+	"github.com/neilpeterson/termetry/internal/render/pixels"
 	"github.com/neilpeterson/termetry/internal/theme"
 	"github.com/neilpeterson/termetry/internal/widgets"
 )
@@ -827,5 +829,78 @@ func TestDisplayName(t *testing.T) {
 	p.Key("o")
 	if out = draw(p, w, 100, 12); !strings.Contains(out, "sorted by host") {
 		t.Errorf("a blank header's sort caption names the column:\n%s", out)
+	}
+}
+
+// TestPixels (#295): in pixels the meters are one image over the meter
+// columns, the values stay text, and a scroll redraws it for the new rows.
+func TestPixels(t *testing.T) {
+	p, w := fake(40)
+	comp := pixels.New(true, 8, 16)
+	ctx := widgets.DrawContext{Window: w, Pixels: comp, OnScreen: true, ID: 2}
+	out := drawCtx(p, ctx, 120, 20)
+	if strings.ContainsAny(out, "█▏▎▍▌▋▊▉") || strings.Contains(out, "··") {
+		t.Errorf("pixels draws no text meters:\n%s", out)
+	}
+	if !strings.Contains(out, "DurationMs") || !strings.Contains(out, "157") {
+		t.Errorf("values stay text:\n%s", out)
+	}
+	p.Key("down")
+	if out2 := drawCtx(p, ctx, 120, 20); strings.Contains(out2, "█") || out2 == out {
+		t.Errorf("a scroll moves the rows, meters still an image:\n%s", out2)
+	}
+	// a column resized too narrow for a meter: the value alone, as in blocks
+	p.userW = map[string]int{"DurationMs": 8}
+	if out := drawCtx(p, ctx, 120, 20); strings.ContainsAny(out, "█▏▎▍▌▋▊▉") || strings.Contains(out, "··") || !strings.Contains(out, "294") {
+		t.Errorf("squeezed:\n%s", out)
+	}
+}
+
+// TestRaster (#295): the image paints the zebra rows (by the first shown
+// row's parity), a bar in the gradient from its start, a flat warn bar,
+// and a blank row where a row has no value.
+func TestRaster(t *testing.T) {
+	th := theme.Default
+	gr := render.Rect{W: 20, H: 3}
+	cells := []meterCell{
+		{row: 0, x: 0, w: 20, frac: 0.5, g: th.G},
+		{row: 1, x: 0, w: 20, frac: 0.3, g: render.Gradient{render.StatusWarn, render.StatusWarn, render.StatusWarn}},
+	}
+	at := func(img image.Image, x, y int) render.RGB {
+		r, g, b, _ := img.At(x, y).RGBA()
+		return render.RGB{R: uint8(r >> 8), G: uint8(g >> 8), B: uint8(b >> 8)}
+	}
+	zebra := render.Lerp(render.Bg, render.Grid, 0.55)
+	near := func(a, b render.RGB) bool {
+		d := func(x, y uint8) int { return max(int(x)-int(y), int(y)-int(x)) }
+		return d(a.R, b.R) < 40 && d(a.G, b.G) < 40 && d(a.B, b.B) < 40
+	}
+	for _, odd := range []bool{false, true} {
+		img := raster(gr, cells, odd)(160, 48, 1)
+		if b := img.Bounds(); b.Dx() != 160 || b.Dy() != 48 {
+			t.Fatalf("size %v", b)
+		}
+		bg0, bg1 := render.Bg, zebra
+		if odd {
+			bg0, bg1 = zebra, render.Bg
+		}
+		if got := at(img, 150, 1); got != bg0 {
+			t.Errorf("odd %v: row 0 background %v, want %v", odd, got, bg0)
+		}
+		if got := at(img, 150, 17); got != bg1 {
+			t.Errorf("odd %v: row 1 background %v, want %v", odd, got, bg1)
+		}
+		if got := at(img, 8, 8); !near(got, th.G[0]) {
+			t.Errorf("bar start %v, want near %v", got, th.G[0])
+		}
+		if got := at(img, 140, 8); near(got, th.G[2]) {
+			t.Errorf("past a half bar's end: %v", got)
+		}
+		if got := at(img, 20, 24); !near(got, render.StatusWarn) {
+			t.Errorf("a warn bar is flat warn: %v", got)
+		}
+		if got := at(img, 80, 40); got != bg0 {
+			t.Errorf("a row with no value is blank: %v", got)
+		}
 	}
 }
