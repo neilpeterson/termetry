@@ -280,6 +280,9 @@ func (p *Pane) Draw(c *render.Canvas, r render.Rect, ctx widgets.DrawContext) {
 	if hidden := leg.draw(c, lx, ly, looks, hover); hidden > 0 {
 		caption = widgets.Title(caption, fmt.Sprintf("+%d more", hidden))
 	}
+	if ctx.Pixels != nil && ctx.Pixels.Enabled {
+		ctx.Pixels.Swatches(c, ctx.ID, leg.swatches(lx, ly, looks), ctx.OnScreen)
+	}
 	if hover >= 0 {
 		if box := p.tooltip(c, in, hover); ctx.Pixels != nil && ctx.Pixels.Enabled && ctx.Occlude != nil && !box.Empty() {
 			ctx.Occlude(box)
@@ -648,6 +651,19 @@ func (l legend) draw(c *render.Canvas, x, y int, looks []render.Gradient, hover 
 		c.RightText(lx+l.vw+2+l.pw, ry, l.pcts[i], render.Dim, false)
 	}
 	return len(l.vals) - l.shown
+}
+
+// swatches are the fitted legend's marks at (x, y), as pixels swatches.
+func (l legend) swatches(x, y int, looks []render.Gradient) []pixels.Swatch {
+	step := 1
+	if l.spaced {
+		step = 2
+	}
+	out := make([]pixels.Swatch, l.shown)
+	for i := range out {
+		out[i] = pixels.Swatch{X: x, Y: y + i*step, Shape: pixels.Square, Color: looks[i].At(0)}
+	}
+	return out
 }
 
 // Percent is a share for the legend: whole percents from 10%, one
