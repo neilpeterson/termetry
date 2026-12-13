@@ -481,28 +481,9 @@ func Raster(track render.Rect, shown []widgets.Category, looks []render.Gradient
 		x0, x1 := pad, float64(W)-pad
 		for _, b := range bars {
 			cy := (float64(b.row) + 0.5) * cellH
-			buf.Fill(pixels.RoundRect{X0: x0, Y0: cy - 1.5*s, X1: x1, Y1: cy + 1.5*s, R: 1.5 * s},
-				func(int) render.RGB { return ui.Grid }, 0, 0)
+			buf.Track(x0, x1, cy, ui.Grid, s)
 			a, e := x0+b.frac[0]*(x1-x0), x0+b.frac[1]*(x1-x0)
-			if e-a < 0.5 {
-				continue
-			}
-			left := b.frac[0] < z // a negative bar grows left from 0
-			// a short bar is a round dot
-			if e-a < thick {
-				if left {
-					a = e - thick
-				} else {
-					e = a + thick
-				}
-			}
-			from, span := a, math.Max(1, e-a)
-			if left {
-				from, span = e, -math.Max(1, e-a)
-			}
-			g := b.g
-			col := func(x int) render.RGB { return g.At((float64(x) + 0.5 - from) / span) }
-			buf.Fill(pixels.RoundRect{X0: a, Y0: cy - thick/2, X1: e, Y1: cy + thick/2, R: thick / 2}, col, 5*s, 0.35)
+			buf.Bar(a, e, cy, thick, b.frac[0] < z, b.g, s) // a negative bar grows left from 0
 		}
 		if neg {
 			zx := int(x0 + z*(x1-x0))

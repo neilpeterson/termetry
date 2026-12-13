@@ -6,6 +6,8 @@ package table
 import (
 	"encoding/json"
 	"fmt"
+	"hash/fnv"
+	"image"
 	"maps"
 	"math"
 	"slices"
@@ -19,6 +21,7 @@ import (
 	"github.com/neilpeterson/termetry/internal/data"
 	"github.com/neilpeterson/termetry/internal/frame"
 	"github.com/neilpeterson/termetry/internal/render"
+	"github.com/neilpeterson/termetry/internal/render/pixels"
 	"github.com/neilpeterson/termetry/internal/widgets"
 )
 
@@ -708,6 +711,10 @@ func (p *Pane) Draw(c *render.Canvas, r render.Rect, ctx widgets.DrawContext) {
 	first := p.scroll
 	rows := p.sorted(t.Rows, kinds)
 	zebra := render.Lerp(render.Bg, render.Grid, 0.55)
+	var imaged map[int]bool // meter columns drawn in the pixels image
+	if ctx.Pixels != nil && ctx.Pixels.Enabled {
+		imaged = p.image(c, ctx, t, lay, rows[first:min(len(rows), first+page)], first, y0)
+	}
 	for ri := first; ri < len(rows) && ri-first < page; ri++ {
 		row, y := rows[ri], y0+ri-first
 		if ri%2 == 1 {
@@ -731,8 +738,14 @@ func (p *Pane) Draw(c *render.Canvas, r render.Rect, ctx widgets.DrawContext) {
 				f, _ := num(row[i])
 				c.RightText(x+w, y, render.Clip(s, w), widgets.HTTPStatus(f), true)
 			case Duration:
-				mw := max(meterW, w-1-lay.valW[i])                            // the meter, widened to fill its column
-				if f, ok := num(row[i]); ok && w < 1+meterW+render.Width(s) { // squeezed: the value alone
+				mw := max(meterW, w-1-lay.valW[i]) // the meter, widened to fill its column
+				if f, ok := num(row[i]); imaged[i] && ok {
+					fg := render.Title
+					if lc, ok := widgets.LevelColor(widgets.LevelOf(col.Settings, row[i])); ok {
+						fg = lc
+					}
+					c.RightText(x+w-mw-1, y, s, fg, false)
+				} else if ok && w < 1+meterW+render.Width(s) { // squeezed: the value alone
 					fg := render.Title
 					if lc, ok := widgets.LevelColor(widgets.LevelOf(col.Settings, row[i])); ok {
 						fg = lc
@@ -963,3 +976,102 @@ func (p *Pane) Has(k string) bool { e, ok := p.results[k]; return ok && e.Frames
 
 // The table's optional capabilities.
 var _ widgets.HitTester = (*Pane)(nil)
+
+// meterCell is one meter in the pixels image: its column's place in the
+// image (cells) and how full it is, in its look.
+type meterCell struct {
+	row, x, w int
+	frac      float64
+	g         render.Gradient
+}
+
+// image places the shown rows' meters as one pixels image spanning the
+// meter columns, the zebra rows painted in (the image sits over the cells'
+// background). It returns the columns drawn there (their values stay
+// text); nil while the image isn't ready (text meters are drawn
+// meanwhile). A column too narrow for a full meter stays text.
+func (p *Pane) image(c *render.Canvas, ctx widgets.DrawContext, t Table, lay layout, shown [][]any, first, y0 int) map[int]bool {
+	type place struct{ col, x, w int } // a meter column: its cells, from the image's left
+	var at []place
+	x0, x1 := -1, -1
+	for i, x := lay.left, lay.inner.X; i < lay.end; i++ {
+		w := lay.widths[i]
+		if mw := w - 1 - lay.valW[i]; lay.kinds[i] == Duration && mw >= meterW {
+			if x0 < 0 {
+				x0 = x + w - mw
+			}
+			at = append(at, place{i, x + w - mw - x0, mw})
+			x1 = x + w
+		}
+		x += w + gap
+	}
+	if len(at) == 0 || len(shown) == 0 {
+		return nil
+	}
+	gr := render.Rect{X: x0, Y: y0, W: x1 - x0, H: len(shown)}
+	var cells []meterCell
+	for r, row := range shown {
+		for _, m := range at {
+			if m.col >= len(row) {
+				continue
+			}
+			f, ok := num(row[m.col])
+			if !ok {
+				continue // blank when the row has no value
+			}
+			col := t.Cols[m.col]
+			g := ctx.Theme.G
+			if lc, ok := widgets.LevelColor(widgets.LevelOf(col.Settings, row[m.col])); ok {
+				g = render.Gradient{lc, lc, lc} // flat warn or critical
+			}
+			cells = append(cells, meterCell{row: r, x: m.x, w: m.w, frac: meterFrac(col.Settings, f, lay.maxes[m.col]), g: g})
+		}
+	}
+	odd := first%2 == 1 // the first shown row is a zebra row
+	h := fnv.New64a()
+	fmt.Fprint(h, "table", gr.W, gr.H, odd)
+	for _, m := range cells {
+		fmt.Fprint(h, m.row, m.x, m.w, math.Float64bits(m.frac), m.g)
+	}
+	if !ctx.Pixels.Image(c, ctx.ID, gr, h.Sum64(), raster(gr, cells, odd), ctx.OnScreen) {
+		return nil
+	}
+	cols := map[int]bool{}
+	for _, m := range at {
+		cols[m.col] = true
+	}
+	return cols
+}
+
+// raster draws a table's meters over gr (cells): on each row its
+// background (the zebra rows painted), and per meter a faint rounded track
+// and an anti-aliased bar with rounded ends, in the theme's gradient along
+// its length and a soft glow, as the bar pane draws its bars.
+func raster(gr render.Rect, cells []meterCell, odd bool) pixels.Raster {
+	ui := render.CurrentUI() // taken now: the closure runs in the background (#266)
+	zebra := render.Lerp(ui.Bg, ui.Grid, 0.55)
+	rows, cols := gr.H, gr.W
+	return func(W, H int, s float64) image.Image {
+		buf := pixels.NewBuffer(W, H, ui.Bg)
+		cellH, cellW := float64(H)/float64(rows), float64(W)/float64(cols)
+		for r := 0; r < rows; r++ {
+			if (r%2 == 1) == odd { // not a zebra row
+				continue
+			}
+			for y := int(math.Round(float64(r) * cellH)); y < int(math.Round(float64(r+1)*cellH)); y++ {
+				for x := 0; x < W; x++ {
+					buf.Blend(x, y, zebra, 1)
+				}
+			}
+		}
+		thick := math.Max(3, 0.5*cellH)
+		for _, m := range cells {
+			cy := (float64(m.row) + 0.5) * cellH
+			pad := math.Max(1, thick/2)
+			a0, a1 := float64(m.x)*cellW+pad, float64(m.x+m.w)*cellW-pad
+			buf.Track(a0, a1, cy, ui.Grid, s)
+			buf.Bar(a0, a0+math.Max(0, math.Min(1, m.frac))*(a1-a0), cy, thick, false, m.g, s)
+		}
+		return buf.Image()
+	}
+}
