@@ -1535,7 +1535,8 @@
               "ember",
               "tide",
               "lagoon",
-              "dusk"
+              "dusk",
+              "cinder"
             ]
           },
           "title": {
@@ -1641,7 +1642,8 @@
         "ember",
         "tide",
         "lagoon",
-        "dusk"
+        "dusk",
+        "cinder"
       ]
     },
     "version": {

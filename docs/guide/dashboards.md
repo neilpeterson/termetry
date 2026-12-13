@@ -84,7 +84,7 @@ Edit the file in any editor while the dashboard is open: it reloads when you sav
 | `name` | Shown in the header. Required. |
 | `panes` | The panes, in order. Required. |
 | `range` | The time range it opens on: `15m`, `1h`, `4h` (the default), `1d`, `7d` or `30d`. |
-| `theme` | `ember` (the default), `tide`, `lagoon` or `dusk`. |
+| `theme` | `ember` (the default), `tide`, `lagoon`, `dusk` or `cinder`. |
 | `parameters` | Values you pick while it's open. See [Parameters](parameters.md). |
 | `connections` | Named data sources. See [Connections](connections/README.md). |
 | `version` | The file format's version, `3` today. Optional. See [File versions](how-it-works/versions.md). |

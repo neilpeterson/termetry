@@ -355,7 +355,7 @@ func TestRangesThemes(t *testing.T) {
 		t.Errorf("c changed the theme: %s", m.baseTheme().Name)
 	}
 	key(m, "t")
-	if m.baseTheme().Name != "tide" || !strings.Contains(plain(m), "t theme: tide 2/4") {
+	if m.baseTheme().Name != "tide" || !strings.Contains(plain(m), "t theme: tide 2/5") {
 		t.Errorf("t: %s", m.baseTheme().Name)
 	}
 	if render.Bg != theme.ByName("tide").Bg {

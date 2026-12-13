@@ -33,6 +33,7 @@ var Named = []Theme{
 	th("tide", "#081614", "#0fb5a6", "#3fd9e0", "#d6fbff"),
 	th("lagoon", "#06121d", "#2563eb", "#14b8a6", "#9be7c4"),
 	th("dusk", "#150f1b", "#5b6cff", "#d45fb0", "#f7c6e6"),
+	th("cinder", "#11121a", "#6e7681", "#c2a283", "#f6efe6"),
 }
 
 // Default is the theme used when a dashboard doesn't name one.

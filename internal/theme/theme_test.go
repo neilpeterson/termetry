@@ -164,7 +164,7 @@ func TestContract(t *testing.T) {
 	}
 }
 
-// TestThemes: four themes, ember first, each on its own dark background;
+// TestThemes: five themes, ember first, each on its own dark background;
 // the dropped names map to kept ones.
 func TestThemes(t *testing.T) {
 	bgs := map[render.RGB]bool{}
@@ -177,7 +177,7 @@ func TestThemes(t *testing.T) {
 	if theme.Default.Bg != render.Hex("#0c1019") {
 		t.Error("ember keeps the original background")
 	}
-	if len(theme.Named) != 4 || theme.Default.Name != "ember" {
+	if len(theme.Named) != 5 || theme.Default.Name != "ember" {
 		t.Errorf("themes: %v", theme.Named)
 	}
 }
