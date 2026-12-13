@@ -84,10 +84,6 @@ var letters = map[rune]glyph{
 	'/': {0.5, stairs(0, 0, 0.5, 1, 5)},
 }
 
-func isLetter(r rune) bool {
-	return r >= 'A' && r <= 'Z' || r >= 'a' && r <= 'z' || r == '%' || r == '/'
-}
-
 // squareGlyph is r's glyph; false for a rune Square doesn't draw.
 func squareGlyph(r rune) (glyph, bool) {
 	if g, ok := letters[r]; ok {
