@@ -555,6 +555,9 @@ func (p *Pane) Draw(c *render.Canvas, r render.Rect, ctx widgets.DrawContext) {
 		p.keys = append(p.keys, l.Key)
 	}
 	_, p.spans = chart.LegendSpans(c, in.X+side, legendY, in.X+in.W-render.Width(peak)-side-2, entries)
+	if pixels {
+		ctx.Pixels.Swatches(c, ctx.ID, widgets.LegendSwatches(entries, p.spans), ctx.OnScreen)
+	}
 	c.RightText(in.X+in.W-side, legendY, peak, render.Dim, false)
 
 	sc := scale(s.Agg, unit, mn, mx)

@@ -267,9 +267,13 @@ func (p *Pane) Draw(c *render.Canvas, r render.Rect, ctx widgets.DrawContext) {
 	for i, g := range gs {
 		arcs[i] = p.arcOf(g, lay.cells[i], area, named, asp, ctx)
 	}
+	vals := make([]center, shown)
+	for i, g := range gs {
+		vals[i] = centerOf(g, ctx)
+	}
 	drawn := false
 	if ctx.Pixels != nil && ctx.Pixels.Enabled {
-		drawn = drawImage(c, ctx, area, asp, arcs)
+		drawn = drawImage(c, ctx, area, asp, arcs, vals)
 	}
 	if !drawn {
 		render.Supersample(c, area, render.Bg, func(x, y float64) (render.RGB, float64) {
@@ -277,7 +281,7 @@ func (p *Pane) Draw(c *render.Canvas, r render.Rect, ctx widgets.DrawContext) {
 		})
 	}
 	for i, g := range gs {
-		p.text(c, g, labels[i], lay.cells[i], arcs[i], area, asp, ctx)
+		p.text(c, g, labels[i], lay.cells[i], arcs[i], area, asp, ctx, drawn && vals[i].Num != "")
 	}
 }
 
@@ -467,9 +471,9 @@ func paint(arcs []arc, x, y, aa float64) (render.RGB, float64) {
 
 // drawImage draws the arcs as one real image over the area; false while it
 // isn't ready (the text arcs are drawn meanwhile).
-func drawImage(c *render.Canvas, ctx widgets.DrawContext, area render.Rect, asp float64, arcs []arc) bool {
+func drawImage(c *render.Canvas, ctx widgets.DrawContext, area render.Rect, asp float64, arcs []arc, vals []center) bool {
 	h := fnv.New64a()
-	fmt.Fprint(h, "gauge", asp)
+	fmt.Fprint(h, "gauge", asp, vals)
 	for _, a := range arcs {
 		fmt.Fprint(h, a.cx, a.cy, a.r, a.ro, a.ri, a.bo, a.bi, a.frac, a.track)
 		for i := 0; i <= 16; i++ {
@@ -489,13 +493,16 @@ func drawImage(c *render.Canvas, ctx widgets.DrawContext, area render.Rect, asp 
 				}
 			}
 		}
+		for i, v := range vals {
+			v.draw(buf, arcs[i], kx, ky)
+		}
 		return buf.Image()
 	}, ctx.OnScreen)
 }
 
 // text writes a gauge's name above it, its value in the middle and, with
 // thresholdLabels, min, the thresholds and max around it.
-func (p *Pane) text(c *render.Canvas, g Gauge, label string, cell render.Rect, a arc, area render.Rect, asp float64, ctx widgets.DrawContext) {
+func (p *Pane) text(c *render.Canvas, g Gauge, label string, cell render.Rect, a arc, area render.Rect, asp float64, ctx widgets.DrawContext, imaged bool) {
 	if label != "" {
 		// right above the arc (and its top threshold label), so a name
 		// stays with its gauge in a tall cell
@@ -517,31 +524,8 @@ func (p *Pane) text(c *render.Canvas, g Gauge, label string, cell render.Rect, a
 	if !g.OK {
 		lvl = widgets.NoLevel
 	}
-	big := stat.BigWidth(num)
-	if unit != "" {
-		big += 1 + render.Width(unit)
-	}
-	// the big digits are 3 rows: the hole is narrower at their top and
-	// bottom rows than at its middle
-	dy := 1.5 * 2 * asp
-	bigRoom := int(2*math.Sqrt(math.Max(0, a.ri*a.ri-dy*dy))) - 2
-	if num != "" && big <= bigRoom && a.ri/(2*asp) >= 2.5 {
-		x := cx - big/2
-		stat.DrawBig(c, x, cy-1, num, ctx, lvl)
-		if unit != "" {
-			c.Text(x+stat.BigWidth(num)+1, cy+1, unit, render.Dim, false)
-		}
-	} else {
-		val := widgets.Format(g.Config, g.V)
-		if !g.OK {
-			val = "–"
-		}
-		col := ctx.Theme.G.At(0.85)
-		if c2, ok := widgets.LevelColor(lvl); ok {
-			col = c2
-		}
-		val = render.Clip(val, max(room, 3))
-		c.Text(cx-render.Width(val)/2, cy, val, col, true)
+	if !imaged { // in pixels the value is in the gauge's image
+		p.value(c, g, num, unit, lvl, cx, cy, room, a, asp, ctx)
 	}
 	if !p.opt.ThresholdLabels {
 		return
@@ -579,6 +563,37 @@ func (p *Pane) text(c *render.Canvas, g Gauge, label string, cell render.Rect, a
 		}
 		taken = append(taken, box)
 		c.Text(x0, y, s, render.Dim, false)
+	}
+}
+
+// value writes a gauge's value as text in the arc's hole: big digits when
+// they fit, else a line.
+func (p *Pane) value(c *render.Canvas, g Gauge, num, unit string, lvl widgets.Level, cx, cy, room int, a arc, asp float64, ctx widgets.DrawContext) {
+	big := stat.BigWidth(num)
+	if unit != "" {
+		big += 1 + render.Width(unit)
+	}
+	// the big digits are 3 rows: the hole is narrower at their top and
+	// bottom rows than at its middle
+	dy := 1.5 * 2 * asp
+	bigRoom := int(2*math.Sqrt(math.Max(0, a.ri*a.ri-dy*dy))) - 2
+	if num != "" && big <= bigRoom && a.ri/(2*asp) >= 2.5 {
+		x := cx - big/2
+		stat.DrawBig(c, x, cy-1, num, ctx, lvl)
+		if unit != "" {
+			c.Text(x+stat.BigWidth(num)+1, cy+1, unit, render.Dim, false)
+		}
+	} else {
+		val := widgets.Format(g.Config, g.V)
+		if !g.OK {
+			val = "–"
+		}
+		col := ctx.Theme.G.At(0.85)
+		if c2, ok := widgets.LevelColor(lvl); ok {
+			col = c2
+		}
+		val = render.Clip(val, max(room, 3))
+		c.Text(cx-render.Width(val)/2, cy, val, col, true)
 	}
 }
 

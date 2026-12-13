@@ -250,7 +250,7 @@ func (p *Pane) Draw(c *render.Canvas, r render.Rect, ctx widgets.DrawContext) {
 	if e.Err != nil {
 		c.Text(in.X+side, legendY+1, render.Clip(widgets.StaleText(e.Err), in.W-2*side), render.Accent, false)
 	}
-	p.legend(c, in, legendY, side, total, g, lo, hi, ctx.Theme)
+	p.legend(c, in, legendY, side, total, g, lo, hi, ctx)
 
 	for _, l := range ylabels {
 		c.RightText(gr.X-2, gr.Y+gr.H-1-l.row, render.Clip(l.text, lw), render.Dim, false)
@@ -412,13 +412,18 @@ func yLabels(bs []Bucket, g Grid, half, rows int) []ylabel {
 
 // legend writes the total on the left and the color key on the right: the
 // scale, its low end, a gradient of cells and its high end.
-func (p *Pane) legend(c *render.Canvas, in render.Rect, y, side int, total float64, g Grid, lo, hi float64, t theme.Theme) {
+func (p *Pane) legend(c *render.Canvas, in render.Rect, y, side int, total float64, g Grid, lo, hi float64, ctx widgets.DrawContext) {
+	t := ctx.Theme
 	hiS, loS := widgets.Format(g.Count, hi), widgets.Format(g.Count, lo)
 	keyW := render.Width(p.opts.Color) + 2 + render.Width(loS) + 1 + keyCells + 1 + render.Width(hiS)
 	x := in.X + in.W - side - keyW
 	tot := widgets.Format(g.Count, total)
 	if in.X+side+render.Width(tot)+8 < x {
-		chart.Legend(c, in.X+side, y, x-2, []chart.LegendEntry{{Label: "total", Value: tot, Color: t.G[2]}})
+		entries := []chart.LegendEntry{{Label: "total", Value: tot, Color: t.G[2]}}
+		_, spans := chart.LegendSpans(c, in.X+side, y, x-2, entries)
+		if ctx.Pixels != nil && ctx.Pixels.Enabled {
+			ctx.Pixels.Swatches(c, ctx.ID, widgets.LegendSwatches(entries, spans), ctx.OnScreen)
+		}
 	}
 	if x < in.X+side {
 		return
