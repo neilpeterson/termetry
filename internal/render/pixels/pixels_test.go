@@ -1,8 +1,11 @@
 package pixels
 
 import (
-	tea "github.com/charmbracelet/bubbletea"
+	"strings"
 	"testing"
+	"time"
+
+	tea "github.com/charmbracelet/bubbletea"
 
 	"github.com/neilpeterson/termetry/internal/render"
 	"github.com/neilpeterson/termetry/internal/render/chart"
@@ -45,5 +48,27 @@ func TestNoStretch(t *testing.T) {
 	lines[0].Vals = []float64{5, 1, 4, 2}
 	if r := frame(big); len(r) != 1 {
 		t.Fatalf("same-size image kept during a data refresh: %+v", r)
+	}
+}
+
+// TestResend (#292): an image's data rides along only for 250ms after it's
+// drawn, unless Resend is set, as for a picture read from one frame.
+func TestResend(t *testing.T) {
+	lines := []chart.Line{{Key: "total", Vals: []float64{1, 3, 2, 5}, G: render.Flat(render.Accent), Fill: true}}
+	sc := chart.Scale{Lo: 0, Top: 5}
+	gr := render.Rect{X: 2, Y: 2, W: 40, H: 10}
+	for _, resend := range []bool{false, true} {
+		c := New(true, 8, 16) // no Send: drawn inline
+		c.Resend = resend
+		c.BeginFrame()
+		c.Draw(render.NewCanvas(60, 20), 0, gr, lines, sc, true)
+		c.pics[idBase].at = time.Now().Add(-time.Second) // drawn a while ago
+		c.BeginFrame()
+		cv := render.NewCanvas(60, 20)
+		c.Draw(cv, 0, gr, lines, sc, true)
+		c.Place(cv, 0, render.Rect{W: 60, H: 20}, nil)
+		if sent := strings.Contains(cv.String(), "a=t,"); sent != resend {
+			t.Errorf("resend %v: data sent %v", resend, sent)
+		}
 	}
 }
