@@ -45,7 +45,7 @@ func TestGitHub(t *testing.T) {
 			t.Errorf("%s: values changed between calls", s)
 		}
 	}
-	if d := c.Describe(gh(`{"kind":"prs","count":"merged"}`)); d.Caption != "PRs merged · demo data" {
+	if d := c.Describe(gh(`{"kind":"prs","count":"merged"}`)); d.Caption != "PRs merged" {
 		t.Errorf("caption %q", d.Caption)
 	}
 }

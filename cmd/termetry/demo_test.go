@@ -168,8 +168,8 @@ func TestDemoScreen(t *testing.T) {
 	if header := strings.SplitN(out, "\n", 2)[0]; !strings.Contains(header, "›  cluster   demo ") {
 		t.Errorf("the header has no demo badge: %q", header)
 	}
-	if !strings.Contains(out, "demo data") {
-		t.Error("captions should say demo data")
+	if strings.Contains(out, "demo data") {
+		t.Error("captions don't say demo data: the header's badge does")
 	}
 }
 

@@ -13,6 +13,7 @@ panes:
   # Row 1: headline gauges and counts
   - title: cluster cpu
     type: gauge
+    caption: ""
     width: 1/4
     height: 13
     fields:
@@ -27,6 +28,7 @@ panes:
       promql: 100 * sum(rate(container_cpu_usage_seconds_total[$__rate_interval])) / sum(kube_node_status_allocatable{resource="cpu"})
   - title: cluster memory
     type: gauge
+    caption: ""
     width: 1/4
     height: 13
     fields:
@@ -41,6 +43,7 @@ panes:
       promql: 100 * sum(container_memory_working_set_bytes) / sum(kube_node_status_allocatable{resource="memory"})
   - title: pod capacity
     type: gauge
+    caption: ""
     width: 1/4
     height: 13
     fields:
@@ -55,6 +58,7 @@ panes:
       promql: 100 * sum(kube_pod_status_phase{phase="Running"}) / sum(kube_node_status_allocatable{resource="pods"})
   - title: cluster
     type: stat
+    caption: ""
     width: 1/4
     height: 13
     queries:
@@ -70,6 +74,7 @@ panes:
   # Row 2: trends
   - title: cpu by namespace (cores)
     type: line
+    caption: ""
     width: 1/2
     query:
       connection: cluster
@@ -78,6 +83,7 @@ panes:
       legend: "{{namespace}}"
   - title: requests per second
     type: line
+    caption: ""
     width: 1/2
     query:
       connection: cluster
@@ -88,6 +94,7 @@ panes:
   # Row 3: distribution
   - title: request latency (s)
     type: heatmap
+    caption: ""
     width: 1/2
     height: 16
     options:
@@ -99,6 +106,7 @@ panes:
       legend: "{{le}}"
   - title: memory by namespace
     type: pie
+    caption: ""
     width: 1/4
     height: 16
     options:
@@ -113,6 +121,7 @@ panes:
       legend: "{{namespace}}"
   - title: restarts (1h)
     type: bar
+    caption: ""
     width: 1/4
     height: 16
     query:
@@ -124,6 +133,7 @@ panes:
   # Row 4: detail, two tables side by side
   - title: busiest pods
     type: table
+    caption: ""
     width: 1/2
     height: 17
     fields:
@@ -138,6 +148,7 @@ panes:
 
   - title: nodes
     type: table
+    caption: ""
     width: 1/2
     height: 17
     fields:
