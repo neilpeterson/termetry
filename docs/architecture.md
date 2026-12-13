@@ -30,6 +30,8 @@ internal/connect/azure/     the azure connector: metrics and logs queries, param
 internal/connect/github/    the github connector (#96): issues, PRs and Actions runs over the REST API, token from gh auth token, its own allowlist
 internal/connect/sqlserver/ the sqlserver connector: read-only SQL on Azure SQL, signed in with Entra ID
 internal/connect/prometheus/ the prometheus connector (#217): PromQL range and instant queries; its demo data (a made-up Kubernetes cluster)
+internal/connect/adx/       the adx connector (#97): KQL on Azure Data Explorer clusters and Fabric Eventhouses over /v2/rest/query
+internal/connect/kql/       what KQL connectors share: the window's lets, row caps, _grain series, result tables as frames
 internal/connect/auth/      a connection's auth: block (azure today), shared by HTTP connectors
 internal/connect/noise/     the deterministic noise demo data is made from (seeds, smooth curves)
 internal/connect/demo/      the demo connection (termetry demo): deterministic built-in data for any query, the cluster's incident; not a connector type

@@ -24,6 +24,7 @@ import (
 
 	az "github.com/neilpeterson/termetry/internal/azure"
 	"github.com/neilpeterson/termetry/internal/connect"
+	"github.com/neilpeterson/termetry/internal/connect/kql"
 	"github.com/neilpeterson/termetry/internal/data"
 	"github.com/neilpeterson/termetry/internal/frame"
 )
@@ -32,54 +33,21 @@ import (
 const Type = "azure"
 
 // RowCap is appended to every logs query that doesn't use _grain.
-const RowCap = 200
+const RowCap = kql.RowCap
 
-// GrainRowCap is appended instead to a logs query that uses _grain (a time
-// series: up to 240 buckets times its splits).
-const GrainRowCap = 10000
+// GrainRowCap is appended instead to a logs query that uses _grain.
+const GrainRowCap = kql.GrainRowCap
 
-// grainRE finds _grain used as a name in KQL.
-var grainRE = regexp.MustCompile(`(^|[^A-Za-z0-9_])_grain($|[^A-Za-z0-9_])`)
-
-// UsesGrain reports whether kql uses _grain (bins time by the window's
-// grain), which makes its result a time series.
-func UsesGrain(kql string) bool { return grainRE.MatchString(kql) }
+// UsesGrain reports whether kql uses _grain (a time series).
+func UsesGrain(q string) bool { return kql.UsesGrain(q) }
 
 // Timespan is a grain as a KQL timespan literal: 1m, 5m, 1h, 1d.
-func Timespan(g time.Duration) string {
-	switch {
-	case g <= 0:
-		return "1m"
-	case g%(24*time.Hour) == 0:
-		return fmt.Sprintf("%dd", g/(24*time.Hour))
-	case g%time.Hour == 0:
-		return fmt.Sprintf("%dh", g/time.Hour)
-	case g%time.Minute == 0:
-		return fmt.Sprintf("%dm", g/time.Minute)
-	case g%time.Second == 0:
-		return fmt.Sprintf("%ds", g/time.Second)
-	}
-	return fmt.Sprintf("%dms", g/time.Millisecond)
-}
+func Timespan(g time.Duration) string { return kql.Timespan(g) }
 
-// LogsKQL is the KQL termetry sends for kql over window w: the window
-// contract's lets in front (`let _start = datetime(…); let _end =
-// datetime(…); let _grain = <g>;`; a user's own let of the same name comes
-// after, so theirs wins), then the query, then a row cap: capDefault, or
-// GrainRowCap when the query uses _grain. It returns the KQL and the cap.
-func LogsKQL(kql string, w data.Window, capDefault int) (string, int) {
-	kql = strings.TrimRight(strings.TrimSpace(kql), ";")
-	limit := capDefault
-	if UsesGrain(kql) {
-		limit = GrainRowCap
-	}
-	return fmt.Sprintf("let _start = %s;\nlet _end = %s;\nlet _grain = %s;\n%s\n| take %d",
-		kqlTime(w.Start), kqlTime(w.End), Timespan(w.Grain), kql, limit), limit
-}
-
-// kqlTime is t as a KQL datetime literal, in UTC.
-func kqlTime(t time.Time) string {
-	return "datetime(" + t.UTC().Format(time.RFC3339) + ")"
+// LogsKQL is the KQL termetry sends for a logs query over window w
+// (kql.Windowed). It returns the KQL and the cap.
+func LogsKQL(q string, w data.Window, capDefault int) (string, int) {
+	return kql.Windowed(q, w, capDefault)
 }
 
 // Connector opens azure connections. With no Clients it builds the guarded
@@ -506,8 +474,8 @@ func (c *Connection) Query(ctx context.Context, q connect.Query, w data.Window) 
 		if err != nil {
 			return nil, err
 		}
-		kql, limit := LogsKQL(v.KQL, w, RowCap)
-		resp, err := c.runLogs(ctx, id, kql, w.Start, w.End)
+		text, limit := LogsKQL(v.KQL, w, RowCap)
+		resp, err := c.runLogs(ctx, id, text, w.Start, w.End)
 		if err != nil {
 			return nil, az.Explain(err, id)
 		}
@@ -524,15 +492,9 @@ func (c *Connection) Query(ctx context.Context, q connect.Query, w data.Window) 
 	return nil, fmt.Errorf("unknown azure query kind %q (metrics or logs)", v.Kind)
 }
 
-// spansBuckets matches KQL whose result for one bucket can depend on
-// other buckets' rows (#112): ranking, row limits, series built in one
-// go, row order and neighbors, running sums, joins and unions. Matched as
-// words, case ignored.
-var spansBuckets = regexp.MustCompile(`(?i)(^|[^\w-])(top-nested|top-hitters|top|take|limit|make-series|serialize|row_cumsum|join|union)([^\w-]|$)|(^|[^\w])(prev|next)\s*\(`)
-
 // Incremental (connect.Incremental): a metrics query always (each bucket
 // is aggregated on its own); a logs query that bins by _grain unless its
-// KQL spans buckets (spansBuckets). Everything else is fetched in full.
+// KQL spans buckets (kql.SpansBuckets). Everything else is fetched in full.
 func (c *Connection) Incremental(q connect.Query) bool {
 	v, err := decodeQuery(q)
 	if err != nil {
@@ -542,7 +504,7 @@ func (c *Connection) Incremental(q connect.Query) bool {
 	case "metrics":
 		return true
 	case "logs":
-		return UsesGrain(v.KQL) && !spansBuckets.MatchString(v.KQL)
+		return UsesGrain(v.KQL) && !kql.SpansBuckets(v.KQL)
 	}
 	return false
 }
@@ -608,32 +570,13 @@ func metricsFrame(resp az.MetricResponse, q query, w data.Window, now time.Time)
 	return f
 }
 
-// kqlTypes maps Log Analytics column types to field types; the rest
-// (guid, dynamic, timespan…) are text.
-var kqlTypes = map[string]frame.FieldType{
-	"datetime": frame.Time, "int": frame.Number, "long": frame.Number,
-	"real": frame.Number, "decimal": frame.Number, "bool": frame.Bool, "boolean": frame.Bool,
-}
-
 // logsFrame is a log query's first table, one field per column.
 func logsFrame(resp az.LogResponse, now time.Time) frame.Frame {
-	f := frame.Frame{Meta: frame.Meta{Type: frame.Table, Fetched: now}}
+	cols := make([]kql.Column, len(resp.Cols))
 	for i, c := range resp.Cols {
-		t, ok := kqlTypes[c.Type]
-		if !ok {
-			t = frame.String
-		}
-		vals := make([]any, len(resp.Rows))
-		for r, row := range resp.Rows {
-			if i < len(row) {
-				vals[r] = frame.Value(t, row[i])
-			}
-		}
-		fl := frame.Field{Name: c.Name, Type: t, Values: vals}
-		fl.Config.Nested = c.Type == "dynamic"
-		f.Fields = append(f.Fields, fl)
+		cols[i] = kql.Column{Name: c.Name, Type: c.Type}
 	}
-	return f
+	return kql.Frame(cols, resp.Rows, now)
 }
 
 // Choices lists a subscription or resource-group parameter's choices

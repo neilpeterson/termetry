@@ -2,7 +2,7 @@
 
 [![ci](https://github.com/neilpeterson/termetry/actions/workflows/ci.yml/badge.svg)](https://github.com/neilpeterson/termetry/actions/workflows/ci.yml) [![OpenSSF Scorecard](https://api.scorecard.dev/projects/github.com/neilpeterson/termetry/badge)](https://scorecard.dev/viewer/?uri=github.com/neilpeterson/termetry)
 
-Beautiful, fast terminal dashboards for your telemetry: smooth charts, tables and stats in any truecolor terminal. Today termetry reads Azure Monitor metrics and Log Analytics KQL (a resource's logs, a whole workspace or Application Insights), GitHub issues, pull requests and Actions runs, SQL queries on Azure SQL Database and SQL Managed Instance, and PromQL on Prometheus.
+Beautiful, fast terminal dashboards for your telemetry: smooth charts, tables and stats in any truecolor terminal. Today termetry reads Azure Monitor metrics and Log Analytics KQL (a resource's logs, a whole workspace or Application Insights), GitHub issues, pull requests and Actions runs, SQL queries on Azure SQL Database and SQL Managed Instance, PromQL on Prometheus, and KQL on Azure Data Explorer and Fabric Eventhouses.
 
 ## Quickstart
 
@@ -24,7 +24,7 @@ Then hover a chart for exact values, drag across one to zoom every pane, select 
 
 Run `termetry <dashboard>` and the dashboard renders in your terminal. termetry handles no credentials of its own: for Azure it uses your existing `az login`, for GitHub your `gh auth login`. Dashboards are YAML files you can keep in a repo. Cached data shows at once, then refreshes in the background.
 
-The aim is Grafana in the terminal: one dashboard format over many sources. Azure Monitor and Log Analytics came first, then GitHub, SQL Server and Prometheus; Azure Data Explorer is being designed.
+The aim is Grafana in the terminal: one dashboard format over many sources. Azure Monitor and Log Analytics came first, then GitHub, SQL Server, Prometheus and Azure Data Explorer.
 
 termetry was called azdash before its first release.
 
@@ -67,6 +67,7 @@ Smooth line charts with a gradient fill that fades into the background, a hairli
 - **GitHub:** a repository's issues, pull requests and Actions runs, as tables or as counts over time.
 - **SQL Server:** `SELECT` queries on Azure SQL Database and SQL Managed Instance, as tables or time series, signed in with `az login`.
 - **Prometheus:** PromQL on any Prometheus server, including Azure Monitor managed Prometheus, as time series or current values.
+- **Azure Data Explorer:** KQL on a Data Explorer cluster or a Fabric Eventhouse, as tables or time series, signed in with `az login`.
 
 A pane can chart several queries from different resources on one time axis. Sign-in belongs to the source's own tool (`az login`, `gh auth login`): termetry never takes a password.
 
@@ -135,7 +136,7 @@ panes:
         | sort by TimeGenerated desc
 ```
 
-Other sources are [connections](docs/guide/connections/README.md) too: GitHub, SQL Server and Prometheus, each on its own page. [Dashboard files](docs/guide/dashboards.md) has the full format.
+Other sources are [connections](docs/guide/connections/README.md) too: GitHub, SQL Server, Prometheus and Azure Data Explorer, each on its own page. [Dashboard files](docs/guide/dashboards.md) has the full format.
 
 ## Keys
 
@@ -159,7 +160,7 @@ The [user guide](docs/guide/README.md):
 
 - [Tutorial](docs/guide/tutorial.md), [commands](docs/guide/commands.md) and [keys](docs/guide/keys.md).
 - Writing dashboards: [the file](docs/guide/dashboards.md), [panes](docs/guide/panes/README.md), [queries](docs/guide/queries.md), [field settings](docs/guide/fields.md), [layout](docs/guide/layout.md) and [parameters](docs/guide/parameters.md).
-- [Connections](docs/guide/connections/README.md): [Azure](docs/guide/connections/azure.md), [GitHub](docs/guide/connections/github.md), [SQL Server](docs/guide/connections/sqlserver.md) and [Prometheus](docs/guide/connections/prometheus.md).
+- [Connections](docs/guide/connections/README.md): [Azure](docs/guide/connections/azure.md), [GitHub](docs/guide/connections/github.md), [SQL Server](docs/guide/connections/sqlserver.md), [Prometheus](docs/guide/connections/prometheus.md) and [Azure Data Explorer](docs/guide/connections/adx.md).
 - [With an AI agent](docs/guide/agent.md).
 - How it works: [refresh and caching](docs/guide/how-it-works/refresh.md), [time series](docs/guide/how-it-works/time-series.md), [how charts draw](docs/guide/how-it-works/drawing.md), [security and privacy](docs/guide/how-it-works/security.md) and [file versions](docs/guide/how-it-works/versions.md).
 

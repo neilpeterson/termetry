@@ -34,6 +34,7 @@
     - { path: /docs/connections/github, title: GitHub }
     - { path: /docs/connections/sqlserver, title: SQL Server }
     - { path: /docs/connections/prometheus, title: Prometheus }
+    - { path: /docs/connections/adx, title: Azure Data Explorer }
 - title: How it works
   pages:
     - { path: /docs/how-it-works/refresh, title: Refresh and caching }

@@ -1,13 +1,13 @@
 ---
 name: termetry
-description: Write and edit termetry dashboards, the YAML files termetry renders as telemetry dashboards in the terminal (line, table, stat, gauge, bar, pie, heatmap and text panes over Azure Monitor metrics, Log Analytics KQL, GitHub issues, pull requests and Actions runs, SQL Server queries, and PromQL on Prometheus). Use when creating, changing, fixing or reviewing a termetry dashboard file, choosing a pane or query for it, when `termetry check` reports a problem, or when making pictures or scheduled snapshots of a dashboard (`termetry export`).
+description: Write and edit termetry dashboards, the YAML files termetry renders as telemetry dashboards in the terminal (line, table, stat, gauge, bar, pie, heatmap and text panes over Azure Monitor metrics, Log Analytics KQL, GitHub issues, pull requests and Actions runs, SQL Server queries, PromQL on Prometheus, and KQL on Azure Data Explorer). Use when creating, changing, fixing or reviewing a termetry dashboard file, choosing a pane or query for it, when `termetry check` reports a problem, or when making pictures or scheduled snapshots of a dashboard (`termetry export`).
 ---
 
 # termetry dashboards
 
-termetry renders a dashboard file in the terminal: `termetry <name>` opens it, and an open dashboard reloads every time the file is saved. You edit the file; termetry only reads data (every request is read-only and audited). It never needs a key or token: the azure and sqlserver connections sign in with the user's `az login`, a github connection with their `gh auth login`, a prometheus connection with `az login` (`auth: type: azure`) or nothing.
+termetry renders a dashboard file in the terminal: `termetry <name>` opens it, and an open dashboard reloads every time the file is saved. You edit the file; termetry only reads data (every request is read-only and audited). It never needs a key or token: the azure and sqlserver connections sign in with the user's `az login`, a github connection with their `gh auth login`, a prometheus connection with `az login` (`auth: type: azure`) or nothing, an adx connection with `az login`.
 
-Each source has a reference: [references/azure.md](references/azure.md) (metrics and KQL) [references/github.md](references/github.md) (issues, PRs and Actions runs) [references/sqlserver.md](references/sqlserver.md) (SQL queries on Azure SQL) and [references/prometheus.md](references/prometheus.md) (PromQL).
+Each source has a reference: [references/azure.md](references/azure.md) (metrics and KQL) [references/github.md](references/github.md) (issues, PRs and Actions runs) [references/sqlserver.md](references/sqlserver.md) (SQL queries on Azure SQL) [references/prometheus.md](references/prometheus.md) (PromQL) and [references/adx.md](references/adx.md) (KQL on Azure Data Explorer).
 
 ## The loop: edit, then check
 
@@ -26,6 +26,7 @@ Each source has a reference: [references/azure.md](references/azure.md) (metrics
 | `error` from SQL Server (`only a single SELECT runs`, `no database user`, `can't reach`) | See [references/sqlserver.md](references/sqlserver.md) |
 | `connection is required: use …` / `no connection named "x"` | Name one of the listed connections in the query, or declare the one it needs under `connections:` (with its `type`). Never assume `azure` exists |
 | `PromQL error: …`, or a prometheus result-type message | See [references/prometheus.md](references/prometheus.md) |
+| `error` from Data Explorer (`KQL error`, `control command`, `needs database`) | See [references/adx.md](references/adx.md) |
 | `not signed in to …: run az login` / `run gh auth login` | The user signs in; never try to sign in for them |
 | `this line pane can't show this data: …` | The data doesn't fit the widget: change the query's shape (the message says how) or the pane's `type` |
 | `no data: the queries returned no rows` | Wrong resource, a metric with no traffic, or (logs) no diagnostic setting sending that table; try a longer `-range` before changing the query |
