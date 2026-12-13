@@ -1,6 +1,6 @@
 # Writing a connector
 
-A connector is a kind of data source compiled into termetry: `azure`, `github`, `sqlserver` and `prometheus` today, with Azure Data Explorer being designed. `internal/connect/azure` is the reference for an SDK-based connector, `internal/connect/prometheus` for one that makes plain HTTP calls and signs in through the shared `auth:` layer. A connection is a named, configured instance of a connector, declared in a dashboard's `connections:` or in settings.yaml. This guide is the contract a connector meets. It is derived from docs/spec.md (Widgets and data connections: the connector contract), which stays the source of truth.
+A connector is a kind of data source compiled into termetry: `azure`, `github`, `sqlserver`, `prometheus` and `adx` (Azure Data Explorer) today. `internal/connect/azure` is the reference for an SDK-based connector, `internal/connect/prometheus` for one that makes plain HTTP calls and signs in through the shared `auth:` layer. A connection is a named, configured instance of a connector, declared in a dashboard's `connections:` or in settings.yaml. This guide is the contract a connector meets. It is derived from docs/spec.md (Widgets and data connections: the connector contract), which stays the source of truth.
 
 The idea: connectors and widgets never know about each other. A connector turns a query into **frames**, and any widget that accepts those frames can draw them.
 
@@ -38,7 +38,7 @@ A connector that keeps files of its own in the cache folder (azure: `regions.jso
 `Query(ctx, q, w)` gets a `data.Window`: `Start` and `End` (UTC, end exclusive, truncated to the minute) and `Grain` (always set, for tables too).
 
 - **Query languages** get the window as variables named `_start`, `_end` and `_grain`, defined through the language's own mechanism and never spliced into the query text as strings:
-  - KQL: `let _start = datetime(…); let _end = datetime(…); let _grain = 5m;` in front of the query (see `LogsKQL` in `internal/connect/azure`).
+  - KQL: `let _start = datetime(…); let _end = datetime(…); let _grain = 5m;` in front of the query (`kql.Windowed` in `internal/connect/kql`, which the azure and adx connectors share).
   - SQL: parameters `@_start`, `@_end` (UTC `datetime2`) and `@_grain` (whole seconds).
 - **APIs without a query language** (Azure metrics, GitHub) take the window as request arguments (GitHub: `created:<start>..<end>`).
 - If the source can limit a query to the window itself, do it, so users don't need a time filter. If it can't, your user guide says to filter on `_start` and `_end`.
@@ -89,7 +89,7 @@ Optional, found by type assertion on the connection: `Describer` (a query's shor
 
 - `frame.Check` holds the frame rules. termetry runs it on every frame a connection returns; a bad frame shows as `the <connection> connection returned data termetry can't read: <reason>` instead of being drawn wrong.
 - `internal/connect/connecttest` runs your queries and checks their frames against the contract: kinds, the window, the grain, and concurrent calls. Every connector has a conformance test that calls `connecttest.Run` over its query kinds, including an empty result, and `connecttest.Error` on a sign-in failure. See `internal/connect/azure/conformance_test.go`.
-- An HTTP connector also runs `connecttest.Guard` on its own client: its read URLs pass as GET, the same URLs with PUT, PATCH, DELETE and POST and its blocked URLs are refused before they reach the network, and every request is audited. See `TestGuard` in `internal/connect/github`.
+- An HTTP connector also runs `connecttest.Guard` on its own client: its read URLs pass as GET, the same URLs with PUT, PATCH, DELETE and POST and its blocked URLs are refused before they reach the network, and every request is audited. See `TestGuard` in `internal/connect/github`. A connector whose reads are POSTs to an endpoint that can't write uses `connecttest.GuardMethod` with `POST` (see `internal/connect/adx`).
 
 ## Adding a connector
 

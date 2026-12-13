@@ -21,7 +21,7 @@ termetry draws telemetry dashboards in the terminal from YAML files.
 
 **Sources**
 
-- [Connections](connections/README.md): [Azure](connections/azure.md), [GitHub](connections/github.md), [SQL Server](connections/sqlserver.md) and [Prometheus](connections/prometheus.md).
+- [Connections](connections/README.md): [Azure](connections/azure.md), [GitHub](connections/github.md), [SQL Server](connections/sqlserver.md), [Prometheus](connections/prometheus.md) and [Azure Data Explorer](connections/adx.md).
 
 **How it works**
 

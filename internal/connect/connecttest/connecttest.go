@@ -123,6 +123,14 @@ func shape(fs []frame.Frame) string {
 // and every request, allowed or refused, must be in the audit log.
 func Guard(t *testing.T, build func(base http.RoundTripper) http.RoundTripper, reads, blocked []string) {
 	t.Helper()
+	GuardMethod(t, build, "GET", reads, blocked)
+}
+
+// GuardMethod is Guard for a connector whose reads use another method
+// (adx: POST to a query endpoint that can't write): every URL in reads
+// must reach base with read, and with each other method be refused.
+func GuardMethod(t *testing.T, build func(base http.RoundTripper) http.RoundTripper, read string, reads, blocked []string) {
+	t.Helper()
 	log := filepath.Join(t.TempDir(), "audit.log")
 	guard.SetAuditPath(log)
 	t.Cleanup(func() { guard.SetAuditPath("") })
@@ -143,10 +151,13 @@ func Guard(t *testing.T, build func(base http.RoundTripper) http.RoundTripper, r
 	for _, u := range reads {
 		before := base.sent
 		requests++
-		if err := send("GET", u); err != nil || base.sent != before+1 {
-			t.Errorf("GET %s was not sent: %v", u, err)
+		if err := send(read, u); err != nil || base.sent != before+1 {
+			t.Errorf("%s %s was not sent: %v", read, u, err)
 		}
-		for _, m := range []string{"PUT", "PATCH", "DELETE", "POST"} {
+		for _, m := range []string{"GET", "PUT", "PATCH", "DELETE", "POST"} {
+			if m == read {
+				continue
+			}
 			requests++
 			if err := send(m, u); !errors.Is(err, guard.ErrBlocked) {
 				t.Errorf("%s %s: expected the guard to refuse it, got %v", m, u, err)
@@ -155,8 +166,8 @@ func Guard(t *testing.T, build func(base http.RoundTripper) http.RoundTripper, r
 	}
 	for _, u := range blocked {
 		requests++
-		if err := send("GET", u); !errors.Is(err, guard.ErrBlocked) {
-			t.Errorf("GET %s: expected the guard to refuse it, got %v", u, err)
+		if err := send(read, u); !errors.Is(err, guard.ErrBlocked) {
+			t.Errorf("%s %s: expected the guard to refuse it, got %v", read, u, err)
 		}
 	}
 	if base.sent != len(reads) {

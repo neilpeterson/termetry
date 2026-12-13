@@ -7,9 +7,9 @@ termetry only reads, whatever your role allows. Every web request must match a l
 - Anything that writes.
 - Reads that return secrets, such as listing keys.
 
-For GitHub, that leaves only `GET` requests for searches and Actions runs. For Prometheus, only `GET` queries (`/api/v1/query` and `/api/v1/query_range`) on the connection's own server.
+For GitHub, that leaves only `GET` requests for searches and Actions runs. For Prometheus, only `GET` queries (`/api/v1/query` and `/api/v1/query_range`) on the connection's own server. For Azure Data Explorer, only queries (`POST /v2/rest/query`) on the connection's cluster: control commands are refused, and termetry asks the cluster to refuse anything that writes.
 
-A dashboard file can't change this: it has no commands in it. It does name the hosts some sources read from (a Prometheus `url`, a GitHub Enterprise `host`, a SQL `server`), so open files from people you trust. termetry writes only its own files, which are dashboards, their history, cached results, the audit log and the pictures you export.
+A dashboard file can't change this: it has no commands in it. It does name the hosts some sources read from (a Prometheus `url`, a GitHub Enterprise `host`, a SQL `server`, a Data Explorer `cluster`), so open files from people you trust. termetry writes only its own files, which are dashboards, their history, cached results, the audit log and the pictures you export.
 
 As a backstop, sign in with an identity that can only read.
 
@@ -19,13 +19,13 @@ termetry never asks for a password or key. It gets a token from the tool you've 
 
 | Source | Asks |
 |---|---|
-| Azure, SQL Server | The Azure CLI (`az login`) |
+| Azure, SQL Server, Azure Data Explorer | The Azure CLI (`az login`) |
 | Prometheus | Nothing, or with `auth: {type: azure}` the Azure CLI (`az login`) |
 | GitHub | The GitHub CLI (`gh auth login`). For Enterprise Server, sign in to its host: `gh auth login --hostname <host>` |
 
 A token goes only to the hosts it's for, whatever a dashboard file says, so a file someone shares can't collect yours:
 
-- Azure tokens go only to Azure: `*.prometheus.monitor.azure.com` for Prometheus, and `*.database.windows.net`, `*.sql.azuresynapse.net` or `*.datawarehouse.fabric.microsoft.com` for SQL. A private endpoint keeps these names.
+- Azure tokens go only to Azure: `*.prometheus.monitor.azure.com` for Prometheus, and `*.database.windows.net`, `*.sql.azuresynapse.net` or `*.datawarehouse.fabric.microsoft.com` for SQL, and `*.kusto.windows.net`, `*.kusto.fabric.microsoft.com` or `*.kusto.azuresynapse.net` for Data Explorer. A private endpoint keeps these names.
 - A token from `GH_TOKEN`, `GH_ENTERPRISE_TOKEN` (and their `GITHUB_` forms) goes only to github.com and your own `$GH_HOST`. Any other host gets only the token `gh auth login --hostname <host>` stored for it.
 
 A Log Analytics Workspace ID in a file is an address, not a secret. Azure still checks your access.
