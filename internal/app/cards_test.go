@@ -4,6 +4,8 @@ import (
 	"strings"
 	"testing"
 
+	tea "github.com/charmbracelet/bubbletea"
+
 	"github.com/neilpeterson/termetry/internal/render/pixels"
 )
 
@@ -25,6 +27,22 @@ func TestCardImages(t *testing.T) {
 	m.View()
 	if out := m.View(); !strings.Contains(out, "a=p,i=5101,") || !m.cards.help {
 		t.Fatal("the help isn't placed as an image")
+	}
+
+	// while the image renders, the card's place is held: no text card first,
+	// and no fly-out
+	slow := pixels.New(true, 8, 16)
+	slow.Send = func(tea.Msg) {} // the render never lands
+	sm, _, _ := edModelWith(t, slow)
+	sm.intro = true
+	if out := sm.View(); strings.Contains(out, "welcome to the termetry demo") {
+		t.Error("the text card flashes before the image")
+	}
+	sm.intro = false
+	key(sm, "?")
+	sm.help.t = 1
+	if out := sm.View(); strings.Contains(out, " commands ") {
+		t.Error("the fly-out flashes before the help's image")
 	}
 
 	text, _, _ := edModelWith(t, pixels.New(false, 0, 0))

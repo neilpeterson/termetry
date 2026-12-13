@@ -46,7 +46,7 @@ func TestDraw(t *testing.T) {
 			t.Fatalf("%s: empty layout", l.name)
 		}
 		const k = 2.0
-		img := l.L.Draw(Ember, int(l.L.W*k), int(l.L.H*k), k)
+		img := l.L.Draw(Cinder, int(l.L.W*k), int(l.L.H*k), k)
 		if img.Bounds().Empty() {
 			t.Fatal("no image")
 		}

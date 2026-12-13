@@ -22,6 +22,9 @@ const (
 type cardState struct {
 	lay  map[string]infocard.Layout
 	help bool // the help is up as an image this frame
+	// shown: the help was last drawn as an image, so closing it skips the
+	// text fly-out's slide out
+	shown bool
 }
 
 var welcomeCard = infocard.Welcome{
@@ -86,9 +89,17 @@ func (m *Model) drawCard(c *render.Canvas, view render.Rect, id int, name string
 	h := fnv.New64a()
 	fmt.Fprint(h, L.Key(), k)
 	if !px.Overlay(c, id, r, h.Sum64(), func(W, H int, _ float64) image.Image {
-		return L.Draw(infocard.Ember, W, H, k)
+		return L.Draw(infocard.Cinder, W, H, k)
 	}) {
-		return render.Rect{}, false // not rendered yet: the text card shows meanwhile
+		// not rendered yet: the card's own background holds its place, so
+		// the text card never flashes first
+		bg := infocard.Cinder.Card
+		c.Fill(r, render.RGB{R: bg.R, G: bg.G, B: bg.B})
+		for y := r.Y; y < r.Y+r.H; y++ {
+			for x := r.X; x < r.X+r.W; x++ {
+				c.Set(x, y, ' ', render.Text, false)
+			}
+		}
 	}
 	return r, true
 }

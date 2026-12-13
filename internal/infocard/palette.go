@@ -51,8 +51,9 @@ func (p Palette) color(r role) color.RGBA {
 
 func hex(v uint32) color.RGBA { return color.RGBA{uint8(v >> 16), uint8(v >> 8), uint8(v), 255} }
 
-// Ember is the cards' palette: deep grays with an ember accent.
-var Ember = Palette{
+// Cinder is the cards' palette: deep grays, white for the brightest
+// text and one warm orange accent.
+var Cinder = Palette{
 	Card: hex(0x181b1f), Tile: hex(0x202328), Line: hex(0x2c3036), Edge: hex(0x383c44),
 	Bright: hex(0xffffff), Body: hex(0xccccdc), Dim: hex(0x8e8e9e), Accent: hex(0xff8833),
 	CapBg: hex(0x272a30), CapEdge: hex(0x41454d), CapText: hex(0xffffff), CapLow: hex(0x0b0c0e), Pill: hex(0x50545d),
