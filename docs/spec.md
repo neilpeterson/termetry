@@ -187,8 +187,8 @@ Decided (#44): termetry is built so new kinds of data and new kinds of panes are
 
      | Key | Action | Context |
      |---|---|---|
-     | `1`–`6` | Range 15m, 1h, 4h, 1d, 7d, 30d | Always |
-     | `←` `→` | Previous / next range (wraps) | Always |
+     | `1`–`6`, click a range tab | Range 15m, 1h, 4h, 1d, 7d, 30d | Always |
+     | `←` `→`, click `◂` `▸` | Previous / next range (wraps) | Always |
      | drag | Zoom every pane to the dragged window | Over a chart |
      | `esc` | Back out one step: closes `?`, cancels a drag, shows all of an isolated line pane's series, leaves full screen, pops a zoom, then clears the selection. Never quits | Dashboard |
      | `r` | Refresh now | Always |
@@ -217,6 +217,7 @@ Decided (#44): termetry is built so new kinds of data and new kinds of panes are
      - Typing filters (every word must be in the name, case ignored); `↑↓` (also `tab`, `ctrl+n`/`ctrl+p`), `pgup`/`pgdn`, `home`/`end` and the wheel move the cursor; `backspace` edits the filter; `enter` opens; `esc` closes. Letters go to the filter, so `j`/`k` and `q` don't act while it's open. It's modal: clicks outside it do nothing. A long list scrolls and shows `n/total`.
      - On a switch: the range is kept; zoom, selection, isolated series, scroll and the `t` theme reset; the theme is the new file's; a parameter with the same name keeps its value when the new dashboard accepts it. Undo history, the file watch and the dashboard's own `connections:` follow the new file. Only the dashboard on screen refreshes; going back paints from the cache at once, then refreshes.
      - Later, its own issue: a playlist or kiosk mode that cycles dashboards on a timer.
+   - Decided (#315): the header's range tabs take clicks. A click on a tab acts exactly as its number key: it selects that range, clears any zoom and refetches; on the tab already selected it does what the key does again (clears a zoom, or refreshes). A tab's clickable cells are its label and the one column of padding on each side, the cells lit when it's selected; the gaps between tabs do nothing. When the header is narrow and the tabs shrink to `◂ <range> ▸` (#171), a click on `◂` or `▸` acts as `←` or `→` (previous / next, wrapping) and a click on the label does nothing. Clicks work wherever `1`–`6` do, so not while the dashboard picker is open (it's modal). No hover effect, as the dashboard name's click (#141). The `?` fly-out is unchanged; it lists keys.
    - Open: switching dashboards, pane-number shortcuts. (A command palette was considered and dropped, #147.)
 
 2. **Time & zoom**
