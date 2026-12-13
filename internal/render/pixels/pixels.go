@@ -70,6 +70,10 @@ type Compositor struct {
 	// Send delivers background renders to the UI loop; nil renders inline
 	// (tests).
 	Send func(tea.Msg)
+	// Resend sends every shown image's data in every frame, not only for
+	// 250ms after it was drawn: for a picture (#292), which is read from
+	// one frame and has no terminal keeping earlier ones.
+	Resend bool
 
 	pics    map[int]*picture
 	pending map[int]uint64
@@ -215,7 +219,7 @@ func (c *Compositor) Place(screen *render.Canvas, dy int, view render.Rect, occl
 			continue
 		}
 		shown[r.id] = true
-		if time.Since(p.at) < 250*time.Millisecond {
+		if c.Resend || time.Since(p.at) < 250*time.Millisecond {
 			// Image data rides on the header row, which hover and scrolling don't
 			// repaint; it stays 250ms in case a frame is dropped before it flushes.
 			tx.WriteString(p.tx)

@@ -124,6 +124,7 @@ func (m *Model) Picture(pane int) (*picture.Screen, bool, error) {
 	saved := *m
 	defer func() { *m = saved }()
 	m.o.Pixels = pixels.New(true, picture.CellW*2, picture.CellH*2) // no Send: charts draw inline
+	m.o.Pixels.Resend = true                                        // however long drawing takes (#292)
 	m.hover, m.showHints, m.note, m.ball = -1, false, "", false
 	m.drag.on, m.help.open, m.exp.open = false, false, false
 	if pane >= 0 {
