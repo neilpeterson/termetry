@@ -129,11 +129,11 @@ func TestGuideLinks(t *testing.T) {
 // TestPicture: the landing page's picture has the demo's charts and the agent.
 func TestPicture(t *testing.T) {
 	catalog.Use()
-	svg, err := window(examples.Demo)
+	svg, err := window(examples.Cluster)
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, want := range []string{"<svg ", "data:image/png;base64,", ">gateway capacity", "Claude Code"} {
+	for _, want := range []string{"<svg ", "data:image/png;base64,", ">cluster cpu", "Claude Code"} {
 		if !strings.Contains(string(svg), want) {
 			t.Errorf("the demo's picture has no %s", want)
 		}

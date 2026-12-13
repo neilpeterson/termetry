@@ -7,7 +7,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/neilpeterson/termetry/examples"
 	"github.com/neilpeterson/termetry/internal/catalog"
 	"github.com/neilpeterson/termetry/internal/config"
 	"github.com/neilpeterson/termetry/internal/connect"
@@ -16,7 +15,7 @@ import (
 	"github.com/neilpeterson/termetry/internal/guard"
 )
 
-// TestLiveSample runs examples/sample.yaml against real Azure (read-only,
+// TestLiveSample runs testdata/dashboards/edge.yaml against real Azure (read-only,
 // through the guard). It needs TERMETRY_LIVE=1, `az login`, and the resource
 // IDs in TERMETRY_AFD (a Front Door profile) and TERMETRY_APIM (an API
 // Management service). Never run in CI.
@@ -26,7 +25,11 @@ func TestLiveSample(t *testing.T) {
 		t.Skip("set TERMETRY_LIVE=1, TERMETRY_AFD and TERMETRY_APIM to run")
 	}
 	guard.SetAuditPath(t.TempDir() + "/audit.log")
-	d, err := config.Parse(examples.Sample)
+	raw, err := os.ReadFile("../../testdata/dashboards/edge.yaml")
+	if err != nil {
+		t.Fatal(err)
+	}
+	d, err := config.Parse(raw)
 	if err != nil {
 		t.Fatal(err)
 	}

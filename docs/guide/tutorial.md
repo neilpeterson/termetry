@@ -47,7 +47,7 @@ termetry version
 
 ## Demo termetry
 
-The demo runs on built-in data. There's nothing to sign in to, and nothing is saved.
+The demo is a Kubernetes cluster on simulated data, streaming a new point every 5 seconds. There's nothing to sign in to, and nothing is saved. A welcome card opens first: press any key to close it. A few seconds later a bad deploy goes out, so watch the gauges.
 
 ```bash
 termetry demo
@@ -58,7 +58,7 @@ Try these in order:
 1. **Read a value.** Move the mouse over a chart.
 2. **Zoom in.** Drag across a spike. Every pane zooms to that window. Press `esc` to zoom back out.
 3. **Change the time range.** Press `1` to `6`, for 15 minutes up to 30 days.
-4. **Focus on one line.** In the `gateway` chart, click `5xx` in the legend. Click it again to show the rest.
+4. **Focus on one line.** In the `requests per second` chart, click `500` in the legend. Click it again to show the rest.
 5. **Open a pane full screen.** Press `]` to select a pane, then `enter`. Press `esc` to go back.
 6. **Change the look.** Press `t` for the next theme.
 

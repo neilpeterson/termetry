@@ -345,7 +345,8 @@ func (p *Pane) edgePress(i, x int) {
 func (p *Pane) headClick(i int) {
 	t, col := now(), p.left+i // i is the shown column; col the table's
 	l := &p.lastHead
-	if l.col == col && !l.at.IsZero() && t.Sub(l.at) < 400*time.Millisecond {
+	cut := p.shownW[i] < p.fullW[i] || p.expanded == p.names[i]
+	if l.col == col && !l.at.IsZero() && t.Sub(l.at) < 400*time.Millisecond && cut {
 		p.sortCol, p.sortDesc = l.sortCol, l.sortDesc
 		l.at = time.Time{}
 		if name := p.names[i]; p.expanded == name {
@@ -730,6 +731,7 @@ func (p *Pane) Draw(c *render.Canvas, r render.Rect, ctx widgets.DrawContext) {
 				f, _ := num(row[i])
 				c.RightText(x+w, y, render.Clip(s, w), widgets.HTTPStatus(f), true)
 			case Duration:
+				mw := max(meterW, w-1-lay.valW[i])                            // the meter, widened to fill its column
 				if f, ok := num(row[i]); ok && w < 1+meterW+render.Width(s) { // squeezed: the value alone
 					fg := render.Title
 					if lc, ok := widgets.LevelColor(widgets.LevelOf(col.Settings, row[i])); ok {
@@ -737,13 +739,14 @@ func (p *Pane) Draw(c *render.Canvas, r render.Rect, ctx widgets.DrawContext) {
 					}
 					c.RightText(x+w, y, render.Clip(s, w), fg, false)
 				} else if ok { // blank when the log has no duration
-					vw := w - 1 - meterW
+					mw = min(mw, w-1-render.Width(s))
+					vw := w - 1 - mw
 					fg, g := render.Title, th.G
 					if lc, ok := widgets.LevelColor(widgets.LevelOf(col.Settings, row[i])); ok {
 						fg, g = lc, render.Gradient{lc, lc, lc} // flat warn or critical
 					}
 					c.RightText(x+vw, y, s, fg, false)
-					c.Meter(x+vw+1, y, meterW, meterFrac(col.Settings, f, maxes[i]), g)
+					c.Meter(x+vw+1, y, mw, meterFrac(col.Settings, f, maxes[i]), g)
 				}
 			default:
 				fg := render.Title
@@ -772,6 +775,7 @@ func (p *Pane) Draw(c *render.Canvas, r render.Rect, ctx widgets.DrawContext) {
 type layout struct {
 	kinds        []ColKind
 	widths, full []int
+	valW         []int // a meter column's longest value; its meter takes the rest
 	maxes        []float64
 	inner        render.Rect
 	left, end    int
@@ -784,7 +788,7 @@ type layout struct {
 // and the hidden counts, and brings a column to reveal into view.
 func (p *Pane) layout(t Table, in render.Rect, long bool) layout {
 	n := len(t.Cols)
-	l := layout{kinds: make([]ColKind, n), widths: make([]int, n), maxes: make([]float64, n)}
+	l := layout{kinds: make([]ColKind, n), widths: make([]int, n), maxes: make([]float64, n), valW: make([]int, n)}
 	kinds, widths, maxes := l.kinds, l.widths, l.maxes // maxes: per meter column, the largest value loaded
 	for i, col := range t.Cols {
 		kinds[i] = KindOf(col)
@@ -816,21 +820,50 @@ func (p *Pane) layout(t Table, in render.Rect, long bool) layout {
 			continue
 		}
 		if k == Duration {
+			l.valW[i] = widths[i]
 			widths[i] += 1 + meterW
 		}
 		fixed += widths[i] + gap
 	}
 	l.full = slices.Clone(widths) // each column's longest value
 	if nText > 0 {
-		each := max(8, (inner.W-fixed)/nText)
+		// text columns share the room: the shortest take their longest
+		// value, and what they leave goes to the longer ones
+		room := inner.W - fixed + gap - nText*gap
+		var texts []int
 		for i, k := range kinds {
 			if k == Text {
-				widths[i] = min(widths[i], each)
+				texts = append(texts, i)
 			}
+		}
+		slices.SortStableFunc(texts, func(a, b int) int { return widths[a] - widths[b] })
+		for j, i := range texts {
+			each := max(8, room/(len(texts)-j))
+			widths[i] = min(widths[i], each)
+			room -= widths[i]
 		}
 	}
 
 	p.sessionWidths(t.Cols, widths, l.full, inner.W)
+	if p.userW == nil && p.expanded == "" {
+		// room left over widens the meters, as Grafana's gauge cells fill
+		// their column
+		used, meters := -gap, 0
+		for i, k := range kinds {
+			used += widths[i] + gap
+			if k == Duration {
+				meters++
+			}
+		}
+		for i, k := range kinds {
+			if k == Duration && used < inner.W-gap { // the last column's edge stays inside
+				add := (inner.W - gap - used) / meters
+				widths[i] += add
+				used += add
+				meters--
+			}
+		}
+	}
 
 	// the furthest scroll: the first column from which the last one is fully shown
 	p.maxLeft = max(0, n-1)

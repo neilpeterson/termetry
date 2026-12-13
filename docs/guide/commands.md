@@ -8,7 +8,7 @@
 | `termetry <name or path>` | Open a dashboard ([where termetry looks](dashboards.md#where-files-live)) |
 | `termetry <folder>` | Pick from the dashboards in a folder |
 | `termetry list [folder]` | List the dashboards termetry can find, or a folder's |
-| `termetry demo [sample]` | Open the demo, or a [sample](#samples), on built-in data |
+| `termetry demo` | Open the [example](#the-example) on simulated data |
 
 Opening a dashboard or the demo takes these flags, before or after the name (`termetry web-app -range 1d`):
 
@@ -22,32 +22,19 @@ Opening a dashboard or the demo takes these flags, before or after the name (`te
 
 | Command | What it does |
 |---|---|
-| `termetry new <name>` | Write a starter dashboard in this folder. `-from` picks the [sample](#samples) |
+| `termetry new <name>` | Write the [example](#the-example) as a starter dashboard in this folder |
 | `termetry edit <name>` | Open a dashboard in `$VISUAL`, else `$EDITOR` (else `vi`, or `notepad` on Windows) |
 | `termetry skills install` | Install the [AI agent](agent.md) skill. `-dir` picks the folder. `termetry skills` alone shows the skill |
 
-## Samples
+## The example
 
-Start from a sample instead of an empty file. Preview one on built-in data, then make your own copy:
-
-```bash
-termetry demo aks
-```
+termetry has one example dashboard: a Kubernetes cluster on Prometheus, with gauges, stats, lines, a heatmap, a pie, bars and tables. `termetry demo` opens it on simulated data: a made-up cluster that streams a new point every 5 seconds on `15m`, with a bad deploy a few seconds after the welcome card closes. `termetry new` writes it as your starter file:
 
 ```bash
-termetry new -from aks mydash
+termetry new mydash
 ```
 
-Replace each `<placeholder>` in `mydash.yaml` with your own resource IDs.
-
-| Sample | What it shows |
-|---|---|
-| `edge` (default) | Front Door and API Management requests, and a request log |
-| `webapp-sql` | App Service requests, response time and CPU; Azure SQL DTU and deadlocks; failed requests |
-| `aks` | AKS node CPU and memory, pod count, log volume and container logs |
-| `functions-servicebus` | Function runs and errors, Service Bus messages, and exceptions |
-| `kubernetes` | A cluster from Prometheus: nodes, pods, restarts, CPU and memory by namespace, and the busiest pods |
-| `demo` | The demo: edge, gateway, availability tests, capacity and a request log |
+Set the connection's `url` in `mydash.yaml` to your Prometheus.
 
 ## Check a dashboard
 
@@ -77,14 +64,14 @@ It fetches every pane the way the open dashboard would, then draws it as the [`x
 | `-pane` | the whole dashboard | The title of the one pane to draw, full screen |
 | `-width` | `120` | The screen's width in columns |
 | `-height` | `40` | The screen's height in rows. Panes are laid out for it, and every pane is drawn |
-| `-demo` | off | Use the demo's built-in data. The name can be a [sample](#samples) |
+| `-demo` | off | Use the demo's simulated data. The name can be `cluster`, the [example](#the-example) |
 
 ```bash
 termetry export web-app -pane requests -range 1d -o requests.png
 ```
 
 ```bash
-termetry export -demo aks -o aks.svg
+termetry export -demo cluster -o cluster.svg
 ```
 
 ## Everything else

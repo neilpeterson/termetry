@@ -12,7 +12,7 @@ Install it (Homebrew; for Windows or Go see [Install](#install)):
 brew install neilpeterson/tap/termetry
 ```
 
-Open the demo, a live API platform dashboard on built-in data. It needs no sign-in and no dashboard file:
+Open the demo, a Kubernetes cluster dashboard on simulated data that streams live, with a bad deploy to watch for. It needs no sign-in and no dashboard file:
 
 ```bash
 termetry demo
@@ -88,7 +88,7 @@ Or download an archive for your platform from [Releases](https://github.com/neil
 
 ### Your first dashboard
 
-Sign in to Azure with `az login`, start from a sample, fill in its `<placeholders>` with your resource IDs, and open it:
+Write the example dashboard as a starter file, set its `<placeholders>` to your Prometheus, and open it:
 
 ```bash
 termetry new mydash
@@ -98,7 +98,7 @@ termetry new mydash
 termetry mydash
 ```
 
-The [tutorial](docs/guide/tutorial.md) walks through it, and [Commands](docs/guide/commands.md#samples) lists the samples.
+The [tutorial](docs/guide/tutorial.md) builds a dashboard on your own data, Azure, SQL Server or GitHub, step by step.
 
 ## Dashboards: widgets and connections
 

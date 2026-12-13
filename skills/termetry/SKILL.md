@@ -11,7 +11,7 @@ Each source has a reference: [references/azure.md](references/azure.md) (metrics
 
 ## The loop: edit, then check
 
-1. Find the file: `termetry list` shows the dashboards termetry can find, and where each lives. `termetry new -from <sample> <name>` writes a starter file (samples: `edge`, `webapp-sql`, `aks`, `functions-servicebus`, `kubernetes`, `demo`).
+1. Find the file: `termetry list` shows the dashboards termetry can find, and where each lives. `termetry new <name>` writes a starter file: the example, a Kubernetes cluster on Prometheus.
 2. Edit the YAML.
 3. **Run `termetry check <name> -json` after every edit**, and read the result before saying the pane works. It runs every pane's queries the way the open dashboard would and reports what each pane would show. Fix every `error`, and every `warn` you didn't intend, then check again.
 4. `termetry validate <name>` checks only the file (offline, no sign-in): use it when the user can't reach Azure.

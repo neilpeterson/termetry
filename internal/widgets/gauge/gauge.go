@@ -521,7 +521,11 @@ func (p *Pane) text(c *render.Canvas, g Gauge, label string, cell render.Rect, a
 	if unit != "" {
 		big += 1 + render.Width(unit)
 	}
-	if num != "" && big <= room && a.ri/(2*asp) >= 2.5 {
+	// the big digits are 3 rows: the hole is narrower at their top and
+	// bottom rows than at its middle
+	dy := 1.5 * 2 * asp
+	bigRoom := int(2*math.Sqrt(math.Max(0, a.ri*a.ri-dy*dy))) - 2
+	if num != "" && big <= bigRoom && a.ri/(2*asp) >= 2.5 {
 		x := cx - big/2
 		stat.DrawBig(c, x, cy-1, num, ctx, lvl)
 		if unit != "" {

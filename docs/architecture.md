@@ -28,7 +28,11 @@ internal/connect/           Connector, Connection, Query, Source, Describer, Sig
 internal/connect/connecttest/ the conformance test every connector runs, and the guard check every HTTP connector runs (docs/connectors.md)
 internal/connect/azure/     the azure connector: metrics and logs queries, parameter choices
 internal/connect/github/    the github connector (#96): issues, PRs and Actions runs over the REST API, token from gh auth token, its own allowlist
-internal/connect/demo/      the demo connection (termetry demo): deterministic built-in data for any query; not a connector type
+internal/connect/sqlserver/ the sqlserver connector: read-only SQL on Azure SQL, signed in with Entra ID
+internal/connect/prometheus/ the prometheus connector (#217): PromQL range and instant queries; its demo data (a made-up Kubernetes cluster)
+internal/connect/auth/      a connection's auth: block (azure today), shared by HTTP connectors
+internal/connect/noise/     the deterministic noise demo data is made from (seeds, smooth curves)
+internal/connect/demo/      the demo connection (termetry demo): deterministic built-in data for any query, the cluster's incident; not a connector type
 internal/data/              windows and grains, fetch scheduling, backoff, memory + disk cache (of frames)
 internal/prepare/           frames prepared for a widget (#109): series-long pivoted for widgets that want a series; later, pane-level transforms
 internal/render/            canvas, colors, gradients, box, text, meter, number and time formatting
@@ -40,9 +44,11 @@ internal/theme/             named themes (gradients only; status colors and the 
 internal/widgets/           Widget, Type, the capability interfaces, DrawContext, shared helpers (states, border, field settings)
 internal/widgets/line/      the line chart widget (reads time-series frames, from one or more queries)
 internal/widgets/table/     the table widget (reads one frame as rows)
+internal/widgets/{stat,gauge,bar,pie,heatmap,text}/ the other widgets, one package each
 internal/catalog/           the lists of widgets and connectors; validation and the file's JSON Schema built from them
 internal/check/             termetry check (#167): runs each pane's queries through its connections and the widget's prepare and check, and reports what it would show; no cache, no UI
-internal/app/               Bubble Tea model: panes (sources, connections, data), layout, header, keys, selection, full screen, scroll, zoom, help, the query editor (#181), export (#286), the disco ball
+internal/app/               Bubble Tea model: panes (sources, connections, data), layout, header, keys, selection, full screen, scroll, zoom, help, the query editor (#181), export (#286), the demo's welcome card, the disco ball
+examples/                   the one example dashboard (cluster.yaml), embedded for termetry new and termetry demo
 schema/dashboard.schema.json
 skills/                     the Agent Skill (#168): termetry/SKILL.md and references/, embedded by package skills for `termetry skills install`
 testdata/                   shared fixtures (dashboards, recorded Azure responses, golden frames)

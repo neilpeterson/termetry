@@ -60,7 +60,7 @@ func files(t *testing.T, dir string) []string {
 // time, size, style and range, with every pane's data loaded.
 func demoModel(t *testing.T) (*demoMode, *app.Model) {
 	t.Helper()
-	return sampleModel(t, "demo", examples.Demo)
+	return sampleModel(t, "cluster", examples.Cluster)
 }
 
 // sampleModel opens sample raw, called name, like demoModel.
@@ -165,7 +165,7 @@ func TestDemoScreen(t *testing.T) {
 	dm, m := demoModel(t)
 	out := screen(m)
 	checkSampleScreen(t, "demo", dm, out)
-	if header := strings.SplitN(out, "\n", 2)[0]; !strings.Contains(header, "›  demo   demo ") {
+	if header := strings.SplitN(out, "\n", 2)[0]; !strings.Contains(header, "›  cluster   demo ") {
 		t.Errorf("the header has no demo badge: %q", header)
 	}
 	if !strings.Contains(out, "demo data") {
@@ -233,7 +233,7 @@ func TestDemoWritesNothing(t *testing.T) {
 		t.Errorf("the in-memory copy wasn't edited:\n%s", raw)
 	}
 	press(m, "u")
-	if m.Dashboard().Theme != "ember" {
+	if m.Dashboard().Theme != "" {
 		t.Errorf("undo: theme %q", m.Dashboard().Theme)
 	}
 	press(m, "U")
@@ -261,7 +261,7 @@ func TestDemoWritesNothing(t *testing.T) {
 	}
 	// a second demo starts from the embedded file again: nothing was kept
 	dm2, _ := demoModel(t)
-	if dm2.dash.Theme != "ember" {
+	if dm2.dash.Theme != "" {
 		t.Errorf("a new demo starts with theme %q", dm2.dash.Theme)
 	}
 	if _, err := os.Stat(dm.path); err == nil {
@@ -274,7 +274,7 @@ func TestDemoWritesNothing(t *testing.T) {
 func TestDemoCommand(t *testing.T) {
 	isolate(t)
 	var out, errb bytes.Buffer
-	if code := run([]string{"demo", "nope"}, &out, &errb); code != 1 || !strings.Contains(errb.String(), `no sample named "nope"; samples: edge, webapp-sql, aks, functions-servicebus, kubernetes, demo`) {
+	if code := run([]string{"demo", "nope"}, &out, &errb); code != 1 || !strings.Contains(errb.String(), `no sample named "nope"; samples: cluster`) {
 		t.Errorf("unknown sample: %d %s", code, errb.String())
 	}
 	if code := run([]string{"demo", "a", "b"}, &out, &errb); code != 2 {

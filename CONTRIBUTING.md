@@ -27,7 +27,7 @@ go build ./cmd/termetry
 go test ./...
 ```
 
-`termetry demo` runs every widget on built-in data, with no Azure account or sign-in:
+`termetry demo` opens the example, a Kubernetes cluster, on simulated data, with no account or sign-in:
 
 ```bash
 go run ./cmd/termetry demo

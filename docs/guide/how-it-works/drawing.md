@@ -40,6 +40,7 @@ Without [field settings](../fields.md), a column's look comes from its type and 
 - A text value that reads as a number takes `unit` and `decimals` when the column is drawn as a `number` or `meter`.
 - `unit` does nothing on a text column, nor `thresholds` on a time column.
 - Each meter column has its own scale. A value at or below `min` draws an empty meter.
+- When the columns leave room in the pane, the meters widen to fill it. Resizing a column stops that.
 
 ## Threshold lines
 

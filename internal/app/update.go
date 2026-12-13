@@ -56,6 +56,12 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			return m, m.editorTick(msg.gen) // the running… count
 		}
 	case tea.MouseMsg:
+		if m.intro {
+			if msg.Action == tea.MouseActionPress {
+				m.closeIntro()
+			}
+			return m, nil
+		}
 		if m.ed.open {
 			m.editorMouse(msg)
 			return m, nil
@@ -75,6 +81,9 @@ func (m *Model) key(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 	k := msg.String()
 	if k == "ctrl+c" {
 		return m, tea.Quit
+	}
+	if m.intro {
+		return m, m.introKey(k)
 	}
 	if m.ed.open {
 		return m, m.editorKey(msg)

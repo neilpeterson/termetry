@@ -74,7 +74,7 @@ func generate(root string) error {
 			return err
 		}
 	}
-	svg, err := window(examples.Demo)
+	svg, err := window(examples.Cluster)
 	if err != nil {
 		return fmt.Errorf("the landing page's picture: %w", err)
 	}

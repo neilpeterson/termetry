@@ -24,7 +24,7 @@ func root(t *testing.T) string {
 }
 
 func TestSampleLoads(t *testing.T) {
-	d, err := config.Load(filepath.Join(root(t), "examples", "sample.yaml"))
+	d, err := config.Load(filepath.Join(root(t), "testdata", "dashboards", "edge.yaml"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -37,7 +37,7 @@ func TestSampleLoads(t *testing.T) {
 	if got := config.Placeholders(d); len(got) != 3 {
 		t.Errorf("placeholders: %v", got)
 	}
-	if strings.Contains(string(mustRead(t, filepath.Join(root(t), "examples", "sample.yaml"))), "/subscriptions/0") {
+	if strings.Contains(string(mustRead(t, filepath.Join(root(t), "testdata", "dashboards", "edge.yaml"))), "/subscriptions/0") {
 		t.Error("examples must use placeholder IDs")
 	}
 }
@@ -210,7 +210,7 @@ func TestFieldsFor(t *testing.T) {
 }
 
 func TestRoundTrip(t *testing.T) {
-	d, err := config.Load(filepath.Join(root(t), "examples", "sample.yaml"))
+	d, err := config.Load(filepath.Join(root(t), "testdata", "dashboards", "edge.yaml"))
 	if err != nil {
 		t.Fatal(err)
 	}

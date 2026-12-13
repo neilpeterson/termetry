@@ -41,16 +41,11 @@ go.work.sum
 *.swp
 
 # dashboard files hold real resource IDs: never commit them (the repo is
-# public). Only the placeholder samples, GitHub's own config and test fixtures
+# public). Only the placeholder example, GitHub's own config and test fixtures
 # (testdata/, placeholder IDs only) are tracked.
 *.yaml
 *.yml
-!/examples/sample.yaml
-!/examples/demo.yaml
-!/examples/webapp-sql.yaml
-!/examples/aks.yaml
-!/examples/functions-servicebus.yaml
-!/examples/kubernetes.yaml
+!/examples/cluster.yaml
 !/.github/**/*.yml
 !/.goreleaser.yaml
 !/testdata/**
