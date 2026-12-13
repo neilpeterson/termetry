@@ -33,7 +33,7 @@ var welcomeCard = infocard.Welcome{
 	Lede:    "This is the whole of termetry, not a recording: every key, click and pane works. Nothing touches your cloud, and nothing is saved.",
 	Tiles: []infocard.Tile{
 		{Status: "info", Title: "Simulated data", Text: "A made-up Kubernetes cluster behind a mock Prometheus, with a new point every 5 seconds."},
-		{Status: "error", Title: "Trouble ahead", Text: "15 seconds after you close this, a bad checkout deploy goes out. Gauges turn red, 500s surge."},
+		{Status: "error", Title: "Trouble ahead", Text: "5 seconds after you close this, a bad checkout deploy goes out. Gauges turn red, 500s surge."},
 		{Title: "Real graphics", Text: "Charts are images drawn through the Kitty graphics protocol, in Go on Bubble Tea."},
 	},
 	Tries: [][2]string{

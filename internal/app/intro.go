@@ -12,7 +12,7 @@ import (
 // try with their keys. Any key or click closes it (q quits); closing it
 // starts the demo connection's incident introIncident later.
 
-const introIncident = 15 * time.Second
+const introIncident = 5 * time.Second
 
 var introParas = []string{
 	"This is the whole of termetry, not a recording: every key, click and panel works. Nothing touches your cloud, and nothing is saved.",
