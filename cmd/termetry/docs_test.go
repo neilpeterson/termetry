@@ -21,7 +21,6 @@ func TestCommandsDocumented(t *testing.T) {
 	guide := string(b)
 	var out, errb bytes.Buffer
 	run([]string{"-h"}, &out, &errb)
-	run([]string{"new", "-h"}, &out, &errb)               // the subcommand's own flags (-from)
 	run([]string{"check", "-h"}, &out, &errb)             // -json, -strict
 	run([]string{"skills", "install", "-h"}, &out, &errb) // -dir
 	help := out.String() + errb.String()
@@ -31,7 +30,7 @@ func TestCommandsDocumented(t *testing.T) {
 		}
 	}
 	flags := regexp.MustCompile(`(?m)^  (-\w+)`).FindAllStringSubmatch(help, -1)
-	if len(flags) < 5 || !strings.Contains(help, "  -from") {
+	if len(flags) < 5 || !strings.Contains(help, "  -json") {
 		t.Fatalf("flags not found in -h:\n%s", help)
 	}
 	for _, m := range flags {

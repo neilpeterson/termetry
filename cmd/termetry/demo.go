@@ -109,5 +109,6 @@ func openDemo(name string, f flags, stderr io.Writer) int {
 	comp := compositor(f)
 	o := dm.options(f)
 	o.Pixels, o.Params = comp, params
+	o.Intro = s.Name == examples.DefaultDemo // the welcome card; closing it starts the incident
 	return runProgram(program(app.New(o), comp), comp, stderr)
 }

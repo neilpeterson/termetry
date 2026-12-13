@@ -7,11 +7,11 @@
 //	termetry check <name>        run its queries; report what each pane would show
 //	termetry export <name>       draw it, or one pane, as a PNG or SVG
 //	termetry skills [install]    the agent skill: show it, or write it for your AI agent
-//	termetry new [-from <sample>] <name>  write a starter dashboard here
+//	termetry new <name>                  write the example as a starter dashboard here
 //	termetry edit <name>         open the file in $EDITOR
 //	termetry audit               print the audit log's path
 //	termetry cache [clear]       the disk cache: where it is and its size, or delete it
-//	termetry demo [sample]       open the demo dashboard on built-in data
+//	termetry demo                open the example on simulated data
 //	termetry version             print the version (also -version)
 package main
 
@@ -74,12 +74,12 @@ const usage = `usage:
   termetry export [-pane t] [-o file.png|.svg] [-demo] <name or path>
                                     draw the dashboard, or one pane, as a picture
   termetry skills [install [-dir d]]  show the AI agent skill, or install it for your agent
-  termetry new [-from <sample>] <name>  write a starter dashboard in this folder
+  termetry new <name>                   write the example as a starter dashboard in this folder
   termetry edit <name or path>      open a dashboard file in $EDITOR
   termetry audit                    print the path of the request audit log (the older one
                                     is audit.log.1 beside it)
   termetry cache [clear]            show the disk cache's folder and size, or delete its entries
-  termetry demo [sample]            open the demo dashboard on built-in data (no Azure, nothing saved)
+  termetry demo                     open the example on simulated data (no sign-in, nothing saved)
   termetry version                  print the version, commit and build date (also -version)
   termetry help                     print this help
 
@@ -336,20 +336,16 @@ func validate(name string, stdout, stderr io.Writer) int {
 }
 
 // newFlags are `termetry new`'s flags.
-func newFlags(stderr io.Writer) (*flag.FlagSet, *string) {
+func newFlags(stderr io.Writer) *flag.FlagSet {
 	fs := flag.NewFlagSet("termetry new", flag.ContinueOnError)
 	fs.SetOutput(stderr)
-	from := fs.String("from", examples.DefaultNew, "the sample to start from: "+strings.Join(examples.Names(), ", "))
-	fs.Usage = func() {
-		fmt.Fprintln(stderr, "usage: termetry new [-from <sample>] <name>")
-		fs.PrintDefaults()
-	}
-	return fs, from
+	fs.Usage = func() { fmt.Fprintln(stderr, "usage: termetry new <name>") }
+	return fs
 }
 
-// newCommand runs `termetry new [-from <sample>] <name>`.
+// newCommand runs `termetry new <name>`: it writes the example.
 func newCommand(args []string, stdout, stderr io.Writer) int {
-	fs, from := newFlags(stderr)
+	fs := newFlags(stderr)
 	if err := fs.Parse(args); err != nil {
 		return 2
 	}
@@ -357,7 +353,7 @@ func newCommand(args []string, stdout, stderr io.Writer) int {
 		fs.Usage()
 		return 2
 	}
-	s, ok := findSample(*from, stderr)
+	s, ok := findSample(examples.DefaultNew, stderr)
 	if !ok {
 		return 1
 	}

@@ -27,11 +27,11 @@ func TestCommands(t *testing.T) {
 		t.Error("new should refuse to overwrite")
 	}
 	b, _ := os.ReadFile("edge.yaml")
-	if !strings.Contains(string(b), "name: edge") || !strings.Contains(string(b), "<subscription-id>") || !strings.Contains(string(b), "kind: metrics") || strings.Contains(string(b), "    metric:\n") {
+	if !strings.Contains(string(b), "name: edge") || !strings.Contains(string(b), "<workspace>") || !strings.Contains(string(b), "kind: range") {
 		t.Errorf("starter file:\n%s", b)
 	}
 	out.Reset()
-	if code := run([]string{"validate", "edge"}, &out, &errb); code != 0 || !strings.Contains(out.String(), "fill in the <placeholders> for: front door, apim, apim requests") {
+	if code := run([]string{"validate", "edge"}, &out, &errb); code != 0 || !strings.Contains(out.String(), "fill in the <placeholders> for: cluster cpu, cluster memory") {
 		t.Errorf("validate: %d %s", code, out.String())
 	}
 	// the old form still validates
@@ -105,60 +105,48 @@ panes:
 	}
 }
 
-// TestNewFrom: `termetry new -from <sample>` writes each sample, named after
-// the file, and it validates; an unknown sample lists the choices.
+// TestNewFrom: `termetry new` writes the example, named after the file,
+// and it validates.
 func TestNewFrom(t *testing.T) {
 	isolate(t)
 	var out, errb bytes.Buffer
-	for _, s := range examples.Samples {
-		name := "my-" + s.Name
-		out.Reset()
-		errb.Reset()
-		if code := run([]string{"new", "-from", s.Name, name}, &out, &errb); code != 0 {
-			t.Fatalf("new -from %s: %d %s", s.Name, code, errb.String())
-		}
-		b, err := os.ReadFile(name + ".yaml")
-		if err != nil {
-			t.Fatal(err)
-		}
-		b = bytes.ReplaceAll(b, []byte("\r\n"), []byte("\n")) // a Windows checkout may be CRLF
-		if !strings.Contains(string(b), "\nname: "+name+"\n") || strings.Contains(string(b), "examples/"+s.File) {
-			t.Errorf("%s: the starter file keeps the sample's name or path:\n%s", s.Name, b)
-		}
-		out.Reset()
-		if code := run([]string{"validate", name}, &out, &errb); code != 0 || !strings.Contains(out.String(), "valid") {
-			t.Errorf("validate %s: %d %s %s", s.Name, code, out.String(), errb.String())
-		}
+	if code := run([]string{"new", "my-cluster"}, &out, &errb); code != 0 {
+		t.Fatalf("new: %d %s", code, errb.String())
 	}
-	errb.Reset()
-	if code := run([]string{"new", "-from", "nope", "x"}, &out, &errb); code != 1 || !strings.Contains(errb.String(), `no sample named "nope"; samples: edge, webapp-sql, aks, functions-servicebus, kubernetes, demo`) {
-		t.Errorf("unknown sample: %d %s", code, errb.String())
+	b, _ := os.ReadFile("my-cluster.yaml")
+	b = bytes.ReplaceAll(b, []byte("\r\n"), []byte("\n")) // a Windows checkout may be CRLF
+	if !strings.Contains(string(b), "\nname: my-cluster\n") || strings.Contains(string(b), "examples/cluster.yaml") {
+		t.Errorf("the starter file keeps the example's name or path:\n%s", b)
 	}
-	if _, err := os.Stat("x.yaml"); err == nil {
-		t.Error("an unknown sample wrote a file")
+	out.Reset()
+	if code := run([]string{"validate", "my-cluster"}, &out, &errb); code != 0 || !strings.Contains(out.String(), "valid") {
+		t.Errorf("validate: %d %s %s", code, out.String(), errb.String())
 	}
-	if code := run([]string{"new", "-from", "aks"}, &out, &errb); code != 2 {
+	if code := run([]string{"new", "-from", "cluster", "x"}, &out, &errb); code != 2 {
+		t.Errorf("-from is gone: %d", code)
+	}
+	if code := run([]string{"new"}, &out, &errb); code != 2 {
 		t.Errorf("no name: %d", code)
 	}
 	// a CRLF checkout (Windows) keeps its line endings
-	crlf := examples.Named{Name: "edge", File: "sample.yaml", YAML: bytes.ReplaceAll(bytes.ReplaceAll(examples.Sample, []byte("\r\n"), []byte("\n")), []byte("\n"), []byte("\r\n"))}
+	crlf := examples.Named{Name: "cluster", File: "cluster.yaml", YAML: bytes.ReplaceAll(bytes.ReplaceAll(examples.Cluster, []byte("\r\n"), []byte("\n")), []byte("\n"), []byte("\r\n"))}
 	if code := newDashboard("crlf", crlf, &out, &errb); code != 0 {
 		t.Fatal(errb.String())
 	}
 	if got, _ := os.ReadFile("crlf.yaml"); !bytes.Contains(got, []byte("\nname: crlf\r\n")) {
 		t.Errorf("the name line lost its CRLF:\n%q", got)
 	}
-	// plain new is the edge sample
+	// plain new is the example
 	if code := run([]string{"new", "plain"}, &out, &errb); code != 0 {
 		t.Fatal(errb.String())
 	}
 	got, _ := os.ReadFile("plain.yaml")
 	nl := "\n" // a Windows checkout has CRLF, and version: follows the file's line ending
-	if bytes.Contains(examples.Sample, []byte("\r\n")) {
+	if bytes.Contains(examples.Cluster, []byte("\r\n")) {
 		nl = "\r\n"
 	}
-	if want := strings.Replace(strings.Replace(string(examples.Sample), "name: sample", fmt.Sprintf("version: %d%sname: plain", config.Version, nl), 1), "termetry examples/sample.yaml", "termetry plain", 1); string(got) != want {
-		t.Errorf("plain new isn't the edge sample, with version: first:\n%s", got)
+	if want := strings.Replace(strings.Replace(string(examples.Cluster), "name: cluster", fmt.Sprintf("version: %d%sname: plain", config.Version, nl), 1), "termetry examples/cluster.yaml", "termetry plain", 1); string(got) != want {
+		t.Errorf("plain new isn't the example, with version: first:\n%s", got)
 	}
 	if got, _ := os.ReadFile("crlf.yaml"); !bytes.Contains(got, []byte(fmt.Sprintf("\nversion: %d\r\nname: crlf\r\n", config.Version))) {
 		t.Errorf("version: in a CRLF file:\n%q", got)

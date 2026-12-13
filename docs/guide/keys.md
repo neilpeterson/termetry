@@ -89,7 +89,7 @@ Files are named for the dashboard, the pane and the time, and never replace anot
 |---|---|
 | `o` `O` | Sort by the next column; reverse the sort |
 | click a header | Sort by that column. Click again to reverse |
-| double-click a header | Widen that column, or put it back |
+| double-click a header | Widen a cut-off column to its longest value, or put it back. On a column that already fits, it's two sorts |
 | drag the line after a header | Resize that column |
 | double-click the line after a header | Fit that column to its longest value |
 | `shift+←` `shift+→`, sideways swipe, shift+wheel | Scroll the columns, when they don't all fit |

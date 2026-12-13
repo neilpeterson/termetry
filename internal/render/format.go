@@ -429,8 +429,10 @@ func Grain(d time.Duration) string {
 		return fmt.Sprintf("%dd", int(d.Hours()/24))
 	case d >= time.Hour:
 		return fmt.Sprintf("%dh", int(d.Hours()))
-	default:
+	case d >= time.Minute:
 		return fmt.Sprintf("%dm", int(d.Minutes()))
+	default: // the demo's streaming 15m (data.StreamGrain)
+		return fmt.Sprintf("%ds", int(d.Seconds()))
 	}
 }
 

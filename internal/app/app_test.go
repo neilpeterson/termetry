@@ -107,7 +107,7 @@ func conns(c *connect.Fake) map[string]connect.Connection {
 }
 
 func sample(t *testing.T) *config.Dashboard {
-	d, err := config.Load(filepath.Join("..", "..", "examples", "sample.yaml"))
+	d, err := config.Load(filepath.Join("..", "..", "testdata", "dashboards", "edge.yaml"))
 	if err != nil && d == nil {
 		t.Fatal(err)
 	}

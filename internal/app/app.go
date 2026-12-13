@@ -40,6 +40,9 @@ type Options struct {
 	// connection, <placeholders> don't block fetching, data refreshes every
 	// demoRefresh and the header shows a demo badge.
 	Demo connect.Connection
+	// Intro shows the demo's welcome card on start (introText); closing it
+	// starts the demo connection's incident, when it has one.
+	Intro bool
 	// Params are starting parameter values (-param), already checked.
 	Params map[string]string
 	// Dashboards lists what the dashboard picker offers, and Open loads
@@ -64,9 +67,10 @@ const demoRefresh = 5 * time.Second
 
 // Model is the app state.
 type Model struct {
-	o    Options
-	w, h int
-	dash *config.Dashboard // as in the file: ${name} and defaults
+	o     Options
+	intro bool // the demo's welcome card is up
+	w, h  int
+	dash  *config.Dashboard // as in the file: ${name} and defaults
 	// res is dash with the parameters' current values substituted: what
 	// the panes run (see params.go).
 	res     *config.Dashboard
@@ -179,7 +183,7 @@ func New(o Options) *Model {
 	if o.Demo != nil {
 		o.Loader.Every = demoRefresh // demo data changes every refresh
 	}
-	m := &Model{o: o, loading: map[string]time.Time{}, hover: -1, themeIdx: -1, flash: map[int]time.Time{}, conns: map[string]connect.Connection{}}
+	m := &Model{o: o, intro: o.Intro, loading: map[string]time.Time{}, hover: -1, themeIdx: -1, flash: map[int]time.Time{}, conns: map[string]connect.Connection{}}
 	m.dash = o.Dashboard
 	m.pick = map[string]string{}
 	for k, v := range o.Params {
@@ -276,7 +280,17 @@ func (m *Model) Window() data.Window {
 	if n := len(m.zooms); n > 0 {
 		return m.zooms[n-1]
 	}
-	return data.PresetWindow(data.Presets[m.rangeIdx].Label, m.o.Now())
+	return m.preset()
+}
+
+// preset is the preset range's window: in demo mode, 15m streams (a point
+// every data.StreamGrain).
+func (m *Model) preset() data.Window {
+	label := data.Presets[m.rangeIdx].Label
+	if m.o.Demo != nil && label == "15m" {
+		return data.StreamWindow(m.o.Now())
+	}
+	return data.PresetWindow(label, m.o.Now())
 }
 
 func (m *Model) parent() *data.Window {
@@ -284,7 +298,7 @@ func (m *Model) parent() *data.Window {
 	case n == 0:
 		return nil
 	case n == 1:
-		w := data.PresetWindow(data.Presets[m.rangeIdx].Label, m.o.Now())
+		w := m.preset()
 		return &w
 	default:
 		w := m.zooms[n-2]

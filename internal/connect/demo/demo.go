@@ -17,6 +17,7 @@ import (
 	"encoding/json"
 	"errors"
 	"strings"
+	"sync/atomic"
 	"time"
 
 	"github.com/neilpeterson/termetry/internal/connect"
@@ -37,7 +38,20 @@ const Caption = "demo data"
 type Connection struct {
 	// Now stamps frames (Meta.Fetched); nil = time.Now. Values never
 	// depend on it.
-	Now func() time.Time
+	Now      func() time.Time
+	incident atomic.Int64 // when the made-up cluster's incident starts, unix ns; 0 = none
+}
+
+// StartIncident sets when the made-up cluster's incident starts: a bad
+// checkout deploy, in prometheus queries only. Demo mode calls it when the
+// welcome card closes.
+func (c *Connection) StartIncident(at time.Time) { c.incident.Store(at.UnixNano()) }
+
+func (c *Connection) incidentAt() time.Time {
+	if n := c.incident.Load(); n != 0 {
+		return time.Unix(0, n)
+	}
+	return time.Time{}
 }
 
 // New is a demo connection.
@@ -163,7 +177,7 @@ func (c *Connection) Query(_ context.Context, q connect.Query, w data.Window) ([
 		return nil, errors.New("the demo doesn't run SQL queries")
 	}
 	if prometheus.IsQuery(q.Fields) {
-		return prometheus.DemoFrames(q.Fields, w, now)
+		return prometheus.DemoFrames(q.Fields, w, now, c.incidentAt())
 	}
 	if github.IsKind(v.Kind) {
 		return github.Frames(q.Fields, github.DemoItems(q.Fields, w), w, now), nil

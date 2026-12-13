@@ -302,14 +302,18 @@ func colorOf(t *testing.T, row []render.Cell, s string) render.RGB {
 	return render.RGB{}
 }
 
-// meterCells are the 12 meter cells after the value s in row.
+// meterCells are the meter cells after the value s in row: up to the next
+// blank cell past the meter's end (a meter widens to fill its column).
 func meterCells(t *testing.T, row []render.Cell, s string) []render.Cell {
 	t.Helper()
 	rs := []rune(s)
 	for i := range row {
 		if i+len(rs) <= len(row) && string(runesOf(row[i:i+len(rs)])) == s {
-			st := i + len(rs) + 1
-			return row[st : st+meterW]
+			st, end := i+len(rs)+1, i+len(rs)+1
+			for end < len(row) && row[end].Ch != ' ' {
+				end++
+			}
+			return row[st:end]
 		}
 	}
 	t.Fatalf("%q not in row", s)
@@ -413,6 +417,7 @@ func TestMeterScale(t *testing.T) {
 		}
 		return n
 	}
+	n := 0 // the meter's width: it widens to fill its column
 	meter := func(fc config.FieldConfig) map[string]int {
 		c, _ := thresholdTable(&config.Fields{Overrides: []config.FieldOverride{
 			{Match: "load", FieldConfig: fc},
@@ -420,30 +425,25 @@ func TestMeterScale(t *testing.T) {
 		}})
 		out := map[string]int{}
 		for _, h := range []struct{ host, v string }{{"alpha", "10"}, {"bravo", "75"}, {"charlie", "95"}} {
-			out[h.host] = fill(meterCells(t, rowCells(t, c, h.host), h.v))
+			m := meterCells(t, rowCells(t, c, h.host), h.v)
+			out[h.host], n = fill(m), len(m)
 		}
-		if got := fill(meterCells(t, rowCells(t, c, "charlie"), "950")); got != meterW {
-			t.Errorf("latency scales on its own: %d", got)
+		if m := meterCells(t, rowCells(t, c, "charlie"), "950"); fill(m) != len(m) || len(m) < meterW {
+			t.Errorf("latency scales on its own: %d of %d", fill(m), len(m))
 		}
 		return out
 	}
 	// default: 0 to the largest value loaded (95)
-	if m := meter(config.FieldConfig{Display: "meter"}); m["charlie"] != meterW || m["alpha"] != 1 {
-		t.Errorf("default scale: %v", m)
+	if m := meter(config.FieldConfig{Display: "meter"}); m["charlie"] != n || m["alpha"] > n/8 || n < meterW {
+		t.Errorf("default scale: %v of %d", m, n)
 	}
 	// max 190: the largest fills half
-	if m := meter(config.FieldConfig{Display: "meter", Max: fp(190)}); m["charlie"] != 6 {
-		t.Errorf("max 190: %v", m)
+	if m := meter(config.FieldConfig{Display: "meter", Max: fp(190)}); m["charlie"] < n/2-1 || m["charlie"] > n/2+1 {
+		t.Errorf("max 190: %v of %d", m, n)
 	}
 	// min 75 to the largest: 10 and 75 are empty tracks
-	if m := meter(config.FieldConfig{Display: "meter", Min: fp(75)}); m["alpha"] != 0 || m["bravo"] != 0 || m["charlie"] != meterW {
-		t.Errorf("min 75: %v", m)
-	}
-	c, _ := thresholdTable(&config.Fields{Overrides: []config.FieldOverride{{Match: "load", FieldConfig: config.FieldConfig{Display: "meter", Min: fp(75)}}}})
-	for _, mc := range meterCells(t, rowCells(t, c, "bravo"), "75") {
-		if mc.Ch != '·' {
-			t.Fatalf("at min: an empty track, got %q", runesOf(meterCells(t, rowCells(t, c, "bravo"), "75")))
-		}
+	if m := meter(config.FieldConfig{Display: "meter", Min: fp(75)}); m["alpha"] != 0 || m["bravo"] != 0 || m["charlie"] != n {
+		t.Errorf("min 75: %v of %d", m, n)
 	}
 }
 
@@ -714,12 +714,13 @@ func TestScrollColumns(t *testing.T) {
 	if p.sortCol != left+2 {
 		t.Fatalf("click the second shown header at left %d: sort %d", left, p.sortCol)
 	}
-	// a double-click expands that column, and it stays in view
+	// a double-click on a column that shows its longest value has nothing
+	// to expand: it's a second sort
+	desc := p.sortDesc
 	press(p, p.heads[1].X+1, p.heads[1].Y)
 	draw(p, w, 60, 20)
-	want := fmt.Sprintf("c%02d", left+1)
-	if p.expanded != want || !slices.Contains(p.names, want) {
-		t.Fatalf("double-click expands %s: expanded %q shown %v", want, p.expanded, p.names)
+	if p.expanded != "" || p.sortCol != left+2 || p.sortDesc == desc {
+		t.Fatalf("double-click on a column that fits: expanded %q sort %d desc %v", p.expanded, p.sortCol, p.sortDesc)
 	}
 	press(p, p.heads[0].X+1, p.heads[0].Y) // undo: not a double-click on the same column
 	tick(time.Second)

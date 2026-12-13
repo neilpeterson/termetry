@@ -192,6 +192,9 @@ func (m *Model) View() string {
 	if pr := m.drawPicker(c, view); !pr.Empty() {
 		occluders = append(occluders, pr)
 	}
+	if ir := m.drawIntro(c, view); !ir.Empty() {
+		occluders = append(occluders, ir)
+	}
 	m.frame.occ = occluders
 	if m.ed.open {
 		dy = 0 // the preview draws on the screen canvas, not the scrolled one

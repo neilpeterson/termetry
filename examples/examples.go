@@ -1,32 +1,14 @@
-// Package examples embeds the sample dashboards: `termetry new [-from
-// <sample>]` writes one as a starter file, and `termetry demo [sample]` opens
-// one on built-in data.
+// Package examples embeds the example dashboard: `termetry new` writes it
+// as a starter file, and `termetry demo` opens it on built-in data.
 package examples
 
 import _ "embed"
 
-// Sample is examples/sample.yaml, the edge sample: Front Door and API
-// Management.
+// Cluster is examples/cluster.yaml: a Kubernetes cluster on Prometheus,
+// showing most pane types.
 //
-//go:embed sample.yaml
-var Sample []byte
-
-// Demo is examples/demo.yaml: every widget type but text, for `termetry demo`.
-//
-//go:embed demo.yaml
-var Demo []byte
-
-//go:embed webapp-sql.yaml
-var webappSQL []byte
-
-//go:embed aks.yaml
-var aks []byte
-
-//go:embed functions-servicebus.yaml
-var functionsServiceBus []byte
-
-//go:embed kubernetes.yaml
-var kubernetes []byte
+//go:embed cluster.yaml
+var Cluster []byte
 
 // Named is an embedded dashboard, the name `termetry new -from` and `termetry
 // demo` know it by, and its file in examples/.
@@ -36,20 +18,15 @@ type Named struct {
 	YAML []byte
 }
 
-// The samples each command opens when none is named.
+// The sample each command opens when none is named.
 const (
-	DefaultNew  = "edge"
-	DefaultDemo = "demo"
+	DefaultNew  = "cluster"
+	DefaultDemo = "cluster"
 )
 
-// Samples are the embedded dashboards.
+// Samples are the embedded dashboards: the one example.
 var Samples = []Named{
-	{"edge", "sample.yaml", Sample},
-	{"webapp-sql", "webapp-sql.yaml", webappSQL},
-	{"aks", "aks.yaml", aks},
-	{"functions-servicebus", "functions-servicebus.yaml", functionsServiceBus},
-	{"kubernetes", "kubernetes.yaml", kubernetes},
-	{"demo", "demo.yaml", Demo},
+	{"cluster", "cluster.yaml", Cluster},
 }
 
 // Find returns the sample called name.

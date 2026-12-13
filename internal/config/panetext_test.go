@@ -75,13 +75,13 @@ func TestSplicePane(t *testing.T) {
 }
 
 // TestSpliceRoundTrip: splicing every pane's own text back gives the same
-// file, for every sample dashboard, and the result parses the same.
+// file, for the example and the test dashboards, and the result parses the same.
 func TestSpliceRoundTrip(t *testing.T) {
 	files, _ := filepath.Glob(filepath.Join("..", "..", "examples", "*.yaml"))
 	files = append(files, filepath.Join("..", "..", "testdata", "dashboards", "*.yaml"))
 	more, _ := filepath.Glob(files[len(files)-1])
 	files = append(files[:len(files)-1], more...)
-	if len(files) < 5 {
+	if len(files) < 3 {
 		t.Fatalf("files: %v", files)
 	}
 	for _, f := range files {

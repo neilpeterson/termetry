@@ -8,7 +8,7 @@ termetry export <name or path> [-pane <title>] [-o <file.png|file.svg>] [-range 
 
 - `-o` picks the format by its extension; without it the file is `<name>.png` (or `<name>-<pane>.png`) in the current folder. It replaces a file of that name and never follows a link.
 - `-pane` takes a pane's exact `title`; an unknown title lists the titles.
-- `-demo` draws with built-in, made-up data (no sign-in). The name can be a sample (`edge`, `aks`, …).
+- `-demo` draws with built-in, made-up data (no sign-in). The name can be `cluster`, the example.
 - A pane whose query fails is drawn with its error, and the command still exits 0. `termetry check` is what fails on errors.
 
 ## Look at your work

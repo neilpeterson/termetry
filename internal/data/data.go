@@ -70,6 +70,18 @@ func PresetWindow(label string, now time.Time) Window {
 	return Window{Start: end.Add(-p.Span).Truncate(p.Grain), End: end, Grain: p.Grain, Key: p.Label, Live: true}
 }
 
+// StreamGrain is the grain of termetry demo's 15m range: a point every
+// refresh, so the demo's charts scroll (as Grafana's TestData streaming).
+// Real sources keep the preset grains.
+const StreamGrain = 5 * time.Second
+
+// StreamWindow is the demo's 15m window: it ends now, on a StreamGrain
+// boundary, with a point every StreamGrain.
+func StreamWindow(now time.Time) Window {
+	end := now.Truncate(StreamGrain)
+	return Window{Start: end.Add(-15 * time.Minute), End: end, Grain: StreamGrain, Key: "15m", Live: true}
+}
+
 // zoomGrains are the grains a zoomed window can use, finest first.
 var zoomGrains = []time.Duration{
 	time.Minute, 5 * time.Minute, 15 * time.Minute, 30 * time.Minute,

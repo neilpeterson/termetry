@@ -1,0 +1,154 @@
+# Example dashboard: a Kubernetes cluster on Prometheus.
+# Set the connection's url to your Prometheus, then run: termetry examples/cluster.yaml
+# termetry demo opens it on simulated data that streams on 15m.
+name: cluster
+range: 15m
+connections:
+  cluster:
+    type: prometheus
+    url: https://<workspace>.<region>.prometheus.monitor.azure.com
+    auth:
+      type: azure
+panes:
+  # Row 1: headline gauges and counts
+  - title: cluster cpu
+    type: gauge
+    width: 1/4
+    height: 13
+    fields:
+      defaults:
+        unit: percent
+        thresholds:
+          warn: 70
+          critical: 90
+    query:
+      connection: cluster
+      kind: range
+      promql: 100 * sum(rate(container_cpu_usage_seconds_total[$__rate_interval])) / sum(kube_node_status_allocatable{resource="cpu"})
+  - title: cluster memory
+    type: gauge
+    width: 1/4
+    height: 13
+    fields:
+      defaults:
+        unit: percent
+        thresholds:
+          warn: 75
+          critical: 90
+    query:
+      connection: cluster
+      kind: range
+      promql: 100 * sum(container_memory_working_set_bytes) / sum(kube_node_status_allocatable{resource="memory"})
+  - title: pod capacity
+    type: gauge
+    width: 1/4
+    height: 13
+    fields:
+      defaults:
+        unit: percent
+        thresholds:
+          warn: 80
+          critical: 95
+    query:
+      connection: cluster
+      kind: range
+      promql: 100 * sum(kube_pod_status_phase{phase="Running"}) / sum(kube_node_status_allocatable{resource="pods"})
+  - title: cluster
+    type: stat
+    width: 1/4
+    height: 13
+    queries:
+      - connection: cluster
+        kind: range
+        promql: sum(kube_node_status_condition{condition="Ready",status="true"})
+        legend: ready nodes
+      - connection: cluster
+        kind: range
+        promql: sum(kube_pod_status_phase{phase="Running"})
+        legend: running pods
+
+  # Row 2: trends
+  - title: cpu by namespace (cores)
+    type: line
+    width: 1/2
+    query:
+      connection: cluster
+      kind: range
+      promql: sum by (namespace) (rate(container_cpu_usage_seconds_total{container!=""}[$__rate_interval]))
+      legend: "{{namespace}}"
+  - title: requests per second
+    type: line
+    width: 1/2
+    query:
+      connection: cluster
+      kind: range
+      promql: sum by (code) (rate(http_requests_total[$__rate_interval]))
+      legend: "{{code}}"
+
+  # Row 3: distribution
+  - title: request latency (s)
+    type: heatmap
+    width: 1/2
+    height: 16
+    options:
+      color: linear
+    query:
+      connection: cluster
+      kind: range
+      promql: sum by (le) (rate(http_request_duration_seconds_bucket[$__rate_interval]))
+      legend: "{{le}}"
+  - title: memory by namespace
+    type: pie
+    width: 1/4
+    height: 16
+    options:
+      limit: 3
+    fields:
+      defaults:
+        unit: bytes
+    query:
+      connection: cluster
+      kind: instant
+      promql: sum by (namespace) (container_memory_working_set_bytes{container!=""})
+      legend: "{{namespace}}"
+  - title: restarts (1h)
+    type: bar
+    width: 1/4
+    height: 16
+    query:
+      connection: cluster
+      kind: instant
+      promql: topk(6, sum by (pod) (increase(kube_pod_container_status_restarts_total[1h])))
+      legend: "{{pod}}"
+
+  # Row 4: detail, two tables side by side
+  - title: busiest pods
+    type: table
+    width: 1/2
+    height: 17
+    fields:
+      overrides:
+        - match: value
+          unit: bytes
+          display: meter
+    query:
+      connection: cluster
+      kind: instant
+      promql: topk(10, sum by (namespace, pod, container, node) (container_memory_working_set_bytes{container!=""}))
+
+  - title: nodes
+    type: table
+    width: 1/2
+    height: 17
+    fields:
+      overrides:
+        - match: value
+          unit: percent
+          display: meter
+          thresholds:
+            warn: 70
+            critical: 90
+    query:
+      connection: cluster
+      kind: instant
+      promql: 100 * sum by (node, agentpool, zone, instance_type) (rate(node_cpu_seconds_total{mode!="idle"}[$__rate_interval])) / sum by (node, agentpool, zone, instance_type) (rate(node_cpu_seconds_total[$__rate_interval]))
