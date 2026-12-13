@@ -56,6 +56,9 @@ func (m *Model) drawIntro(c *render.Canvas, view render.Rect) render.Rect {
 	if !m.intro {
 		return render.Rect{}
 	}
+	if r, ok := m.drawIntroCard(c, view); ok {
+		return r
+	}
 	w := min(view.W-4, 84)
 	tw := w - 6 // text width inside
 	var lines []string

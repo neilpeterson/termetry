@@ -469,9 +469,17 @@ var helpSections = []struct {
 
 // drawHelp renders the fly-out at its slide position.
 func (m *Model) drawHelp(c *render.Canvas, top int) render.Rect {
+	m.cards.help = false
 	if m.help.t <= 0 {
 		m.help.rect = render.Rect{}
 		return m.help.rect
+	}
+	if m.help.open {
+		if r, ok := m.drawHelpCard(c, render.Rect{X: 0, Y: top, W: m.w, H: m.h - top}); ok {
+			m.cards.help = true
+			m.help.rect = r
+			return r
+		}
 	}
 	hw := 52
 	e := 1 - math.Pow(1-m.help.t, 3)

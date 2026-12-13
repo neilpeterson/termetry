@@ -61,6 +61,9 @@ type request struct {
 	id   int
 	gr   render.Rect // graph rect in the canvas the pane was drawn on
 	w, h int
+	// overlay: gr is a screen rect, and the image sits over everything
+	// (a card): no scroll offset, and occluders don't cut it
+	overlay bool
 }
 
 // Compositor owns the images for one program.
@@ -131,6 +134,17 @@ type Raster func(W, H int, s float64) image.Image
 // is no image to show yet (the caller draws text meanwhile). onScreen false
 // skips all image work for panes scrolled out of view.
 func (c *Compositor) Image(cv *render.Canvas, id int, gr render.Rect, key uint64, raster Raster, onScreen bool) bool {
+	return c.image(cv, id, gr, key, raster, onScreen, false)
+}
+
+// Overlay is Image for a card drawn on the screen canvas over the panes
+// (the welcome card, the help): r is a screen rect. Its id must not be a
+// pane's.
+func (c *Compositor) Overlay(cv *render.Canvas, id int, r render.Rect, key uint64, raster Raster) bool {
+	return c.image(cv, id, r, key, raster, true, true)
+}
+
+func (c *Compositor) image(cv *render.Canvas, id int, gr render.Rect, key uint64, raster Raster, onScreen, overlay bool) bool {
 	if !c.Enabled || gr.W <= 0 || gr.H <= 0 {
 		return false
 	}
@@ -169,7 +183,7 @@ func (c *Compositor) Image(cv *render.Canvas, id int, gr render.Rect, key uint64
 		// lands. A same-size image with older data or colors is still shown.
 		return true
 	}
-	c.reqs = append(c.reqs, request{id: iid, gr: gr, w: p.w, h: p.h})
+	c.reqs = append(c.reqs, request{id: iid, gr: gr, w: p.w, h: p.h, overlay: overlay})
 	return true
 }
 
@@ -200,7 +214,11 @@ func (c *Compositor) Place(screen *render.Canvas, dy int, view render.Rect, occl
 		}
 		origin := render.Rect{X: r.gr.X, Y: r.gr.Y + dy, W: r.gr.W, H: r.gr.H}
 		pieces := []render.Rect{origin.Intersect(view)}
-		for _, o := range occluders {
+		cut := occluders
+		if r.overlay {
+			origin, pieces, cut = r.gr, []render.Rect{r.gr}, nil
+		}
+		for _, o := range cut {
 			var next []render.Rect
 			for _, pc := range pieces {
 				if !pc.Empty() {
