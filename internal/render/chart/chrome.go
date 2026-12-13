@@ -250,12 +250,11 @@ func LegendSpans(c *render.Canvas, x, y, xEnd int, entries []LegendEntry) (int, 
 			break
 		}
 		x0 := x
-		sw, lab, tone := e.Color, render.Dim, render.Title
+		sw, lab, tone := e.Swatch(), render.Dim, render.Title
 		if e.Toned {
 			tone = e.Tone
 		}
 		if e.Dim { // a hidden series: faded, so it can be clicked back
-			sw = render.Lerp(render.Bg, e.Color, 0.35)
 			lab = render.Lerp(render.Bg, render.Dim, 0.55)
 			tone = lab
 		}
@@ -284,6 +283,14 @@ type LegendEntry struct {
 	Dim bool
 	// Error draws the swatch as ━! (an error series, #111).
 	Error bool
+}
+
+// Swatch is the entry's swatch color: faded when it's hidden.
+func (e LegendEntry) Swatch() render.RGB {
+	if e.Dim {
+		return render.Lerp(render.Bg, e.Color, 0.35)
+	}
+	return e.Color
 }
 
 // Sum adds up v.

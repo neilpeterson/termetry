@@ -255,14 +255,66 @@ func TestPaint(t *testing.T) {
 	}
 }
 
-// TestImage: with pixels on, the arcs are an image under the text, and the
-// value is written over it.
+// TestImage: with pixels on, the arcs and the value are one image under the
+// text (#297): no text arc and no text value.
 func TestImage(t *testing.T) {
 	p := pane(t, nil, limits(70, 90))
 	p.SetData(win, series("avg", "percent", []string{""}, []float64{20, 40, 50}), nil)
 	c := draw(p, 40, 16, pixels.New(true, 8, 16))
 	plain := c.Plain()
-	if !strings.Contains(plain, "%") || strings.Count(plain, "▀") > 12 {
-		t.Errorf("want the value over an image, no text arc:\n%s", plain)
+	if strings.Contains(plain, "%") || strings.Count(plain, "▀") > 12 {
+		t.Errorf("want the arcs and value in an image, none as text:\n%s", plain)
+	}
+}
+
+// TestCenter: the value is drawn large in the hole, centered, in its
+// level's color, and not at all in a hole too small to read.
+func TestCenter(t *testing.T) {
+	col, _ := widgets.LevelColor(widgets.Critical)
+	v := center{Num: "93", Unit: "%", Grad: theme.Default.G, Flat: col, Level: true, UnitCol: render.Dim}
+	a := arc{cx: 20, cy: 20, ri: 10}
+	buf := pixels.NewBuffer(160, 160, render.Bg)
+	v.draw(buf, a, 4, 4)
+	near := func(x render.RGB) bool {
+		d := func(a, b uint8) int { return max(int(a)-int(b), int(b)-int(a)) }
+		return d(x.R, col.R)+d(x.G, col.G)+d(x.B, col.B) < 30
+	}
+	var x0, x1, y0, y1 = 160, 0, 160, 0
+	for y := 0; y < 160; y++ {
+		for x := 0; x < 160; x++ {
+			if near(buf.At(x, y)) {
+				x0, x1, y0, y1 = min(x0, x), max(x1, x), min(y0, y), max(y1, y)
+			}
+		}
+	}
+	if x1 <= x0 {
+		t.Fatal("no value drawn")
+	}
+	// the hole is 40px of radius around (80, 80): a digit ~25px tall
+	if h := y1 - y0; h < 18 || h > 28 {
+		t.Errorf("digit height %d px", h)
+	}
+	if mid := (y0 + y1) / 2; mid < 76 || mid > 84 {
+		t.Errorf("not centered vertically: %d", mid)
+	}
+	if x0 < 80-58 || x0 > 80-10 {
+		t.Errorf("number starts at %d", x0)
+	}
+	small := pixels.NewBuffer(16, 16, render.Bg)
+	v.draw(small, arc{cx: 2, cy: 2, ri: 1}, 4, 4)
+	for y := 0; y < 16; y++ {
+		for x := 0; x < 16; x++ {
+			if small.At(x, y) != render.Bg {
+				t.Fatal("a tiny hole shows no value")
+			}
+		}
+	}
+	// a value Square can't draw is left to the text layer
+	ctx := widgets.DrawContext{Theme: theme.Default}
+	if c := centerOf(Gauge{V: math.Inf(1), OK: true}, ctx); c.Num != "" {
+		t.Errorf("+Inf in the image: %+v", c)
+	}
+	if c := centerOf(Gauge{V: 42, OK: true}, ctx); c.Num == "" {
+		t.Error("a number is in the image")
 	}
 }

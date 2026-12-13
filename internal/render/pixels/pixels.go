@@ -131,6 +131,12 @@ type Raster func(W, H int, s float64) image.Image
 // is no image to show yet (the caller draws text meanwhile). onScreen false
 // skips all image work for panes scrolled out of view.
 func (c *Compositor) Image(cv *render.Canvas, id int, gr render.Rect, key uint64, raster Raster, onScreen bool) bool {
+	return c.image(cv, idBase+id, gr, key, raster, onScreen, true)
+}
+
+// image is Image for Kitty image iid; blank false leaves gr's cells as
+// they are (an image under text drawn around it).
+func (c *Compositor) image(cv *render.Canvas, iid int, gr render.Rect, key uint64, raster Raster, onScreen, blank bool) bool {
 	if !c.Enabled || gr.W <= 0 || gr.H <= 0 {
 		return false
 	}
@@ -142,7 +148,6 @@ func (c *Compositor) Image(cv *render.Canvas, id int, gr render.Rect, key uint64
 	// the palette is part of every image: a new theme redraws it (#266)
 	fmt.Fprint(h, W, H, key, render.CurrentUI())
 	key = h.Sum64()
-	iid := idBase + id
 	c.known[iid] = true
 	p := c.pics[iid]
 	if (p == nil || p.key != key) && c.pending[iid] != key {
@@ -162,7 +167,9 @@ func (c *Compositor) Image(cv *render.Canvas, id int, gr render.Rect, key uint64
 	if p == nil {
 		return false
 	}
-	cv.Fill(gr, render.Bg)
+	if blank {
+		cv.Fill(gr, render.Bg)
+	}
 	if p.w != W || p.h != H {
 		// The last image is another size (full screen, resize): placing
 		// it would stretch it, so the area stays blank until the new one
