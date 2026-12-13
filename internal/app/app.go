@@ -69,6 +69,7 @@ const demoRefresh = 5 * time.Second
 type Model struct {
 	o     Options
 	intro bool // the demo's welcome card is up
+	cards cardState
 	w, h  int
 	dash  *config.Dashboard // as in the file: ${name} and defaults
 	// res is dash with the parameters' current values substituted: what

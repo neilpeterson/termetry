@@ -37,7 +37,8 @@ internal/data/              windows and grains, fetch scheduling, backoff, memor
 internal/prepare/           frames prepared for a widget (#109): series-long pivoted for widgets that want a series; later, pane-level transforms
 internal/render/            canvas, colors, gradients, box, text, meter, number and time formatting
 internal/render/chart/      line charts as text (blocks, braille lines); curves, axes, tags, hover overlay
-internal/render/pixels/     Kitty graphics: detection, cell size, rasterizer, image compositor
+internal/render/pixels/     Kitty graphics: detection, cell size, rasterizer, image compositor (panes' images, and Overlay for cards placed on the screen)
+internal/infocard/          information cards drawn as images (#299): layout in logical units, then drawn at any scale; the welcome card and the help
 internal/picture/           a drawn frame as a picture (#286): reads the frame's escapes into cells, writes SVG or PNG (Go Mono, shapes for blocks and box lines); the docs site and exports use it
 internal/clipboard/         copy a PNG to the system clipboard through the OS's own tool, with fixed arguments (#286)
 internal/theme/             named themes (gradients only; status colors and the palette are fixed)

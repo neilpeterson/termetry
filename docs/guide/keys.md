@@ -1,6 +1,6 @@
 # Keys
 
-Press `?` in termetry to see every key.
+Press `?` in termetry to see every key. In a terminal that shows images (Ghostty, Kitty, WezTerm, Rex) they open as one card with every group at once. Elsewhere a panel slides in from the right and scrolls.
 
 A few rules cover most of them:
 - `esc` backs out one step and never quits. `q` quits.
