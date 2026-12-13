@@ -43,7 +43,7 @@ panes:
 | `field` | Show only this field or split value. |
 | `color` | `background` fills each tile with color (below). |
 
-Set `height: 11` for big digits. With [thresholds](../fields.md#thresholds), the number turns amber or red.
+Set `height: 11` for big digits (with [images](../how-it-works/drawing.md), the number fits any height). With [thresholds](../fields.md#thresholds), the number turns amber or red.
 
 ## Labels
 
