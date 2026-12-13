@@ -27,7 +27,7 @@ import (
 // ctrl+s writes just that pane back into the file (one history version);
 // esc closes, asking first when there are unsaved changes.
 //
-// With no pane selected, `e` (#250) opens the same editor on the whole file, as Grafana's dashboard
+// With no pane selected, `e` (#250) opens the same editor on the whole file, as a dashboard's
 // settings show its JSON model: the text as written, checked with ctrl+r and
 // saved whole with ctrl+s. There is no preview: a save applies the dashboard.
 

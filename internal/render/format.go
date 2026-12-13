@@ -208,7 +208,7 @@ const axisWidth = 6
 //     that write the step (the smallest gap between ticks) exactly in the
 //     scale (0.02 → 2, 50k → 0); a step that isn't round in it (a decimal
 //     step in 1024-byte units) gets two significant digits (0.95MB);
-//   - scale: as Azure and Grafana do, each label on its own takes the
+//   - scale: each label on its own takes the
 //     largest of the unit's scales (a count's plain, k, M, B; bytes' B, KB,
 //     MB…; ms or s) its value reaches, and an automatic choice of decimals
 //     drops trailing zeros: 0 500 1k 1.5k 2k; 100% 95% 90%; 0.05 0.1 0.15.
@@ -293,7 +293,7 @@ func AxisLabels(ticks []float64, unit string, decimals int) []string {
 
 // perLabel writes each tick in the largest scale its own value reaches,
 // with the decimals that write the step in that scale; automatic decimals
-// drop trailing zeros (1.0k is 1k), as Azure and Grafana label axes.
+// drop trailing zeros (1.0k is 1k).
 func perLabel(ticks []float64, step float64, decimals int, cands []axisScale) []string {
 	out := make([]string, len(ticks))
 	for k, t := range ticks {

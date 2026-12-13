@@ -2,7 +2,7 @@
 // once per fetch, between the connection and the widget (spec, Widgets and
 // data connections: the data path). Today that is one step, pivoting
 // series-long rows into wide series; pane-level transforms (filter,
-// reduce, group, rename, as Grafana has) belong here when they come.
+// reduce, group, rename) belong here when they come.
 package prepare
 
 import (

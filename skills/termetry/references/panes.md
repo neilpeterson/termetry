@@ -9,7 +9,7 @@ Time series on one chart: one line per series, a legend, the peak, a last-value 
 - Reads a metrics query (with an optional `split`) or a logs query binned by `_grain`. Several queries share one time axis and one y-axis.
 - A split shows its five largest values; the rest sum into `other`. A status-class split (`2xx`…`5xx`) keeps its status colors when it's the chart's only split.
 - `fields` `thresholds` draw dotted warn and critical rules; a series at a level takes that color.
-- `fields` `decimals` sets the digits of the legend, tags and hover; the first series' sets the y-axis. Without it, axis labels are written as Azure and Grafana write them: each in the largest unit it reaches, with the decimals the step needs (`0 500 1k 1.5k 2k`, `0.05 0.1 0.15`).
+- `fields` `decimals` sets the digits of the legend, tags and hover; the first series' sets the y-axis. Without it, axis labels are written as short as they read: each in the largest unit it reaches, with the decimals the step needs (`0 500 1k 1.5k 2k`, `0.05 0.1 0.15`).
 - `fields … displayName` renames a series in the legend and hover: `"${value} runs"` for a split's values, or `""` to keep just the swatch and value.
 - On a line chart, `mapping: http-status` (or `display: status`) colors a split of codes like `200`, `404` by class.
 - No options.
@@ -40,7 +40,7 @@ One big value with a sparkline and the change from the previous window (`▲ 12.
 - Needs a time series or a single row. Messages: `<n> rows; summarize to one row`.
 - `height: 11` or more for big digits.
 - `fields` `unit`, `decimals` and `thresholds` apply to the value.
-- A tile's label is the field name or split value; a pane's only tile has none (the title names it), as in Grafana. `fields … displayName` sets one: `"requests (30d)"`, `"${value} runs"` for a split's values, or `""` to hide it.
+- A tile's label is the field name or split value; a pane's only tile has none (the title names it). `fields … displayName` sets one: `"requests (30d)"`, `"${value} runs"` for a split's values, or `""` to hide it.
 - With `color: background` a tile fills warn or error at a threshold level, else with the field's `color` (`blue`, `teal`, `violet`, `pink`, `lime`, `sky`, `purple`, `sand`, `ok`, `info`, `warn`, `error`; no hex), else with the next color along the theme's gradient (spread across the dashboard's filled tiles on the same theme, in file order). For a scorecard, use one one-row query with a column per number and `sparkline: false, delta: none`.
 
 ```yaml
@@ -73,7 +73,7 @@ panes:
 
 ## gauge
 
-A value against its range, as Grafana's Gauge: a 270° arc from min to max, filled to the value, the value in the middle. Several values draw a gauge each, in a grid, in the data's order, each named above its arc.
+A value against its range: a 270° arc from min to max, filled to the value, the value in the middle. Several values draw a gauge each, in a grid, in the data's order, each named above its arc.
 
 | Option | Values |
 |---|---|
@@ -83,7 +83,7 @@ A value against its range, as Grafana's Gauge: a 270° arc from min to max, fill
 | `thresholdLabels` | `false` (default); `true` writes min, the thresholds and max around the arc |
 
 - Data as `stat`: a time series or a single row. Messages: `<n> rows; summarize to one row`.
-- The range: `fields` `min` and `max`; else 0–100 for `unit: percent` and 0–1 for `unit: ratio`; else the lowest and highest value loaded (Grafana's rule), so a value at the bottom of its range is an empty arc. For counts, set `min: 0` and a `max`.
+- The range: `fields` `min` and `max`; else 0–100 for `unit: percent` and 0–1 for `unit: ratio`; else the lowest and highest value loaded, so a value at the bottom of its range is an empty arc. For counts, set `min: 0` and a `max`.
 - With `thresholds`, the arc and value turn amber or red at warn or critical; else the theme's gradient, or the field's `color`.
 - `height: 14` or more for big digits; too small for an arc, each value is a meter row.
 

@@ -859,8 +859,8 @@ func (p *Pane) layout(t Table, in render.Rect, long bool) layout {
 
 	p.sessionWidths(t.Cols, widths, l.full, inner.W)
 	if p.userW == nil && p.expanded == "" {
-		// room left over widens the meters, as Grafana's gauge cells fill
-		// their column
+		// room left over widens the meters, so a wide table's bars read
+		// at a useful length
 		used, meters := -gap, 0
 		for i, k := range kinds {
 			used += widths[i] + gap

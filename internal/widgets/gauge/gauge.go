@@ -1,6 +1,6 @@
 // Package gauge is the gauge widget (#285): each value reduced over the
-// window and drawn as an arc from min to max, filled to the value, as
-// Grafana's Gauge panel. Threshold markers ring the arc; several values
+// window and drawn as an arc from min to max, filled to the value.
+// Threshold markers ring the arc; several values
 // draw a grid of gauges.
 package gauge
 
@@ -26,7 +26,7 @@ import (
 
 const (
 	// sweep is the arc's half angle in turns: 270° in all, open at the
-	// bottom, as Grafana's gauge.
+	// bottom.
 	sweep = 0.375
 	// MinRadius is the smallest arc, in columns; below it the pane draws
 	// one meter row per value instead.
@@ -123,7 +123,7 @@ func (g Gauge) Frac() float64 {
 	return math.Max(0, math.Min(1, (g.V-g.Lo)/(g.Hi-g.Lo)))
 }
 
-// Gauges reads frames as gauges, in the data's order (as Grafana's).
+// Gauges reads frames as gauges, in the data's order.
 // from/to, when set, cut a time series (a zoom preview).
 func (p *Pane) Gauges(fs []frame.Frame, from, to time.Time) []Gauge {
 	vals := stat.Read(fs, p.spec.Fields, p.opt.Reduce, p.opt.Field, from, to)
@@ -137,9 +137,8 @@ func (p *Pane) Gauges(fs []frame.Frame, from, to time.Time) []Gauge {
 }
 
 // dataRange is the lowest and highest value in every series loaded (not
-// only the reduced ones), as Grafana's automatic min and max, and the
-// reduced values too (a total over the range is past every bucket's
-// value; Grafana's gauge would pin it full); NaN when there are none.
+// only the reduced ones), and the reduced values too (a total over the
+// range is past every bucket's value, and would pin the arc full); NaN when there are none.
 func dataRange(vals []stat.Value) (lo, hi float64) {
 	lo, hi = math.NaN(), math.NaN()
 	for _, v := range vals {
@@ -164,7 +163,7 @@ func dataRange(vals []stat.Value) (lo, hi float64) {
 
 // Scale is a gauge's min and max, each first that applies: the field's
 // min or max; for percent 0 and 100, and ratio 0 and 1 (a range the
-// unit implies, as Grafana's); else the lowest and highest value loaded.
+// unit implies); else the lowest and highest value loaded.
 // A scale with no width (one value) runs from 0 to the value.
 func Scale(c config.FieldConfig, dlo, dhi float64) (lo, hi float64) {
 	lo, hi = dlo, dhi
@@ -302,7 +301,7 @@ type grid struct {
 }
 
 // layout lays out as many gauges as fit at MinRadius, in the columns and
-// rows that make them biggest (Grafana's auto orientation: side by side
+// rows that make them biggest (side by side
 // when wide, stacked when tall, rows and columns when there are many).
 // shown 0 means even one doesn't fit.
 func (p *Pane) layout(area render.Rect, gs []Gauge, named bool, asp float64) (grid, int) {
@@ -383,7 +382,7 @@ func (p *Pane) arcOf(g Gauge, cell, area render.Rect, named bool, asp float64, c
 	}
 	a := arc{cx: float64(cell.X-area.X) + float64(cell.W)/2, r: rad, frac: g.Frac()}
 	a.cy = top + rad + math.Max(0, h-rad*(1+drop))/2
-	// Grafana's proportions: the ring is about a third of the radius
+	// proportions: the ring is about a third of the radius
 	// (less with labels), the markers a fifth of the ring, set off by a
 	// hairline gap
 	ring := 0.36 * rad
@@ -422,7 +421,7 @@ func thresholds(c config.FieldConfig) bool {
 }
 
 // fillColor is the value's color along the arc: at warn or critical the
-// status color, flat (Grafana colors the gauge by its threshold); else the
+// status color, flat, so the level reads first; else the
 // field's named color; else the theme's gradient along the arc, as a
 // meter's.
 func fillColor(g Gauge, ctx widgets.DrawContext) func(float64) render.RGB {

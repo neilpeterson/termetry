@@ -814,7 +814,7 @@ func valueColor(ctx widgets.DrawContext, l widgets.Level) render.RGB {
 
 // TileLabel is a tile's top line: the field's displayName when set ("" =
 // none, ${value} = the split value, #209); else none for a pane's only
-// tile, as Grafana's stat shows a lone value without a name; else the
+// tile, since the title names it; else the
 // field or split name.
 func TileLabel(v Value, single bool) string {
 	if n := v.Config.DisplayName; n != nil {
