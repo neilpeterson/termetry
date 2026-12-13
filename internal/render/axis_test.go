@@ -39,7 +39,7 @@ func decimalsOf(l string) int {
 
 // readable checks what every y-axis must be (#251): distinct labels, none
 // wider than axisWidth, and no more decimals than the step needs (each
-// label drops trailing zeros, as Azure and Grafana write them).
+// label drops trailing zeros).
 func readable(t *testing.T, name string, ls []string) {
 	t.Helper()
 	seen := map[string]bool{}
@@ -73,7 +73,7 @@ func TestAxisLabelsSmall(t *testing.T) {
 
 // TestAxisLabelsWidth (#251): very small values and large ones with units
 // read well within axisWidth, each label in the largest scale it reaches,
-// as Azure and Grafana write them (0 500 1k 1.5k 2k).
+// each as short as it reads (0 500 1k 1.5k 2k).
 func TestAxisLabelsWidth(t *testing.T) {
 	bytes := func(mx float64) []float64 {
 		_, step := BinaryNice(0, mx, func(_, mx float64) (float64, float64) { return NiceZero(mx) })

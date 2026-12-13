@@ -17,7 +17,7 @@ import (
 	"github.com/neilpeterson/termetry/internal/render/pixels"
 )
 
-// Export (#286), after Grafana's Export as image: `x` exports the selected
+// Export (#286): `x` exports the selected
 // pane, or with none selected the whole dashboard, as on screen (theme,
 // zoom, sort), with charts drawn as images whatever the terminal draws.
 // A small menu copies a PNG to the clipboard or saves a PNG or SVG in the

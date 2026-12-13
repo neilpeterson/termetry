@@ -2,7 +2,7 @@
 
 A connector is a kind of data source compiled into termetry: `azure`, `github`, `sqlserver` and `prometheus` today, with Azure Data Explorer being designed. `internal/connect/azure` is the reference for an SDK-based connector, `internal/connect/prometheus` for one that makes plain HTTP calls and signs in through the shared `auth:` layer. A connection is a named, configured instance of a connector, declared in a dashboard's `connections:` or in settings.yaml. This guide is the contract a connector meets. It is derived from docs/spec.md (Widgets and data connections: the connector contract), which stays the source of truth.
 
-The idea, borrowed from Grafana: connectors and widgets never know about each other. A connector turns a query into **frames**, and any widget that accepts those frames can draw them.
+The idea: connectors and widgets never know about each other. A connector turns a query into **frames**, and any widget that accepts those frames can draw them.
 
 ## Frames
 

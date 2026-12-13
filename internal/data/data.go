@@ -71,7 +71,7 @@ func PresetWindow(label string, now time.Time) Window {
 }
 
 // StreamGrain is the grain of termetry demo's 15m range: a point every
-// refresh, so the demo's charts scroll (as Grafana's TestData streaming).
+// refresh, so the demo's charts scroll.
 // Real sources keep the preset grains.
 const StreamGrain = 5 * time.Second
 

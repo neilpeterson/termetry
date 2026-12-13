@@ -47,7 +47,7 @@ Set `height: 11` for big digits (with [images](../how-it-works/drawing.md), the 
 
 ## Labels
 
-Each tile is labeled with its field name or split value. A pane with only one tile shows just the number, since the title already names it, as in Grafana. Set `displayName` to label it anyway, to change a label, or `""` to hide labels:
+Each tile is labeled with its field name or split value. A pane with only one tile shows just the number, since the title already names it. Set `displayName` to label it anyway, to change a label, or `""` to hide labels:
 
 ```yaml
 name: labels

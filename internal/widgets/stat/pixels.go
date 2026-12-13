@@ -28,8 +28,8 @@ type art struct {
 	SparkFlat    *render.RGB
 }
 
-// unitRatio is the unit's size against the value's, as Grafana's stat
-// draws a unit smaller beside the number.
+// unitRatio is the unit's size against the value's: a unit smaller
+// beside the number, so the number leads.
 const unitRatio = 0.6
 
 // pixTile is one tile in pixels: its part of the image and the text drawn

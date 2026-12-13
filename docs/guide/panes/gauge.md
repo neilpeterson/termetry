@@ -1,6 +1,6 @@
 # `gauge` panes
 
-A `gauge` pane shows a value against its range, as Grafana's Gauge: an arc from min to max, filled to the value, with the value in the middle. Use it when where a value sits matters more than how it moved: CPU at 72% of 100, disk at 410 of 500 GB, a success rate near its threshold.
+A `gauge` pane shows a value against its range: an arc from min to max, filled to the value, with the value in the middle. Use it when where a value sits matters more than how it moved: CPU at 72% of 100, disk at 410 of 500 GB, a success rate near its threshold.
 
 ```yaml
 name: nodes
@@ -59,7 +59,7 @@ panes:
 The arc runs from the field's `min` to its `max` ([field settings](../fields.md)). Without them:
 
 - `unit: percent` runs from 0 to 100, and `unit: ratio` from 0 to 1.
-- Otherwise the range is the lowest and highest value loaded, as in Grafana. So a value at the bottom of its range draws an empty arc. Set `min: 0` (and `max:`) when the range should start at zero.
+- Otherwise the range is the lowest and highest value loaded. So a value at the bottom of its range draws an empty arc. Set `min: 0` (and `max:`) when the range should start at zero.
 
 ## Colors
 

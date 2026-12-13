@@ -506,7 +506,7 @@ func TestDisplayName(t *testing.T) {
 	if shown, hidden := one(sptr("answers")), one(sptr("")); hidden != shown-1 || hidden < 0 {
 		t.Errorf("digits at row %d with a label, %d without", shown, hidden)
 	}
-	// a lone tile has no label, as in Grafana: the value takes its row
+	// a lone tile has no label: the value takes its row
 	if lone := one(nil); lone != one(sptr("")) {
 		t.Errorf("a lone tile's digits at row %d, want %d", lone, one(sptr("")))
 	}
