@@ -19,44 +19,47 @@ import (
 	"github.com/neilpeterson/termetry/internal/data"
 )
 
-const exportUsage = `usage: termetry export [-pane <title>] [-o <file.png|file.svg>] [-range <range>] [-param name=value] [-width <cols>] [-height <rows>] [-demo] <name or path>
-
-Draws a dashboard, or one pane, as a picture: fetches every pane as the
-dashboard would, then writes a PNG or SVG (by -o's extension) and prints its
-path. With -demo the data is the demo's, and the name can be a sample's.
-`
+// exportHelp is termetry export -h.
+func exportHelp(w io.Writer, fs *flag.FlagSet) {
+	s := styleFor(w)
+	writeHelp(w, s.bold("termetry export")+" "+"· draw a dashboard, or one pane, as a picture", helpPage{
+		intro: "Fetches every pane as the dashboard would, then writes a PNG or SVG (by -o's extension) and prints its path. With -demo the data is the demo's, and the name can be a sample's.",
+		usage: []helpRow{{"termetry export", "[flags] <dashboard>", ""}},
+		sections: []helpSection{{"flags", flagRows(fs, map[string]string{
+			"pane": "<title>", "o": "<file>", "range": "<range>", "param": "<name=value>", "width": "<cols>", "height": "<rows>",
+		}, "pane", "o", "range", "param", "width", "height", "demo")}},
+		examples: []string{"termetry export web-app", "termetry export web-app -pane requests -o requests.svg", "termetry export -demo cluster"},
+	})
+}
 
 // exportCommand runs `termetry export` (#286): the picture `x` makes in the
 // app, for scripts and CI.
 func exportCommand(args []string, stdout, stderr io.Writer) int {
 	fs := flag.NewFlagSet("termetry export", flag.ContinueOnError)
 	fs.SetOutput(stderr)
-	pane := fs.String("pane", "", "the title of the pane to draw (default: the whole dashboard)")
-	out := fs.String("o", "", "the file to write, .png or .svg (default: <name>[-<pane>].png in this folder)")
-	rng := fs.String("range", "", "time range: "+strings.Join(config.Ranges, ", ")+" (default: the file's)")
+	pane := fs.String("pane", "", "the pane to draw, by title; default the whole dashboard")
+	out := fs.String("o", "", "the .png or .svg to write; default <name>[-<pane>].png")
+	rng := fs.String("range", "", "the time range: "+rangeList()+"; default the file's")
 	var params paramFlag
-	fs.Var(&params, "param", "a parameter's value, name=value (repeatable; default: its default)")
-	width := fs.Int("width", 120, "the screen's width in columns")
-	height := fs.Int("height", 40, "the screen's height in rows: panes are laid out for it, and the whole dashboard is drawn")
-	demoData := fs.Bool("demo", false, "use the demo's data instead of the dashboard's connections")
-	fs.Usage = func() {
-		fmt.Fprint(stderr, exportUsage)
-		fs.PrintDefaults()
-	}
+	fs.Var(&params, "param", "a parameter's value, else its default; repeatable")
+	width := fs.Int("width", 120, "the screen's width in columns; default 120")
+	height := fs.Int("height", 40, "the screen's height in rows; default 40")
+	demoData := fs.Bool("demo", false, "use the demo's data, not the dashboard's connections")
+	quiet(fs)
 	names, err := parseAnywhere(fs, args)
 	if err != nil {
-		return 2
+		return flagError(err, stdout, stderr, "termetry export", func(w io.Writer) { exportHelp(w, fs) })
 	}
 	if len(names) != 1 {
-		fs.Usage()
+		usageError(stderr, "termetry export [flags] <dashboard>", "termetry export")
 		return 2
 	}
 	if *rng != "" && indexOf(config.Ranges, *rng) < 0 {
-		fmt.Fprintf(stderr, "-range %q: use one of %s\n", *rng, strings.Join(config.Ranges, ", "))
+		failf(stderr, "-range %q: use one of %s", *rng, strings.Join(config.Ranges, ", "))
 		return 2
 	}
 	if *width < app.MinW || *height < app.MinH {
-		fmt.Fprintf(stderr, "-width and -height: at least %d by %d\n", app.MinW, app.MinH)
+		failf(stderr, "-width and -height: at least %d by %d", app.MinW, app.MinH)
 		return 2
 	}
 	path := *out
@@ -69,7 +72,7 @@ func exportCommand(args []string, stdout, stderr io.Writer) int {
 	}
 	ext := strings.ToLower(filepath.Ext(path))
 	if ext != ".png" && ext != ".svg" {
-		fmt.Fprintf(stderr, "-o %s: name a .png or .svg file\n", path)
+		failf(stderr, "-o %s: name a .png or .svg file", path)
 		return 2
 	}
 
@@ -80,32 +83,32 @@ func exportCommand(args []string, stdout, stderr io.Writer) int {
 			raw = s.YAML
 		} else {
 			if _, raw, _, err = load(name); err != nil {
-				fmt.Fprintln(stderr, err)
+				fail(stderr, err)
 				return 1
 			}
 			name = strings.TrimSuffix(filepath.Base(name), filepath.Ext(name))
 		}
 		dm, err := newDemo(name, raw)
 		if err != nil {
-			fmt.Fprintln(stderr, err)
+			fail(stderr, err)
 			return 1
 		}
 		o = dm.options(flags{rng: *rng})
 		o.Dashboards, o.Open = nil, nil
 	} else {
 		if _, err := config.LoadSettings(); err != nil {
-			fmt.Fprintln(stderr, err)
+			fail(stderr, err)
 			return 1
 		}
 		p, _, d, err := load(names[0])
 		if err != nil {
-			fmt.Fprintln(stderr, err)
+			fail(stderr, err)
 			return 1
 		}
 		o = app.Options{Path: p, Dashboard: d, Connectors: catalog.Connectors(), Connections: checkConns(catalog.Connectors()), Loader: data.NewLoader(""), Range: *rng}
 	}
 	if o.Params, err = startParams(o.Dashboard, params); err != nil {
-		fmt.Fprintln(stderr, err)
+		fail(stderr, err)
 		return 2
 	}
 	idx := -1
@@ -118,7 +121,7 @@ func exportCommand(args []string, stdout, stderr io.Writer) int {
 			titles = append(titles, p.Title)
 		}
 		if idx < 0 {
-			fmt.Fprintf(stderr, "-pane %q: no pane has that title; the panes are %s\n", *pane, strings.Join(titles, ", "))
+			failf(stderr, "-pane %q: no pane has that title; the panes are %s", *pane, strings.Join(titles, ", "))
 			return 2
 		}
 	}
@@ -128,18 +131,18 @@ func exportCommand(args []string, stdout, stderr io.Writer) int {
 	m.LoadAll()
 	s, crop, err := m.Picture(idx)
 	if err != nil {
-		fmt.Fprintln(stderr, err)
+		fail(stderr, err)
 		return 1
 	}
 	var b []byte
 	if ext == ".svg" {
 		b = s.SVG(crop)
 	} else if b, err = s.PNG(crop); err != nil {
-		fmt.Fprintln(stderr, err)
+		fail(stderr, err)
 		return 1
 	}
 	if err := writeReplacing(path, b); err != nil {
-		fmt.Fprintln(stderr, err)
+		fail(stderr, err)
 		return 1
 	}
 	fmt.Fprintln(stdout, path)

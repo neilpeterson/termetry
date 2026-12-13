@@ -82,3 +82,9 @@ termetry export -demo cluster -o cluster.svg
 | `termetry audit` | Show where the [audit log](how-it-works/security.md#the-audit-log) is |
 | `termetry version` | Show the version (`-version` works too) |
 | `termetry help` | Show the commands and flags |
+
+`termetry -h` shows the same help, and `termetry <command> -h` shows a command's own flags.
+
+## Colors
+
+In a terminal, termetry's output uses a little color, in your terminal's own palette: titles and names bold, details gray, and a green `✓`, a yellow `!` or a red `✗` at the start of a result or an error. Piped, redirected, with `NO_COLOR` set or with `TERM=dumb`, it writes the same words without color or marks, so scripts and CI logs read it as before.

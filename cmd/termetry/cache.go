@@ -24,10 +24,11 @@ func cacheCommand(args []string, stdout, stderr io.Writer) int {
 	case len(args) == 0:
 		n, size, err := data.CacheUsage(cacheData())
 		if err != nil {
-			fmt.Fprintln(stderr, err)
+			fail(stderr, err)
 			return 1
 		}
-		fmt.Fprintf(stdout, "folder   %s\nentries  %d\nsize     %s\n", config.CacheDir(), n, render.Bytes(float64(size)))
+		st := styleFor(stdout)
+		fmt.Fprintf(stdout, "%s   %s\n%s  %s\n%s     %s\n", st.dim("folder"), st.bold(config.CacheDir()), st.dim("entries"), st.bold(fmt.Sprint(n)), st.dim("size"), st.bold(render.Bytes(float64(size))))
 		return 0
 	case len(args) == 1 && args[0] == "clear":
 		n, size, err := data.ClearCache(cacheData())
@@ -41,7 +42,7 @@ func cacheCommand(args []string, stdout, stderr io.Writer) int {
 			}
 		}
 		if err != nil {
-			fmt.Fprintln(stderr, err)
+			fail(stderr, err)
 			return 1
 		}
 		entries := "entries"
@@ -51,6 +52,6 @@ func cacheCommand(args []string, stdout, stderr io.Writer) int {
 		fmt.Fprintf(stdout, "deleted %d %s (%s)\n", n, entries, render.Bytes(float64(size)))
 		return 0
 	}
-	fmt.Fprintln(stderr, "usage: termetry cache [clear]")
+	usageError(stderr, "termetry cache [clear]", "termetry")
 	return 2
 }

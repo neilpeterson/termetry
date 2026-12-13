@@ -25,55 +25,56 @@ var checkConns = func([]connect.Connector) map[string]connect.Connection { retur
 // checkNow is the clock the window ends at; tests replace it.
 var checkNow = time.Now
 
-const checkUsage = `usage: termetry check [-range <range>] [-param name=value] [-json] [-strict] <name or path>
-
-Runs every pane's queries the way the dashboard would and reports what each
-pane would show. Exit 1 on errors (a bad file, a query error, data a pane
-can't show); warnings (no data, a row cap, slow, not run) exit 0 unless -strict.
-`
+// checkHelp is termetry check -h.
+func checkHelp(w io.Writer, fs *flag.FlagSet) {
+	s := styleFor(w)
+	writeHelp(w, s.bold("termetry check")+" "+"· run a dashboard's queries and report on each pane", helpPage{
+		intro:    "Runs every pane's queries the way the dashboard would and reports what each pane would show. Exit 1 on errors (a bad file, a query error, data a pane can't show); warnings (no data, a row cap, slow, not run) exit 0 unless -strict.",
+		usage:    []helpRow{{"termetry check", "[flags] <dashboard>", ""}},
+		sections: []helpSection{{"flags", flagRows(fs, map[string]string{"range": "<range>", "param": "<name=value>"}, "range", "param", "json", "strict")}},
+		examples: []string{"termetry check web-app", "termetry check web-app -range 1d -json"},
+	})
+}
 
 // checkCommand runs `termetry check` (#167).
 func checkCommand(args []string, stdout, stderr io.Writer) int {
 	fs := flag.NewFlagSet("termetry check", flag.ContinueOnError)
 	fs.SetOutput(stderr)
-	rng := fs.String("range", "", "time range: "+strings.Join(config.Ranges, ", ")+" (default: the file's)")
+	rng := fs.String("range", "", "the time range: "+rangeList()+"; default the file's")
 	var params paramFlag
-	fs.Var(&params, "param", "a parameter's value, name=value (repeatable; default: its default)")
+	fs.Var(&params, "param", "a parameter's value, else its default; repeatable")
 	asJSON := fs.Bool("json", false, "write the report as JSON")
 	strict := fs.Bool("strict", false, "exit 1 on warnings too")
-	fs.Usage = func() {
-		fmt.Fprint(stderr, checkUsage)
-		fs.PrintDefaults()
-	}
+	quiet(fs)
 	names, err := parseAnywhere(fs, args)
 	if err != nil {
-		return 2
+		return flagError(err, stdout, stderr, "termetry check", func(w io.Writer) { checkHelp(w, fs) })
 	}
 	if len(names) != 1 {
-		fs.Usage()
+		usageError(stderr, "termetry check [flags] <dashboard>", "termetry check")
 		return 2
 	}
 	if *rng != "" && indexOf(config.Ranges, *rng) < 0 {
-		fmt.Fprintf(stderr, "-range %q: use one of %s\n", *rng, strings.Join(config.Ranges, ", "))
+		failf(stderr, "-range %q: use one of %s", *rng, strings.Join(config.Ranges, ", "))
 		return 2
 	}
 	if _, err := config.LoadSettings(); err != nil {
-		fmt.Fprintln(stderr, err)
+		fail(stderr, err)
 		return 1
 	}
 	path, _, d, err := load(names[0])
 	if err != nil {
-		fmt.Fprintln(stderr, err)
+		fail(stderr, err)
 		return 1
 	}
 	sel, err := startParams(d, params)
 	if err != nil {
-		fmt.Fprintln(stderr, err)
+		fail(stderr, err)
 		return 2
 	}
 	res, err := d.Resolve(sel)
 	if err != nil {
-		fmt.Fprintln(stderr, err)
+		fail(stderr, err)
 		return 1
 	}
 	r := *rng
@@ -118,11 +119,12 @@ func parseAnywhere(fs *flag.FlagSet, args []string) ([]string, error) {
 // indented under it, then the totals. Control characters in titles and
 // server messages are replaced, as on screen (#259).
 func printReport(w io.Writer, r check.Report) {
-	out := safeWriter{w}
-	fmt.Fprintf(out, "%s · %s (%s to %s, %s grain) · %s\n", r.File, r.Range,
-		r.Start.Local().Format("Jan 2 15:04"), r.End.Local().Format("Jan 2 15:04"), short(r.Grain), plural(len(r.Panes), "pane", "panes"))
+	st := styleFor(w)
+	safe := render.Safe
+	fmt.Fprintf(w, "%s %s\n", st.bold(safe(r.File)), st.dim(fmt.Sprintf("· %s (%s to %s, %s grain) · %s", r.Range,
+		r.Start.Local().Format("Jan 2 15:04"), r.End.Local().Format("Jan 2 15:04"), short(r.Grain), plural(len(r.Panes), "pane", "panes"))))
 	for _, p := range r.Panes {
-		title := p.Title
+		title := safe(p.Title)
 		if title == "" {
 			title = "(untitled)"
 		}
@@ -133,25 +135,29 @@ func printReport(w io.Writer, r check.Report) {
 				what += " · " + seconds(p.Took)
 			}
 		}
-		fmt.Fprintf(out, "%-5s %2d %-28s %-8s %s\n", p.Status, p.Index, clip(title, 28), p.Type, what)
+		status := string(p.Status)
+		title = clip(title, 28)
+		fmt.Fprintf(w, "%s %2d %s %s %s\n", st.status(status, fmt.Sprintf("%-5s", status)), p.Index,
+			st.bold(title)+strings.Repeat(" ", max(0, 28-width(title))), fmt.Sprintf("%-8s", p.Type), st.dim(what))
 		for _, q := range p.Queries {
 			if len(p.Queries) < 2 && q.Error == "" {
 				continue // the pane's line says it all
 			}
-			line := q.Connection
+			line := safe(q.Connection)
 			if q.Caption != "" {
-				line += ": " + q.Caption
+				line += ": " + safe(q.Caption)
 			}
 			if q.Error == "" {
 				line += fmt.Sprintf(" · %s · %s", plural(q.Rows, "row", "rows"), seconds(q.Took))
 			}
-			fmt.Fprintf(out, "         %s\n", line)
+			fmt.Fprintf(w, "         %s\n", st.dim(line))
 		}
 		for _, pr := range p.Problems {
-			fmt.Fprintf(out, "         %s\n", pr)
+			fmt.Fprintf(w, "         %s\n", st.status(status, safe(pr)))
 		}
 	}
-	fmt.Fprintf(out, "%s, %s, %s\n", plural(r.OK, "ok", "ok"), plural(r.Warnings, "warning", "warnings"), plural(r.Errors, "error", "errors"))
+	fmt.Fprintf(w, "%s%s%s%s%s\n", st.status("ok", plural(r.OK, "ok", "ok")), st.dim(", "),
+		st.status("warn", plural(r.Warnings, "warning", "warnings")), st.dim(", "), st.status("error", plural(r.Errors, "error", "errors")))
 }
 
 func plural(n int, one, many string) string {
@@ -185,15 +191,4 @@ func clip(s string, n int) string {
 		return s
 	}
 	return string(r[:n-1]) + "…"
-}
-
-// safeWriter writes text with its control characters replaced (render.Safe),
-// so a server's error message can't write an escape sequence (#259).
-type safeWriter struct{ w io.Writer }
-
-func (s safeWriter) Write(p []byte) (int, error) {
-	if _, err := io.WriteString(s.w, render.Safe(string(p))); err != nil {
-		return 0, err
-	}
-	return len(p), nil
 }

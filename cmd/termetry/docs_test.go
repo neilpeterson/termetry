@@ -24,9 +24,11 @@ func TestCommandsDocumented(t *testing.T) {
 	run([]string{"check", "-h"}, &out, &errb)             // -json, -strict
 	run([]string{"skills", "install", "-h"}, &out, &errb) // -dir
 	help := out.String() + errb.String()
-	for _, m := range regexp.MustCompile(`(?m)^  termetry (\w+) `).FindAllStringSubmatch(usage, -1) {
-		if !strings.Contains(guide, "`termetry "+m[1]) {
-			t.Errorf("docs/guide/commands.md doesn't list termetry %s", m[1])
+	for _, sec := range commandHelp {
+		for _, r := range sec.rows {
+			if !strings.Contains(help, "\n  "+r.name+" ") || !strings.Contains(guide, "`termetry "+r.name) {
+				t.Errorf("termetry %s: not in -h, or docs/guide/commands.md doesn't list it", r.name)
+			}
 		}
 	}
 	flags := regexp.MustCompile(`(?m)^  (-\w+)`).FindAllStringSubmatch(help, -1)
