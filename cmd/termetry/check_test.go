@@ -4,7 +4,6 @@ import (
 	"bytes"
 	"encoding/json"
 	"errors"
-	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -104,8 +103,11 @@ func TestCheck(t *testing.T) {
 // characters in what it prints, such as a server's error message.
 func TestCheckSafe(t *testing.T) {
 	var b strings.Builder
-	fmt.Fprint(safeWriter{&b}, "error: \x1b]52;c;eA==\x07 bad\n")
-	if strings.ContainsRune(b.String(), '\x1b') || !strings.HasSuffix(b.String(), "bad\n") {
+	printReport(&b, check.Report{File: "a\x1b]0;x\x07.yaml", Panes: []check.Pane{{
+		Title: "t\x1b[2J", Status: check.Error, Problems: []string{"error: \x1b]52;c;eA==\x07 bad"},
+		Queries: []check.Query{{Connection: "c", Error: "e\x1b[0m"}, {Connection: "d\x1b[1m"}},
+	}}})
+	if strings.ContainsRune(b.String(), '\x1b') || !strings.Contains(b.String(), "bad\n") {
 		t.Errorf("%q", b.String())
 	}
 }

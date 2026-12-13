@@ -39,6 +39,7 @@ import (
 	"github.com/neilpeterson/termetry/internal/data"
 	"github.com/neilpeterson/termetry/internal/guard"
 	"github.com/neilpeterson/termetry/internal/history"
+	"github.com/neilpeterson/termetry/internal/render"
 	"github.com/neilpeterson/termetry/internal/render/pixels"
 )
 
@@ -58,33 +59,59 @@ func tidyFolders(stderr io.Writer) {
 			fmt.Fprintln(stderr, notice)
 		}
 		if err != nil {
-			fmt.Fprintln(stderr, err)
+			fail(stderr, err)
 		}
 	}
 }
 
-const usage = `usage:
-  termetry                          pick a dashboard to open
-  termetry [flags] <name or path>   open a dashboard
-  termetry [flags] <folder>         pick a dashboard in a folder
-  termetry list [folder]            show the dashboards termetry can find, or a folder's
-  termetry validate <name or path>  check a dashboard file (non-zero exit on errors)
-  termetry check [-range r] [-param n=v] [-json] [-strict] <name or path>
-                                    run its queries and report what each pane would show
-  termetry export [-pane t] [-o file.png|.svg] [-demo] <name or path>
-                                    draw the dashboard, or one pane, as a picture
-  termetry skills [install [-dir d]]  show the AI agent skill, or install it for your agent
-  termetry new <name>                   write the example as a starter dashboard in this folder
-  termetry edit <name or path>      open a dashboard file in $EDITOR
-  termetry audit                    print the path of the request audit log (the older one
-                                    is audit.log.1 beside it)
-  termetry cache [clear]            show the disk cache's folder and size, or delete its entries
-  termetry demo                     open the example on simulated data (no sign-in, nothing saved)
-  termetry version                  print the version, commit and build date (also -version)
-  termetry help                     print this help
+// commandHelp is termetry -h's commands, grouped by what they're for.
+var commandHelp = []helpSection{
+	{"dashboards", []helpRow{
+		{"list", "[folder]", "the dashboards termetry can find, or a folder's"},
+		{"new", "<name>", "write the example as a starter dashboard in this folder"},
+		{"edit", "<dashboard>", "open a dashboard file in $EDITOR"},
+		{"demo", "", "the example on simulated data, with nothing saved"},
+	}},
+	{"check and share", []helpRow{
+		{"validate", "<dashboard>", "check a file offline; non-zero exit on errors"},
+		{"check", "<dashboard>", "run its queries and report what each pane would show"},
+		{"export", "<dashboard>", "draw the dashboard, or one pane, as a PNG or SVG"},
+	}},
+	{"agents", []helpRow{
+		{"skills", "[install]", "show the AI agent skill, or install it for your agent"},
+	}},
+	{"setup", []helpRow{
+		{"cache", "[clear]", "the disk cache's folder and size, or clear it"},
+		{"audit", "", "print the audit log's path (the older is audit.log.1)"},
+		{"version", "", "print the version, commit and build date"},
+		{"help", "", "print this help"},
+	}},
+}
 
-flags (when opening):
-`
+// openFlagArgs name the opening flags' values in help.
+var openFlagArgs = map[string]string{"range": "<range>", "param": "<name=value>", "pixels": "<mode>"}
+
+// printHelp writes termetry -h.
+func printHelp(w io.Writer, fs *flag.FlagSet) {
+	s := styleFor(w)
+	title := s.bold(config.Name) + " " + buildInfo().Version + " · telemetry dashboards in the terminal"
+	writeHelp(w, title, helpPage{
+		usage: []helpRow{
+			{config.Name, "[flags] <dashboard>", "open a dashboard: a name, a file or a folder"},
+			{config.Name, "", "pick a dashboard to open"},
+			{config.Name, "<command>", "run a command"},
+		},
+		sections: append(append([]helpSection{}, commandHelp...),
+			helpSection{"flags", flagRows(fs, openFlagArgs, "range", "param", "pixels", "version")}),
+		examples: []string{
+			"termetry demo",
+			"termetry web-app -range 4h -param env=staging",
+			"termetry check web-app -json",
+			"termetry export web-app -pane requests -o requests.png",
+		},
+		footer: "termetry <command> -h shows a command's own flags.",
+	})
+}
 
 type flags struct {
 	pixels, rng string
@@ -140,18 +167,14 @@ func run(args []string, stdout, stderr io.Writer) int {
 		config.SetFolders(settings.Dashboards)
 	}
 	fs := flag.NewFlagSet(config.Name, flag.ContinueOnError)
-	fs.SetOutput(stderr)
 	var f flags
-	fs.StringVar(&f.pixels, "pixels", "auto", "Kitty graphics for charts: auto, on or off (off draws text blocks)")
-	fs.StringVar(&f.rng, "range", "", "time range: "+strings.Join(config.Ranges, ", ")+" (default: the file's)")
-	fs.Var(&f.params, "param", "a dashboard parameter's starting value, name=value (repeatable)")
+	fs.StringVar(&f.pixels, "pixels", "auto", "charts as images where supported: auto, on or off")
+	fs.StringVar(&f.rng, "range", "", "the time range: "+rangeList()+"; default the file's")
+	fs.Var(&f.params, "param", "a parameter's starting value; repeatable")
 	fs.BoolVar(&f.version, "version", false, "print the version and exit")
-	fs.Usage = func() {
-		fmt.Fprint(stderr, usage)
-		fs.PrintDefaults()
-	}
+	quiet(fs)
 	if err := fs.Parse(args); err != nil {
-		return 2
+		return flagError(err, stdout, stderr, config.Name, func(w io.Writer) { printHelp(w, fs) })
 	}
 	rest := fs.Args()
 	// opening a dashboard (or the demo) takes its flags after the name too:
@@ -163,17 +186,17 @@ func run(args []string, stdout, stderr io.Writer) int {
 		}
 		names, err := parseAnywhere(fs, rest)
 		if err != nil {
-			return 2
+			return flagError(err, stdout, stderr, config.Name, func(w io.Writer) { printHelp(w, fs) })
 		}
 		rest = append(head, names...)
 	}
 	if f.version || len(rest) == 1 && rest[0] == "version" {
-		fmt.Fprintln(stdout, buildInfo())
+		fmt.Fprintln(stdout, buildInfo().styled(styleFor(stdout)))
 		return 0
 	}
 	if len(rest) == 0 {
 		if !isatty.IsTerminal(os.Stdout.Fd()) {
-			fs.Usage()
+			printHelp(stderr, fs)
 			return 2
 		}
 		if code := checkFlags(f, stderr); code != 0 {
@@ -182,19 +205,17 @@ func run(args []string, stdout, stderr io.Writer) int {
 		return open("", f, stderr) // the dashboard picker (#141)
 	}
 	if rest[0] == "help" {
-		fmt.Fprint(stdout, usage)
-		fs.SetOutput(stdout)
-		fs.PrintDefaults()
+		printHelp(stdout, fs)
 		return 0
 	}
 	switch rest[0] {
 	case "list":
 		if len(rest) > 2 {
-			fmt.Fprintln(stderr, "usage: termetry list [folder]")
+			usageError(stderr, "termetry list [folder]", "termetry")
 			return 2
 		}
 		if settingsErr != nil {
-			fmt.Fprintln(stderr, settingsErr) // and list what it can
+			fail(stderr, settingsErr) // and list what it can
 		}
 		return list(rest[1:], stdout, stderr)
 	case "validate":
@@ -209,7 +230,7 @@ func run(args []string, stdout, stderr io.Writer) int {
 		return skillsCommand(rest[1:], stdout, stderr)
 	case "edit":
 		if settingsErr != nil {
-			fmt.Fprintln(stderr, settingsErr)
+			fail(stderr, settingsErr)
 		}
 		return need(rest, stderr, func(n string) int { return edit(n, stderr) })
 	case "audit":
@@ -219,7 +240,7 @@ func run(args []string, stdout, stderr io.Writer) int {
 		return cacheCommand(rest[1:], stdout, stderr)
 	case "demo":
 		if len(rest) > 2 {
-			fmt.Fprintln(stderr, "usage: termetry demo [sample]")
+			usageError(stderr, "termetry demo [sample]", "termetry")
 			return 2
 		}
 		if code := checkFlags(f, stderr); code != 0 {
@@ -232,14 +253,14 @@ func run(args []string, stdout, stderr io.Writer) int {
 		return openDemo(name, f, stderr)
 	}
 	if len(rest) > 1 {
-		fs.Usage()
+		usageError(stderr, "termetry [flags] <dashboard>", config.Name)
 		return 2
 	}
 	if code := checkFlags(f, stderr); code != 0 {
 		return code
 	}
 	if folder, ok := folderArg(rest[0]); ok && !isatty.IsTerminal(os.Stdout.Fd()) {
-		fmt.Fprintf(stderr, "%s is a folder: name a dashboard in it\n", folder)
+		failf(stderr, "%s is a folder: name a dashboard in it", folder)
 		return 2
 	}
 	return open(rest[0], f, stderr)
@@ -254,11 +275,11 @@ var commands = map[string]bool{
 // checkFlags checks the flags for opening a dashboard.
 func checkFlags(f flags, stderr io.Writer) int {
 	if f.rng != "" && indexOf(config.Ranges, f.rng) < 0 {
-		fmt.Fprintf(stderr, "-range %q: use one of %s\n", f.rng, strings.Join(config.Ranges, ", "))
+		failf(stderr, "-range %q: use one of %s", f.rng, strings.Join(config.Ranges, ", "))
 		return 2
 	}
 	if f.pixels != "auto" && f.pixels != "on" && f.pixels != "off" {
-		fmt.Fprintln(stderr, "-pixels: use auto, on or off")
+		fail(stderr, "-pixels: use auto, on or off")
 		return 2
 	}
 	return 0
@@ -275,7 +296,7 @@ func indexOf(set []string, v string) int {
 
 func need(rest []string, stderr io.Writer, fn func(string) int) int {
 	if len(rest) != 2 {
-		fmt.Fprintf(stderr, "usage: termetry %s <name>\n", rest[0])
+		usageError(stderr, "termetry "+rest[0]+" <dashboard>", "termetry")
 		return 2
 	}
 	return fn(rest[1])
@@ -287,59 +308,62 @@ func list(args []string, stdout, stderr io.Writer) int {
 	where := config.FolderNames()
 	if len(args) == 1 {
 		if where = args[0]; !config.IsFolder(where) {
-			fmt.Fprintf(stderr, "%s isn't a folder\n", where)
+			failf(stderr, "%s isn't a folder", where)
 			return 1
 		}
 		es = config.ListIn(where)
 	} else {
 		for _, dir := range config.MissingFolders() {
-			fmt.Fprintf(stderr, "%s: dashboards: no folder %s\n", config.SettingsPath(), dir)
+			fmt.Fprintf(stderr, "%s%s: dashboards: no folder %s\n", styleFor(stderr).mark("warn"), config.SettingsPath(), dir)
 		}
 		es = config.List()
 	}
 	if len(es) == 0 {
-		fmt.Fprintf(stdout, "no dashboards in %s\nstart one with: termetry new <name>\n", where)
+		st := styleFor(stdout)
+		fmt.Fprintf(stdout, "no dashboards in %s\n%s\n", where, st.dim("start one with: ")+"termetry new <name>")
 		return 0
 	}
 	wd, _ := os.Getwd()
+	st := styleFor(stdout)
 	for _, e := range es {
 		where := e.Path
 		if rel, err := filepath.Rel(wd, e.Path); err == nil && !strings.HasPrefix(rel, "..") {
 			where = rel
 		}
-		fmt.Fprintf(stdout, "%-24s %s\n", e.Name, where)
+		name := render.Safe(e.Name)
+		fmt.Fprintf(stdout, "%s%s %s\n", st.bold(name), strings.Repeat(" ", max(1, 25-width(name))), st.dim(render.Safe(where)))
 	}
 	return 0
 }
 
 func validate(name string, stdout, stderr io.Writer) int {
 	if _, err := config.LoadSettings(); err != nil { // its connections and folders are part of every dashboard
-		fmt.Fprintln(stderr, err)
+		fail(stderr, err)
 		return 1
 	}
 	path, err := config.Find(name)
 	if err != nil {
-		fmt.Fprintln(stderr, err)
+		fail(stderr, err)
 		return 1
 	}
 	d, err := config.Load(path)
 	if err != nil {
-		fmt.Fprintln(stderr, err)
+		fail(stderr, err)
 		return 1
 	}
+	st := styleFor(stdout)
 	if ph := config.Placeholders(d); len(ph) > 0 {
-		fmt.Fprintf(stdout, "%s: valid; fill in the <placeholders> for: %s\n", filepath.Base(path), strings.Join(ph, ", "))
+		fmt.Fprintf(stdout, "%s%s: valid; %s\n", st.mark("warn"), st.bold(filepath.Base(path)), st.dim("fill in the <placeholders> for: "+strings.Join(ph, ", ")))
 		return 0
 	}
-	fmt.Fprintf(stdout, "%s: valid (%d panes)\n", filepath.Base(path), len(d.Panes))
+	fmt.Fprintf(stdout, "%s%s: valid %s\n", st.mark("ok"), st.bold(filepath.Base(path)), st.dim(fmt.Sprintf("(%d panes)", len(d.Panes))))
 	return 0
 }
 
 // newFlags are `termetry new`'s flags.
 func newFlags(stderr io.Writer) *flag.FlagSet {
 	fs := flag.NewFlagSet("termetry new", flag.ContinueOnError)
-	fs.SetOutput(stderr)
-	fs.Usage = func() { fmt.Fprintln(stderr, "usage: termetry new <name>") }
+	quiet(fs)
 	return fs
 }
 
@@ -347,10 +371,17 @@ func newFlags(stderr io.Writer) *flag.FlagSet {
 func newCommand(args []string, stdout, stderr io.Writer) int {
 	fs := newFlags(stderr)
 	if err := fs.Parse(args); err != nil {
-		return 2
+		return flagError(err, stdout, stderr, "termetry new", func(w io.Writer) {
+			s := styleFor(w)
+			writeHelp(w, s.bold("termetry new")+" "+"· start a dashboard from the example", helpPage{
+				intro:    "Writes the example as <name>.yaml in this folder, with <placeholders> for your resource IDs. It never overwrites a file.",
+				usage:    []helpRow{{"termetry new", "<name>", ""}},
+				examples: []string{"termetry new web-app"},
+			})
+		})
 	}
 	if fs.NArg() != 1 {
-		fs.Usage()
+		usageError(stderr, "termetry new <name>", "termetry new")
 		return 2
 	}
 	s, ok := findSample(examples.DefaultNew, stderr)
@@ -367,7 +398,7 @@ var topName = regexp.MustCompile(`(?m)^name: [^\r\n]*`)
 func newDashboard(name string, s examples.Named, stdout, stderr io.Writer) int {
 	base := strings.TrimSuffix(strings.TrimSuffix(filepath.Base(name), ".yaml"), ".yml")
 	if strings.Trim(base, ". ") == "" || base == string(filepath.Separator) {
-		fmt.Fprintf(stderr, "%q isn't a dashboard name: use letters, such as web-app\n", name)
+		failf(stderr, "%q isn't a dashboard name: use letters, such as web-app", name)
 		return 2
 	}
 	path := base + ".yaml"
@@ -381,7 +412,7 @@ func newDashboard(name string, s examples.Named, stdout, stderr io.Writer) int {
 	// O_EXCL: never overwrite, and never follow a link at path (#263)
 	f, err := os.OpenFile(path, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o644)
 	if errors.Is(err, os.ErrExist) {
-		fmt.Fprintf(stderr, "%s already exists\n", path)
+		failf(stderr, "%s already exists", path)
 		return 1
 	}
 	if err == nil {
@@ -391,17 +422,18 @@ func newDashboard(name string, s examples.Named, stdout, stderr io.Writer) int {
 		}
 	}
 	if err != nil {
-		fmt.Fprintln(stderr, err)
+		fail(stderr, err)
 		return 1
 	}
-	fmt.Fprintf(stdout, "wrote %s: fill in the <placeholders> with your resource IDs, then run: termetry %s\n", path, base)
+	st := styleFor(stdout)
+	fmt.Fprintf(stdout, "%swrote %s: %s %s\n", st.mark("ok"), st.bold(path), st.dim("fill in the <placeholders> with your resource IDs, then run:"), "termetry "+base)
 	return 0
 }
 
 func edit(name string, stderr io.Writer) int {
 	path, err := config.Find(name)
 	if err != nil {
-		fmt.Fprintln(stderr, err)
+		fail(stderr, err)
 		return 1
 	}
 	ed := os.Getenv("VISUAL")
@@ -418,7 +450,7 @@ func edit(name string, stderr io.Writer) int {
 	cmd := exec.Command(parts[0], append(parts[1:], path)...)
 	cmd.Stdin, cmd.Stdout, cmd.Stderr = os.Stdin, os.Stdout, os.Stderr
 	if err := cmd.Run(); err != nil {
-		fmt.Fprintln(stderr, err)
+		fail(stderr, err)
 		return 1
 	}
 	return 0
@@ -447,29 +479,29 @@ func open(name string, f flags, stderr io.Writer) int {
 	)
 	settings, err := config.LoadSettings()
 	if err != nil {
-		fmt.Fprintln(stderr, err)
+		fail(stderr, err)
 		return 1
 	}
 	folder, isFolder := folderArg(name)
 	if isFolder {
 		name = ""
 		if folder, err = filepath.Abs(folder); err != nil {
-			fmt.Fprintln(stderr, err)
+			fail(stderr, err)
 			return 1
 		}
 	}
 	if name != "" {
 		if path, raw, d, err = load(name); err != nil {
-			fmt.Fprintln(stderr, err)
+			fail(stderr, err)
 			return 1
 		}
 	} else if len(f.params) > 0 {
-		fmt.Fprintln(stderr, "-param needs a dashboard name")
+		fail(stderr, "-param needs a dashboard name")
 		return 2
 	}
 	params, err := startParams(d, f.params)
 	if err != nil {
-		fmt.Fprintln(stderr, err)
+		fail(stderr, err)
 		return 2
 	}
 	for _, n := range settings.Notes {
@@ -606,7 +638,7 @@ func runProgram(prog *tea.Program, comp *pixels.Compositor, stderr io.Writer) in
 		fmt.Print(pixels.Cleanup)
 	}
 	if err != nil && !errors.Is(err, tea.ErrProgramKilled) {
-		fmt.Fprintln(stderr, err)
+		fail(stderr, err)
 		return 1
 	}
 	return 0

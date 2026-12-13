@@ -17,10 +17,18 @@ import (
 // cross-agent project folder (Codex, Cursor, OpenCode and others read it).
 const defaultSkillsDir = ".agents/skills"
 
-const skillsUsage = `usage:
-  termetry skills                      show the agent skill and where agents read skills
-  termetry skills install [-dir <dir>] write it to <dir>/termetry (default ./.agents/skills)
-`
+// skillsHelp is termetry skills -h.
+func skillsHelp(w io.Writer, fs *flag.FlagSet) {
+	s := styleFor(w)
+	writeHelp(w, s.bold("termetry skills")+" "+"· the AI agent skill", helpPage{
+		usage: []helpRow{
+			{"termetry skills", "", "show the skill and where agents read skills"},
+			{"termetry skills install", "[-dir <dir>]", "write it to <dir>/termetry"},
+		},
+		sections: []helpSection{{"flags", flagRows(fs, map[string]string{"dir": "<dir>"}, "dir")}},
+		examples: []string{"termetry skills install", "termetry skills install -dir .claude/skills"},
+	})
+}
 
 // skillsCommand runs `termetry skills [install]` (#168).
 func skillsCommand(args []string, stdout, stderr io.Writer) int {
@@ -28,58 +36,64 @@ func skillsCommand(args []string, stdout, stderr io.Writer) int {
 		showSkills(stdout)
 		return 0
 	}
-	if args[0] != "install" {
-		fmt.Fprint(stderr, skillsUsage)
-		return 2
-	}
 	fset := flag.NewFlagSet("termetry skills install", flag.ContinueOnError)
-	fset.SetOutput(stderr)
-	dir := fset.String("dir", defaultSkillsDir, "the skills folder to write the termetry skill into")
-	fset.Usage = func() {
-		fmt.Fprint(stderr, skillsUsage)
-		fset.PrintDefaults()
+	dir := fset.String("dir", defaultSkillsDir, "the skills folder to write it into; default "+defaultSkillsDir)
+	quiet(fset)
+	if args[0] == "-h" || args[0] == "-help" || args[0] == "--help" {
+		skillsHelp(stdout, fset)
+		return 0
+	}
+	if args[0] != "install" {
+		usageError(stderr, "termetry skills [install [-dir <dir>]]", "termetry skills")
+		return 2
 	}
 	rest, err := parseAnywhere(fset, args[1:])
 	if err != nil {
-		return 2
+		return flagError(err, stdout, stderr, "termetry skills", func(w io.Writer) { skillsHelp(w, fset) })
 	}
 	if len(rest) > 0 {
-		fset.Usage()
+		usageError(stderr, "termetry skills [install [-dir <dir>]]", "termetry skills")
 		return 2
 	}
 	path, updated, err := installSkill(*dir)
 	if err != nil {
-		fmt.Fprintln(stderr, err)
+		fail(stderr, err)
 		return 1
 	}
 	verb := "installed"
 	if updated {
 		verb = "updated"
 	}
-	fmt.Fprintf(stdout, "%s the termetry skill (termetry %s) in %s\n", verb, buildInfo().Version, path)
+	st := styleFor(stdout)
+	fmt.Fprintf(stdout, "%s%s the termetry skill %s in %s\n", st.mark("ok"), verb, st.dim("(termetry "+buildInfo().Version+")"), st.bold(path))
 	if *dir == defaultSkillsDir {
-		fmt.Fprintln(stdout, "Claude Code reads .claude/skills and Copilot .github/skills: use -dir for those (or ~/.claude/skills for every project).")
+		fmt.Fprintln(stdout, st.dim("Claude Code reads .claude/skills and Copilot .github/skills: use -dir for those (or ~/.claude/skills for every project)."))
 	}
 	return 0
 }
 
 // showSkills lists the skill's files and how to install it.
 func showSkills(out io.Writer) {
-	fmt.Fprintf(out, "the termetry agent skill (termetry %s): teaches an AI agent the dashboard file format,\nKQL and pane craft, and to run termetry check after each edit.\n\n", buildInfo().Version)
+	st := styleFor(out)
+	fmt.Fprintf(out, "%s %s\n%s\n\n", st.bold("the termetry agent skill"), st.dim("(termetry "+buildInfo().Version+")"),
+		st.dim("Teaches an AI agent the dashboard file format, KQL and pane craft, and to run\ntermetry check after each edit."))
+	fmt.Fprintln(out, st.head("files"))
 	fs.WalkDir(skills.FS, skills.Name, func(p string, d fs.DirEntry, err error) error {
 		if err == nil && !d.IsDir() {
 			fmt.Fprintf(out, "  %s\n", p)
 		}
 		return nil
 	})
-	fmt.Fprint(out, `
-install it where your agent reads skills:
-  termetry skills install                          ./.agents/skills (Codex, Cursor, OpenCode and others)
-  termetry skills install -dir .claude/skills      Claude Code, this project
-  termetry skills install -dir ~/.claude/skills    Claude Code, every project
-  termetry skills install -dir .github/skills      GitHub Copilot
-Run it again after upgrading termetry to update the skill.
-`)
+	fmt.Fprintf(out, "\n%s\n", st.head("install it where your agent reads skills"))
+	for _, r := range [][2]string{
+		{"termetry skills install", "./.agents/skills: Codex, Cursor, OpenCode and others"},
+		{"termetry skills install -dir .claude/skills", "Claude Code, this project"},
+		{"termetry skills install -dir ~/.claude/skills", "Claude Code, every project"},
+		{"termetry skills install -dir .github/skills", "GitHub Copilot"},
+	} {
+		fmt.Fprintf(out, "  %s%s%s\n", r[0], strings.Repeat(" ", 48-width(r[0])), st.dim(r[1]))
+	}
+	fmt.Fprintln(out, "\n"+st.dim("Run it again after upgrading termetry to update the skill."))
 }
 
 // installSkill writes the skill to dir/termetry, replacing an earlier

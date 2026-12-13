@@ -85,7 +85,7 @@ func (dm *demoMode) open(c app.Choice) (string, *config.Dashboard, error) {
 func findSample(name string, stderr io.Writer) (examples.Named, bool) {
 	s, ok := examples.Find(name)
 	if !ok {
-		fmt.Fprintf(stderr, "no sample named %q; samples: %s\n", name, strings.Join(examples.Names(), ", "))
+		failf(stderr, "no sample named %q; samples: %s", name, strings.Join(examples.Names(), ", "))
 	}
 	return s, ok
 }
@@ -98,12 +98,12 @@ func openDemo(name string, f flags, stderr io.Writer) int {
 	}
 	dm, err := newDemo(name, s.YAML)
 	if err != nil {
-		fmt.Fprintln(stderr, err)
+		fail(stderr, err)
 		return 1
 	}
 	params, err := startParams(dm.dash, f.params)
 	if err != nil {
-		fmt.Fprintln(stderr, err)
+		fail(stderr, err)
 		return 2
 	}
 	comp := compositor(f)

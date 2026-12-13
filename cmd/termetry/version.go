@@ -78,3 +78,14 @@ func (b build) String() string {
 	}
 	return s
 }
+
+// styled is String on a terminal: the name and version bold, the rest
+// gray.
+func (b build) styled(s style) string {
+	if !s.on {
+		return b.String()
+	}
+	line := b.String()
+	rest := strings.TrimPrefix(line, config.Name+" "+b.Version)
+	return s.bold(config.Name+" "+b.Version) + s.dim(rest)
+}
