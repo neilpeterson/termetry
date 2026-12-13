@@ -50,7 +50,8 @@ They sit behind the lines, with the value in the right margin. They never stretc
 
 - The change compares with the period just before, of the same length. It reads `new` when that was 0 or missing.
 - With thresholds, the change turns amber when it goes the wrong way.
-- Under 11 rows, the number is one bold line instead of big digits.
+- With images, the number is drawn in a square display face sized to its tile, with the small chart under it as a smooth line. A number shows as text when it isn't a number the face can draw, such as `+Inf`.
+- With text blocks, under 11 rows the number is one bold line instead of big digits.
 - Tiles that don't fit are counted in the bottom border: `+2 more`.
 - Filled tiles without a color spread evenly along the theme's gradient, in file order.
 

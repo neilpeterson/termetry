@@ -550,28 +550,104 @@ func (p *Pane) Draw(c *render.Canvas, r render.Rect, ctx widgets.DrawContext) {
 	single := len(vals) == 1
 	top := in.Y
 	if e.Err != nil { // a failed refresh keeps the last value, marked
-		c.Text(in.X+2, in.Y, render.Clip(widgets.StaleText(e.Err), in.W-4), render.Accent, false)
 		top++
 	}
+	type tile struct {
+		t     render.Rect
+		label string
+		d     delta
+		fill  *render.RGB
+	}
+	ts := make([]tile, len(vals))
 	slot, slots := 0, spreadCount(vals)
 	for i, v := range vals {
 		t := tiles[i]
 		t.H -= top - t.Y
 		t.Y = top
-		label := TileLabel(v, single)
-		var d delta
+		ts[i] = tile{t: t, label: TileLabel(v, single)}
 		if compare {
-			d = deltaOf(v, prev, span, ctx.Theme)
+			ts[i].d = deltaOf(v, prev, span, ctx.Theme)
 		}
-		var fill *render.RGB
 		if p.filled() {
 			col := p.fillColor(v, ctx.Spread.Slot(slot, slots), ctx)
-			fill = &col
+			ts[i].fill = &col
 			if v.Config.Color == "" {
 				slot++
 			}
 		}
-		p.drawTile(c, t, v, label, d, full, fill, ctx)
+	}
+	stale := func() {
+		if e.Err != nil {
+			c.Text(in.X+2, in.Y, render.Clip(widgets.StaleText(e.Err), in.W-4), render.Accent, false)
+		}
+	}
+
+	// pixels: the fills, values and sparklines are one image; the labels
+	// and deltas stay text on top
+	if ctx.Pixels != nil && ctx.Pixels.Enabled {
+		area := render.Rect{X: in.X, Y: top, W: in.W, H: in.Y + in.H - top}
+		pts := make([]pixTile, len(vals))
+		arts := make([]art, len(vals))
+		ok := area.H > 0
+		for i, v := range vals {
+			var fit bool
+			pts[i], fit = p.tileArt(ts[i].t, area, v, ts[i].label, ts[i].d, ts[i].fill, ctx)
+			arts[i] = pts[i].art
+			ok = ok && fit
+		}
+		if ok && drawArt(c, ctx, area, arts) {
+			stale()
+			for i, tl := range ts {
+				p.tileText(c, tl.t, tl.label, tl.d, tl.fill, pts[i])
+			}
+			return
+		}
+	}
+	stale()
+	for i, v := range vals {
+		p.drawTile(c, ts[i].t, v, ts[i].label, ts[i].d, full, ts[i].fill, ctx)
+	}
+}
+
+// tileText draws a pixels tile's text, centered: the label, the delta, and
+// the value when Square can't draw it.
+func (p *Pane) tileText(c *render.Canvas, t render.Rect, label string, d delta, fill *render.RGB, pt pixTile) {
+	labelCol := render.Dim
+	if fill != nil {
+		ink := render.Ink(*fill)
+		soft := render.Lerp(ink, *fill, 0.3)
+		labelCol = soft
+		d.col = soft
+		if d.bold {
+			d.col = ink
+		}
+	}
+	inner := render.Rect{X: t.X + 1, W: t.W - 2}
+	center := func(w int) int { return inner.X + max(0, (inner.W-w)/2) }
+	if pt.labelY >= 0 {
+		l := render.Clip(label, inner.W)
+		c.Text(center(render.Width(l)), pt.labelY, l, labelCol, false)
+	}
+	if pt.text != "" {
+		v := render.Clip(pt.text, inner.W)
+		c.Text(center(render.Width(v)), pt.textY, v, pt.textCol, true)
+	}
+	if pt.deltaY >= 0 {
+		drawDelta(c, inner, pt.deltaY, d, labelCol)
+	}
+}
+
+// drawDelta draws the delta centered on row y of inner, with "vs prev"
+// when it fits.
+func drawDelta(c *render.Canvas, inner render.Rect, y int, d delta, vsCol render.RGB) {
+	txt := d.text + "  " + d.vs
+	if render.Width(txt) > inner.W {
+		txt = d.text
+	}
+	x := inner.X + max(0, (inner.W-render.Width(txt))/2)
+	x = c.Text(x, y, render.Clip(d.text, inner.W), d.col, d.bold)
+	if txt != d.text {
+		c.Text(x+2, y, d.vs, vsCol, false)
 	}
 }
 
@@ -725,15 +801,7 @@ func (p *Pane) drawTile(c *render.Canvas, t render.Rect, v Value, label string, 
 		y++
 	}
 	if d.text != "" && y < room {
-		txt := d.text + "  " + d.vs
-		if render.Width(txt) > inner.W {
-			txt = d.text
-		}
-		x := center(render.Width(txt))
-		x = c.Text(x, y, render.Clip(d.text, inner.W), d.col, d.bold)
-		if txt != d.text {
-			c.Text(x+2, y, d.vs, labelCol, false)
-		}
+		drawDelta(c, inner, y, d, labelCol)
 	}
 }
 
