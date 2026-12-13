@@ -370,14 +370,14 @@ func TestLoose(t *testing.T) {
 		t.Errorf("%v %v", err, fs)
 	}
 	ws := q(map[string]string{"kind": "logs", "workspace": "/subscriptions/<subscription-id>/resourceGroups/<rg>/providers/Microsoft.OperationalInsights/workspaces/<ops-workspace>", "kql": "AppTraces"})
-	if d := conn().Describe(ws); d.Name != "ops-workspace" || d.Caption != "logs · AppTraces · demo data" {
+	if d := conn().Describe(ws); d.Name != "ops-workspace" || d.Caption != "logs · AppTraces" {
 		t.Errorf("describe %+v", d)
 	}
 }
 
 func TestDescribe(t *testing.T) {
 	d := conn().Describe(q(map[string]string{"kind": "metrics", "resource": res, "metric": "Requests", "split": "GatewayResponseCodeCategory"}))
-	if d.Name != "apim-service" || d.Caption != "Requests (sum) by GatewayResponseCodeCategory · demo data" || d.From != "demo data" {
+	if d.Name != "apim-service" || d.Caption != "Requests (sum) by GatewayResponseCodeCategory" || d.From != "demo data" {
 		t.Errorf("%+v", d)
 	}
 }

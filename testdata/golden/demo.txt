@@ -12,7 +12,7 @@
  │        ▀▀▀▀▀▀▀       ▀▀▀▀▀▀▀        │  │        ▀▀▀▀▀▀▀       ▀▀▀▀▀▀▀        │  │        ▀▀▀▀▀▀▀       ▀▀▀▀▀▀▀        │  │      ▲ 1.7%            ▲ 0.0%       │
  │         ▀▀▀▀           ▀▀▀▀         │  │         ▀▀▀▀           ▀▀▀▀         │  │         ▀▀▀▀           ▀▀▀▀         │  │                                     │
  │                                     │  │                                     │  │                                     │  │                                     │
- ╰─ container_cpu_usage_seconds_tota… ─╯  ╰─ container_memory_working_set_byt… ─╯  ╰─ kube_pod_status_phase, kube_node… ─╯  ╰─ kube_node_status_condition · dem… ─╯
+ ╰─────────────────────────────────────╯  ╰─────────────────────────────────────╯  ╰─────────────────────────────────────╯  ╰─────────────────────────────────────╯
 
  ╭─ cpu by namespace (cores) ───────────────────────────────────────────────────╮  ╭─ requests per second ────────────────────────────────────────────────────────╮
  │                                                                              │  │                                                                              │
@@ -142,7 +142,7 @@
  │                                                                              │  │                                                                              │
  │                    11 AM         12 PM          1 PM          2 PM           │  │                    11 AM         12 PM          1 PM          2 PM           │
  │                                                                              │  │                                                                              │
- ╰─ container_cpu_usage_seconds_total by namespace · demo data ─────────────────╯  ╰─ http_requests_total by code · demo data ────────────────────────────────────╯
+ ╰──────────────────────────────────────────────────────────────────────────────╯  ╰──────────────────────────────────────────────────────────────────────────────╯
 
  ╭─ request latency (s) ───────────────────────────────────────────────────────╮  ╭─ memory by namespace ───────────────╮  ╭─ restarts (1h) ──────────────────────╮
  │                                                                             │  │                                     │  │                                      │
@@ -159,7 +159,7 @@
  │                                                                             │  │     ▀▀▀▀▀▀▀▀▀▀                      │  │   web-fronte…  █▌··············  2   │
  │                     11 AM           12 PM          1 PM            2 PM     │  │                                     │  │                                      │
  │                                                                             │  │                                     │  │                                      │
- ╰─ http_request_duration_seconds_bucket by le · demo data ────────────────────╯  ╰─ container_memory_working_set_byt… ─╯  ╰─ kube_pod_container_status_restart… ─╯
+ ╰─────────────────────────────────────────────────────────────────────────────╯  ╰─────────────────────────────────────╯  ╰──────────────────────────────────────╯
 
  ╭─ busiest pods ───────────────────────────────────────────────────────────────╮  ╭─ nodes ──────────────────────────────────────────────────────────────────────╮
  │                                                                              │  │                                                                              │
@@ -177,4 +177,4 @@
  │  prometheus   monitoring   aks-syste…   prometheus…   190.3 MB █▊··········  │  │  user          Standard_D8…   aks-user-3    eastus-1       64% ███████████▍  │
  │  worker       payments     aks-user-2   payments-w…   167.7 MB █▌··········  │  │  user          Standard_D8…   aks-user-4    eastus-2     49.7% ████████▉···  │
  │                                                                              │  │                                                                              │
- ╰─ container_memory_working_set_bytes by namespace, pod, container, node · t… ─╯  ╰─ node_cpu_seconds_total by node, agentpool, zone, instance_type · demo dat… ─╯
+ ╰─ 10 rows · query order ──────────────────────────────────────────────────────╯  ╰─ 10 rows · query order ──────────────────────────────────────────────────────╯

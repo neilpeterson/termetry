@@ -31,8 +31,9 @@ import (
 // Name is the demo connection's name.
 const Name = "demo"
 
-// Caption ends every caption, so a demo pane says where its data is from.
-const Caption = "demo data"
+// From is where a demo pane's data comes from, for "loading … from".
+// Captions don't say it: the header's demo badge does.
+const From = "demo data"
 
 // Connection is the demo connection.
 type Connection struct {
@@ -123,19 +124,17 @@ func read(q connect.Query) query {
 }
 
 // Describe names a query the way the azure connection would, without the
-// <placeholder> brackets, and says the data is demo data.
+// <placeholder> brackets.
 func (c *Connection) Describe(q connect.Query) connect.Description {
 	v := read(q)
 	if prometheus.IsQuery(q.Fields) {
 		d := prometheus.Describe("", q.Fields)
-		d.Caption += " · " + Caption
-		d.From = Caption
+		d.From = From
 		return d
 	}
 	if github.IsKind(v.Kind) {
 		d := github.Describe(v.Kind, "", q.Fields)
-		d.Caption += " · " + Caption
-		d.From = Caption
+		d.From = From
 		return d
 	}
 	name := shortName(v.Resource)
@@ -149,12 +148,7 @@ func (c *Connection) Describe(q connect.Query) connect.Description {
 	case v.KQL != "":
 		caption = azure.LogsCaption(v.KQL)
 	}
-	if caption == "" {
-		caption = Caption
-	} else {
-		caption += " · " + Caption
-	}
-	return connect.Description{Name: name, Caption: caption, From: Caption}
+	return connect.Description{Name: name, Caption: caption, From: From}
 }
 
 // shortName is the last segment of a resource or workspace ID, without
