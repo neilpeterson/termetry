@@ -113,8 +113,11 @@ type Model struct {
 	// nameSpan is the header columns the dashboard's name covers (a click
 	// there opens the picker).
 	nameSpan [2]int
-	flash    map[int]time.Time // pane -> when it changed
-	ticking  bool
+	// rangeTabs are the header columns that take a click to change the
+	// range (#315): each tab, or in the narrow header ◂ and ▸.
+	rangeTabs []rangeTab
+	flash     map[int]time.Time // pane -> when it changed
+	ticking   bool
 
 	// from the last frame, for mouse hit-testing
 	top    int
