@@ -239,9 +239,13 @@ func (m *Model) header(c *render.Canvas, dw int) {
 	// range tabs on the right
 	tabsW := tabsWidth(compact)
 	tx := w - 1 - tabsW
+	m.rangeTabs = m.rangeTabs[:0]
 	if compact {
 		r := data.Presets[m.rangeIdx]
 		tx = w - 1 - (len(r.Label) + 6) // right-aligned to the label shown
+		m.rangeTabs = append(m.rangeTabs,
+			rangeTab{tx, tx + 2, m.rangeIdx - 1},                                   // "◂ " acts as ←
+			rangeTab{tx + len(r.Label) + 4, tx + len(r.Label) + 6, m.rangeIdx + 1}) // " ▸" acts as →
 		tx = c.Text(tx, 0, "◂ ", render.Dim, false)
 		if len(m.zooms) == 0 {
 			for k := 0; k < len(r.Label)+2; k++ {
@@ -254,6 +258,7 @@ func (m *Model) header(c *render.Canvas, dw int) {
 		c.Text(tx+len(r.Label)+2, 0, " ▸", render.Dim, false)
 	} else {
 		for i, r := range data.Presets {
+			m.rangeTabs = append(m.rangeTabs, rangeTab{tx, tx + len(r.Label) + 2, i}) // label and its padding
 			if i == m.rangeIdx && len(m.zooms) == 0 {
 				for k := 0; k < len(r.Label)+2; k++ {
 					c.Paint(tx+k, 0, render.Lerp(render.Bg, render.Accent, 0.85))
@@ -313,6 +318,10 @@ func (m *Model) status() string {
 	}
 	return ""
 }
+
+// rangeTab is header columns [from, to) that select range idx when
+// clicked, as its number key (or ← → for the narrow header's ◂ ▸) does.
+type rangeTab struct{ from, to, idx int }
 
 // tabsWidth is the range tabs' width: every preset, or (compact) only the
 // selected one between ◂ ▸, the ← → keys that change it.

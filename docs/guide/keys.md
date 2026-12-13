@@ -11,8 +11,8 @@ A few rules cover most of them:
 
 | Key | What it does |
 |---|---|
-| `1`–`6` | Show 15m, 1h, 4h, 1d, 7d or 30d |
-| `←` `→` | Previous or next range |
+| `1`–`6`, click a range tab | Show 15m, 1h, 4h, 1d, 7d or 30d |
+| `←` `→`, click `◂` `▸` | Previous or next range |
 | drag across a chart | Zoom every pane to that window |
 | `esc` | Zoom back out one step |
 | `r` | Refresh now |

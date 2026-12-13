@@ -316,6 +316,16 @@ func (m *Model) mouse(msg tea.MouseMsg) tea.Cmd {
 		m.openPicker() // the dashboard's name in the header
 		return nil
 	}
+	// a range tab acts as its key (#315), wherever 1-6 work: not under the
+	// history, export or parameter panels, which take the keys
+	if msg.Action == tea.MouseActionPress && msg.Button == tea.MouseButtonLeft && msg.Y == 0 &&
+		!m.hist.open && !m.exp.open && !m.pp.open {
+		for _, t := range m.rangeTabs {
+			if msg.X >= t.from && msg.X < t.to {
+				return m.selectRange(t.idx)
+			}
+		}
+	}
 	if msg.Action == tea.MouseActionPress && (msg.Button == tea.MouseButtonWheelUp || msg.Button == tea.MouseButtonWheelDown) {
 		d := 3
 		if msg.Button == tea.MouseButtonWheelUp {
