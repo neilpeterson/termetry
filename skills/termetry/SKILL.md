@@ -39,7 +39,7 @@ Each source has a reference: [references/azure.md](references/azure.md) (metrics
 ```yaml
 name: checkout                 # shown in the header; required
 range: 4h                      # 15m, 1h, 4h (default), 1d, 7d, 30d
-theme: ember                   # ember (default), tide, lagoon, dusk: the look only
+theme: ember                   # ember (default), tide, lagoon, dusk, cinder: the look only
 connections:
   azure:
     type: azure

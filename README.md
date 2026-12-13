@@ -34,7 +34,7 @@ It's a single Go binary built on [Bubble Tea](https://github.com/charmbracelet/b
 
 ### Look
 
-Smooth line charts with a gradient fill that fades into the background, a hairline grid, last-value tags and dotted threshold lines, in rounded panes with their titles in the border. Where your terminal supports the Kitty graphics protocol (Ghostty, Kitty, WezTerm), charts are real anti-aliased images; everywhere else they draw in eighth-block text (see [How charts draw](docs/guide/how-it-works/drawing.md#images-or-text)). Each theme (ember, tide, lagoon, dusk) has its own dark background: a dashboard picks one with `theme:`, a pane can take its own gradient, and `t` cycles them live. Status colors mean the same in every theme.
+Smooth line charts with a gradient fill that fades into the background, a hairline grid, last-value tags and dotted threshold lines, in rounded panes with their titles in the border. Where your terminal supports the Kitty graphics protocol (Ghostty, Kitty, WezTerm), charts are real anti-aliased images; everywhere else they draw in eighth-block text (see [How charts draw](docs/guide/how-it-works/drawing.md#images-or-text)). Each theme (ember, tide, lagoon, dusk, cinder) has its own dark background: a dashboard picks one with `theme:`, a pane can take its own gradient, and `t` cycles them live. Status colors mean the same in every theme.
 
 ### Explore
 
