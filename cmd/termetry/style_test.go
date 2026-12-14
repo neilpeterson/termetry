@@ -79,6 +79,25 @@ func TestCommandHelp(t *testing.T) {
 			t.Errorf("%v: exit %d\n%s%s", args, code, out.String(), errb.String())
 		}
 	}
+	// every command in termetry -h has its own page, and -h, -help and
+	// --help after it are never a name or an argument (#322)
+	for _, sec := range commandHelp {
+		for _, r := range sec.rows {
+			if r.name == "help" {
+				continue // the general help
+			}
+			for _, h := range []string{"-h", "-help", "--help"} {
+				for _, args := range [][]string{{r.name, h}, {r.name, "web-app", h}} {
+					var out, errb bytes.Buffer
+					code := run(args, &out, &errb)
+					title, _, _ := strings.Cut(out.String(), "\n")
+					if code != 0 || errb.Len() > 0 || !strings.HasPrefix(title, "termetry "+r.name+" · ") || !strings.Contains(out.String(), "\nUSAGE\n") {
+						t.Errorf("%v: exit %d\n%s%s", args, code, out.String(), errb.String())
+					}
+				}
+			}
+		}
+	}
 	var out, errb bytes.Buffer
 	if code := run([]string{"-nope"}, &out, &errb); code != 2 || errb.String() != "flag provided but not defined: -nope\n  termetry -h shows the flags\n" {
 		t.Errorf("-nope: exit %d, %q", code, errb.String())
