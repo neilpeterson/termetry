@@ -174,25 +174,35 @@ func shot(raw []byte, cols, rows int, crop bool) ([]byte, error) {
 
 // draw opens a dashboard on demo data and returns its screen.
 func draw(d *config.Dashboard, cols, rows int) (*picture.Screen, error) {
+	return open(d, cols, rows)(cols, rows)
+}
+
+// open loads a dashboard on demo data at cols by rows and returns what
+// draws its screen at a size, which can differ: loading is the slow part.
+func open(d *config.Dashboard, cols, rows int) func(cols, rows int) (*picture.Screen, error) {
 	now := func() time.Time { return shotNow }
 	conn := demo.New()
 	conn.Now = now
+	px := pixels.New(true, picture.CellW*2, picture.CellH*2) // no Send: charts draw inline
+	px.Resend = true                                         // every frame, since it may be drawn again
 	m := app.New(app.Options{
 		Path: "picture.yaml", Dashboard: d, Demo: conn, Loader: data.NewLoader(""),
-		Range: "4h", History: history.Memory(), Now: now,
-		Pixels: pixels.New(true, picture.CellW*2, picture.CellH*2), // no Send: charts draw inline
+		Range: "4h", History: history.Memory(), Now: now, Pixels: px,
 	})
 	m.Update(tea.WindowSizeMsg{Width: cols, Height: rows})
 	m.LoadAll()
-	m.View() // queues the images
-	s, err := picture.Parse(m.View(), cols, rows)
-	if err != nil {
-		return nil, err
+	return func(cols, rows int) (*picture.Screen, error) {
+		m.Update(tea.WindowSizeMsg{Width: cols, Height: rows})
+		m.View() // queues the images
+		s, err := picture.Parse(m.View(), cols, rows)
+		if err != nil {
+			return nil, err
+		}
+		if txt := s.Plain(); strings.Contains(txt, "can't show this data") || strings.Contains(txt, "loading ") || strings.Contains(txt, "too small") {
+			return nil, fmt.Errorf("a pane didn't draw:\n%s", txt)
+		}
+		return s, nil
 	}
-	if txt := s.Plain(); strings.Contains(txt, "can't show this data") || strings.Contains(txt, "loading ") || strings.Contains(txt, "too small") {
-		return nil, fmt.Errorf("a pane didn't draw:\n%s", txt)
-	}
-	return s, nil
 }
 
 // writeThemes writes the themes and fixed colors as CSS, so the site's

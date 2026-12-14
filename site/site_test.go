@@ -1,6 +1,8 @@
 package main
 
 import (
+	"fmt"
+	"html"
 	"io/fs"
 	"os"
 	"path"
@@ -11,6 +13,7 @@ import (
 
 	"github.com/neilpeterson/termetry/examples"
 	"github.com/neilpeterson/termetry/internal/catalog"
+	"github.com/neilpeterson/termetry/internal/config"
 	"gopkg.in/yaml.v3"
 )
 
@@ -126,17 +129,59 @@ func TestGuideLinks(t *testing.T) {
 	}
 }
 
-// TestPicture: the landing page's picture has the demo's charts and the agent.
+// TestPicture: the landing page's picture is the whole demo dashboard, under
+// its own name, beside the agent.
 func TestPicture(t *testing.T) {
 	catalog.Use()
 	svg, err := window(examples.Cluster)
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, want := range []string{"<svg ", "data:image/png;base64,", ">cluster cpu", "Claude Code"} {
-		if !strings.Contains(string(svg), want) {
-			t.Errorf("the demo's picture has no %s", want)
+	d, err := config.Parse(examples.Cluster)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := []string{"<svg ", "data:image/png;base64,", ">" + d.Name + "<", ">demo<", "Claude Code"}
+	for _, p := range d.Panes {
+		want = append(want, ">"+html.EscapeString(p.Title)+"<")
+	}
+	for _, w := range want {
+		if !strings.Contains(string(svg), w) {
+			t.Errorf("the landing page's picture has no %s", w)
 		}
+	}
+
+	// no empty rows under the last pane
+	s, err := drawWhole(d, dashCols)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, end := s.Rows(false); end != s.H {
+		t.Errorf("the picture has %d empty rows under the dashboard", s.H-end)
+	}
+}
+
+// TestPictureAgent: every line the agent adds is a line of the demo, and its
+// termetry check counts the demo's panes.
+func TestPictureAgent(t *testing.T) {
+	lines := map[string]bool{}
+	for _, l := range strings.Split(strings.ReplaceAll(string(examples.Cluster), "\r\n", "\n"), "\n") {
+		lines[l] = true
+	}
+	for _, e := range edits {
+		for _, l := range e.lines {
+			if !lines[l] {
+				t.Errorf("the agent adds %q, which isn't a line of examples/cluster.yaml", l)
+			}
+		}
+	}
+	d, err := config.Parse(examples.Cluster)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := agentPane(len(d.Panes), 60).Plain()
+	if want := fmt.Sprintf("%d ok, 0 warnings, 0 errors", len(d.Panes)); !strings.Contains(got, want) {
+		t.Errorf("the agent's termetry check doesn't say %q:\n%s", want, got)
 	}
 }
 

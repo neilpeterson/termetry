@@ -8,28 +8,72 @@ import (
 	"github.com/neilpeterson/termetry/internal/picture"
 )
 
-// The landing page's picture: one terminal window split in two, a dashboard
-// on the left and the agent that edits it on the right. The dashboard is
-// real; the agent's side is written here.
+// The landing page's picture: one terminal window split in two, the demo
+// dashboard on the left and the agent that edits it on the right. The
+// dashboard is real; the agent's side is written here.
 const (
-	dashCols   = 100
-	agentCols  = 54
-	windowRows = 46
+	dashCols  = 100
+	agentCols = 54
 )
 
-// window draws the picture from the demo dashboard's four charts.
+// window draws the picture from the whole demo dashboard, as termetry demo
+// opens it, as tall as the dashboard is at dashCols.
 func window(demo []byte) ([]byte, error) {
 	d, err := config.Parse(demo)
 	if err != nil {
 		return nil, err
 	}
-	d.Name, d.Panes = "gateway", d.Panes[:4]
-	s, err := draw(d, dashCols, windowRows)
+	s, err := drawWhole(d, dashCols)
 	if err != nil {
 		return nil, err
 	}
-	split(s, agentPane())
+	split(s, agentPane(len(d.Panes), s.H))
 	return inWindow(s, "~/dashboards"), nil
+}
+
+// drawWhole draws d at the fewest rows that show every pane without
+// scrolling: shorter, and a scrollbar appears in the screen's last column;
+// taller, and the panes that share the screen only stretch.
+func drawWhole(d *config.Dashboard, cols int) (*picture.Screen, error) {
+	scrolls := func(s *picture.Screen) bool {
+		for y := range s.H {
+			if s.At(cols-1, y).Ch != ' ' {
+				return true
+			}
+		}
+		return false
+	}
+	// from a guess, doubled until it fits; then the fewest rows that do
+	lo, hi := 18, exampleRows(d) // 18 is the smallest screen termetry draws
+	draw := open(d, cols, hi)
+	var fit *picture.Screen
+	for {
+		s, err := draw(cols, hi)
+		if err != nil {
+			return nil, err
+		}
+		if !scrolls(s) {
+			fit = s
+			break
+		}
+		if hi > 1000 {
+			return nil, fmt.Errorf("%q doesn't fit in %d rows", d.Name, hi)
+		}
+		lo, hi = hi+1, 2*hi
+	}
+	for lo < hi {
+		mid := (lo + hi) / 2
+		s, err := draw(cols, mid)
+		if err != nil {
+			return nil, err
+		}
+		if scrolls(s) {
+			lo = mid + 1
+		} else {
+			hi, fit = mid, s
+		}
+	}
+	return fit, nil
 }
 
 // The agent's colors, as Claude Code shows them.
@@ -43,10 +87,38 @@ const (
 	agentAdded  = "#17401f"
 )
 
-// agentPane is Claude Code building the dashboard with someone. The lines it
-// adds are the demo's, so the two sides agree.
-func agentPane() *picture.Screen {
-	s := picture.New(agentCols, windowRows)
+// An edit is the lines the agent adds to the demo, each exactly as it is in
+// examples/cluster.yaml (a test checks), and how many more it adds unshown.
+type edit struct {
+	ask    string
+	lines  []string
+	hidden int
+}
+
+// edits are the agent's script: building the demo with someone.
+var edits = []edit{
+	{ask: "split requests per second by status code", lines: []string{
+		"      promql: sum by (code) (rate(http_requests_total[$__rate_interval]))",
+		`      legend: "{{code}}"`,
+	}},
+	{ask: "show memory by namespace as a pie, top 3", lines: []string{
+		"    type: pie",
+		"    options:",
+		"      limit: 3",
+	}},
+	{ask: "now add restarts by pod over the last hour", hidden: 5, lines: []string{
+		"  - title: restarts (1h)",
+		"    type: bar",
+		"    query:",
+		"      kind: instant",
+		"      promql: topk(6, sum by (pod) (increase(kube_pod_container_status_restarts_total[1h])))",
+	}},
+}
+
+// agentPane is Claude Code building the demo dashboard with someone, rows
+// high; panes is how many the demo has, for termetry check's answer.
+func agentPane(panes, rows int) *picture.Screen {
+	s := picture.New(agentCols, rows)
 	y := 1
 	put := func(x int, text, fg string, bold bool) int {
 		for _, r := range text {
@@ -95,48 +167,52 @@ func agentPane() *picture.Screen {
 		put(3, text, agentWhite, false)
 		y += 2
 	}
-	update := func(hidden int, lines ...string) {
-		tool("Update", "gateway.yaml")
-		n := fmt.Sprintf("Added %d lines", len(lines)+hidden)
-		if len(lines)+hidden == 1 {
-			n = "Added 1 line"
+	update := func(e edit) {
+		tool("Update", "cluster.yaml")
+		n := len(e.lines) + e.hidden
+		if n == 1 {
+			result("Added 1 line")
+		} else {
+			result(fmt.Sprintf("Added %d lines", n))
 		}
-		result(n)
-		for _, l := range lines {
-			fill(6, agentAdded)
-			put(7, "+", agentGreen, false)
-			put(9, l, agentText, false)
-			y++
+		// shown as a diff does: indented as in the file, less the edit's
+		// own indent, and wrapped at the pane's edge
+		indent := len(e.lines[0])
+		for _, l := range e.lines {
+			indent = min(indent, len(l)-len(strings.TrimLeft(l, " ")))
 		}
-		if hidden > 0 {
-			put(6, fmt.Sprintf("… +%d lines", hidden), agentDim, false)
+		for _, l := range e.lines {
+			for i, part := range wrap(l[indent:], agentCols-1-9) {
+				fill(6, agentAdded)
+				if i == 0 {
+					put(7, "+", agentGreen, false)
+				}
+				put(9, part, agentText, false)
+				y++
+			}
+		}
+		if e.hidden > 0 {
+			put(6, fmt.Sprintf("… +%d lines", e.hidden), agentDim, false)
 			y++
 		}
 		y++
 	}
 
-	ask("split the gateway chart by status code")
-	tool("Skill", "termetry")
-	result("Successfully loaded skill")
+	for i, e := range edits {
+		ask(e.ask)
+		if i == 0 {
+			tool("Skill", "termetry")
+			result("Successfully loaded skill")
+			y++
+		}
+		update(e)
+	}
+	tool("Bash", "termetry check cluster")
+	result(fmt.Sprintf("%d ok, 0 warnings, 0 errors", panes))
 	y++
-	update(0, "    split: GatewayResponseCodeCategory")
-	ask("show availability as a percent, in cooler colors")
-	update(0, "  theme: lagoon", "  fields:", "    defaults:", "      unit: percent")
-	ask("now add gateway capacity by region")
-	update(5,
-		"- title: gateway capacity",
-		"  type: line",
-		"  query:",
-		"    metric: Capacity",
-		"    aggregation: avg",
-		"    split: Location",
-	)
-	tool("Bash", "termetry check gateway")
-	result("4 ok, 0 warnings, 0 errors")
-	y++
-	say("Done. It's on your dashboard, a line per region.")
+	say("Done. It's on your dashboard, a bar per pod.")
 
-	y = windowRows - 5
+	y = rows - 5
 	rule := strings.Repeat("─", agentCols-2)
 	put(1, rule, agentDim, false)
 	y++
@@ -147,6 +223,18 @@ func agentPane() *picture.Screen {
 	y++
 	put(3, "? for shortcuts", agentDim, false)
 	return s
+}
+
+// wrap breaks a line into pieces at most w wide, as a terminal wraps it at
+// its edge, the pieces after the first indented past the line's own indent.
+func wrap(l string, w int) []string {
+	lead := strings.Repeat(" ", len(l)-len(strings.TrimLeft(l, " "))+2)
+	var out []string
+	for len(l) > w {
+		out = append(out, l[:w])
+		l = lead + l[w:]
+	}
+	return append(out, l)
 }
 
 // split puts a second pane to the right of the screen, after a divider. Its
