@@ -4,6 +4,8 @@
 
 Beautiful, fast terminal dashboards for your telemetry: smooth charts, tables and stats in any truecolor terminal. Today termetry reads Azure Monitor metrics and Log Analytics KQL (a resource's logs, a whole workspace or Application Insights), GitHub issues, pull requests and Actions runs, SQL queries on Azure SQL Database and SQL Managed Instance, PromQL on Prometheus, and KQL on Azure Data Explorer and Fabric Eventhouses.
 
+![termetry demo: a streaming Kubernetes cluster dashboard](docs/media/demo.gif)
+
 ## Quickstart
 
 Install it (Homebrew; for Windows or Go see [Install](#install)):
@@ -22,7 +24,7 @@ Then hover a chart for exact values, drag across one to zoom every pane, select 
 
 ## Overview
 
-Run `termetry <dashboard>` and the dashboard renders in your terminal. termetry handles no credentials of its own: for Azure it uses your existing `az login`, for GitHub your `gh auth login`. Dashboards are YAML files you can keep in a repo. Cached data shows at once, then refreshes in the background.
+Run `termetry <dashboard>` and the dashboard renders in your terminal. termetry handles no credentials of its own: for Azure it uses your existing `az login`, for GitHub your `gh auth login`. It sends no telemetry: it talks only to the services your dashboards read. Dashboards are YAML files you can keep in a repo. Cached data shows at once, then refreshes in the background.
 
 The aim is Grafana in the terminal: one dashboard format over many sources. Azure Monitor and Log Analytics came first, then GitHub, SQL Server, Prometheus and Azure Data Explorer.
 
