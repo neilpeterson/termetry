@@ -83,7 +83,7 @@ termetry export -demo cluster -o cluster.svg
 | `termetry version` | Show the version (`-version` works too) |
 | `termetry help` | Show the commands and flags |
 
-`termetry -h` shows the same help, and `termetry <command> -h` shows a command's own flags.
+`termetry -h` shows the same help, and `termetry <command> -h` shows a command's own help: what it does, its usage, its flags and examples. Every command has one.
 
 ## Colors
 

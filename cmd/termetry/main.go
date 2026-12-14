@@ -109,7 +109,7 @@ func printHelp(w io.Writer, fs *flag.FlagSet) {
 			"termetry check web-app -json",
 			"termetry export web-app -pane requests -o requests.png",
 		},
-		footer: "termetry <command> -h shows a command's own flags.",
+		footer: "termetry <command> -h shows a command's own help.",
 	})
 }
 
@@ -177,6 +177,14 @@ func run(args []string, stdout, stderr io.Writer) int {
 		return flagError(err, stdout, stderr, config.Name, func(w io.Writer) { printHelp(w, fs) })
 	}
 	rest := fs.Args()
+	// -h on a command prints its page, never taken as a name or argument (#322)
+	if commands[firstOr(rest)] && wantsHelp(rest[1:]) {
+		if page, ok := commandPages[rest[0]]; ok {
+			page(stdout, fs)
+			return 0
+		}
+		rest = []string{rest[0], "-h"} // the commands with flags print their own
+	}
 	// opening a dashboard (or the demo) takes its flags after the name too:
 	// termetry web-app -param env=staging (#269). Commands parse their own.
 	if len(rest) > 0 && (rest[0] == "demo" || !commands[rest[0]]) {

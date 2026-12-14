@@ -57,7 +57,7 @@ func TestCacheCommand(t *testing.T) {
 	if out, _ := cmd(0, "clear"); out != "deleted 1 entry (1 KB)\n" {
 		t.Errorf("%q", out)
 	}
-	for _, args := range [][]string{{"x"}, {"clear", "x"}, {"-h"}} {
+	for _, args := range [][]string{{"x"}, {"clear", "x"}} {
 		if out, e := cmd(2, args...); out != "" || !strings.Contains(e, "usage: termetry cache [clear]") {
 			t.Errorf("%v: %q %q", args, out, e)
 		}
