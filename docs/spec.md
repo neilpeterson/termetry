@@ -831,6 +831,44 @@ Decided (#44): termetry is built so new kinds of data and new kinds of panes are
         - **Report only**, no pass mark: a lower pass rate is read, not enforced. `skills/evals/baseline.md` is the last full run, replaced by each one. `go test` checks the cases: each loads, its example passes its checks, and a fix case's seed fails them.
         - **When**: locally, by the maintainer (for agent PRs too). After a skill change, Haiku with the skill on the affected cases; before merging one, both models with the skill; the full baseline for a new model or every few releases (the arm without the skill moves only with the model or termetry). A real mistake an agent makes becomes a case before the skill is fixed; a case that passes every run in both arms on every model is made harder or dropped.
         - Rejected: `claude plugin eval` (no grader can run `termetry check` on the file the agent wrote, and it runs only Claude); CI for now (an API key secret and money per PR, and a gate on noisy results); a model grader for layout (optional later).
+    - Decided (#337): **the agent hand-off.** Some commands start the user's own coding agent beside an open dashboard: `termetry new` (#336) and `termetry import` (#314) are the first. One internal package, `internal/handoff`, does the groundwork for all of them, so they behave the same. It is not a built-in agent. termetry never runs a model, never passes a flag that skips the agent's approval prompts, and never hands the agent a credential. The agent works with its own permissions, in its own pane.
+      - **Agents** are a table in the package, one row each: name (`claude`), display name (Claude Code), the command on `PATH`, the project and user skill folders it reads (`.claude/skills`, `~/.claude/skills`), and how a prompt is passed (one argument after the command). Claude Code is the only row at first. Another agent is a new row and its tests, after it has been tried in Rex. A caller takes `-agent <name>` (a name from the table), or `-agent none` to skip the hand-off. Without the flag, the first agent in the table that is on `PATH` is used. There is no setting: a settings file's `agent:` key still means the old built-in agent and only gets a note (component 10). An unknown name is a usage error that lists the names.
+      - **The skill.** Before an agent starts, termetry checks the skill where that agent reads it. It looks in the project folder first, then the user folder, and the first `termetry` folder found decides what happens:
+        - Current (its `metadata: termetry-version` stamp equals this termetry's version): nothing is printed.
+        - Outdated (an older stamp, or none): termetry replaces it in place, as `skills install` does, and prints `✓ updated the termetry skill (termetry <version>) in <path>`.
+        - Newer (a stamp from a later termetry): it is left alone, with a note: `! the termetry skill in <path> is from termetry <v>; this is <version>`.
+        - Missing in both folders: termetry installs it in the project folder and prints `✓ installed the termetry skill …`.
+        - A `termetry` folder that isn't the skill: the hand-off stops with `skills install`'s error, and the agent isn't started.
+        - Choosing the agent (answering yes, or passing `-agent`) is the consent to install. There is no second question.
+      - **The terminal.** Rex at first: `REX_BLOCK` is set and `rex` is on `PATH`. Every Rex command runs with a fixed argument list, never through a shell. A dashboard name or path is only ever an argument.
+      - **Where the agent goes in Rex.** termetry reads the other blocks in its window from Rex's block listing: each block's processes, and the agent's state when Rex's agent hook reports one. It creates new blocks freely, but never types into a block the user already has without asking:
+        - Only termetry's block: split right and start the agent there, with no question: `rex split --split=right --label termetry -- <command> <prompt>`, in the dashboard's folder.
+        - One other block, an idle shell: ask `The pane on the right is free. Start Claude Code there? [Y/n]`. Yes types `cd <folder> && <command> <prompt>` into it, each word quoted for a POSIX shell. No splits instead.
+        - One other block running the same agent, idle: ask `Claude Code is open on the right. Give it this? [Y/n]`. Yes sends the prompt into that session; it names files by their full paths, so it works from another folder. No splits instead.
+        - That agent busy or waiting on an approval: termetry never interrupts it. It splits, and says why.
+        - The agent's state unknown (Rex's agent hook not set up): ask, saying termetry can't tell whether it's busy.
+        - Several other blocks, or anything else: split, and say so.
+      - **Outside Rex**, or when Rex refuses the split: nothing is started. The caller prints the line to run in another terminal (`cd <folder> && claude '<prompt>'`) and goes on. It says the prompt can be pasted into an agent that's already open.
+      - **When termetry can't ask** (stdin or stdout isn't a terminal): there is no hand-off unless `-agent` names one, and then only the line to run is printed. A question that would be asked gets its default (`n`), so nothing is ever typed into an existing block unattended.
+      - **The prompt** has a shared part and the caller's part. The shared part:
+        - The dashboard's full path, and that termetry has it open in Rex block `<REX_BLOCK>`, beside the agent. It reloads on every save. A save that doesn't load shows the error in termetry's header and keeps the last good version.
+        - Use the `termetry` skill. After each change run `termetry check <path> -json`, and keep going until it's clean.
+        - `rex capture` on that block shows what the screen looks like, for what `check` can't see (a pane too small to read). `check` is the way to see data.
+        - When done, say briefly what changed, then stay in the session and ask what to change next.
+        - Only the dashboard file is edited.
+
+        The caller adds the job: what to build or convert, and its files. The prompt is termetry's own text and paths; nothing from a dashboard's content goes into it.
+      - **`termetry skills`** gains an Installed section. Each agent's project and user skill folders that hold the skill get a line: the path, the stamp, and `current`, `outdated: run termetry skills install -dir <dir>` or `newer than this termetry`. A folder that holds something else is listed as `not the termetry skill`. If none has the skill, it says `not installed`.
+      - Not in the hand-off:
+        - Starting on a file that doesn't exist yet. `new` writes its file before the hand-off. `import`'s waiting screen is its own (#314).
+        - A key that opens an agent from a running dashboard (its own issue, if wanted).
+        - Terminals other than Rex: tmux, WezTerm and Kitty would each be another placement backend behind the same rules.
+      - Tests run the placement rules against a fake Rex (a recorded block listing and the commands it would run), the skill states against temporary folders, and the prompt as golden text.
+      - Rejected:
+        - A user-facing agent manager (commands to list, add or update agents). The skill status in `termetry skills` and a `✓` line at hand-off are enough.
+        - A settings key for the default agent: `agent:` is the removed built-in agent's.
+        - Asking before installing the skill: the user just chose the agent.
+        - Typing into a busy agent: it would interrupt the user's work.
 
 16. **Security: read-only guarantee**
     - Requirement: termetry is 100% read-only against Azure regardless of the RBAC of the `az` context. The only thing it writes is its own config files.
