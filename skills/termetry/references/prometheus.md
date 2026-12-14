@@ -43,7 +43,7 @@ query:
 | `not signed in to Azure: run az login` | The user signs in |
 | `no read access to …: it needs the Monitoring Data Reader role` | The user needs the role on the Azure Monitor workspace; don't change the file |
 | `not found: … has no Prometheus query API` | The `url` is wrong; remove any `/api/v1` and check the host |
-| `… needs a sign-in: set auth on the connection` | The server wants a sign-in: for Azure Monitor managed Prometheus, add `auth: {type: azure}` |
+| `… needs a sign-in: set auth on the connection` | The server wants a sign-in: for Azure Monitor managed Prometheus, add `auth:` with `type: azure` under it |
 | `refresh delayed: … is busy` | The server is throttling; wait, and don't change the file |
 
 Azure Monitor managed Prometheus collects the usual Kubernetes metrics: `up`, `kube_pod_info`, `kube_pod_status_phase`, `kube_node_status_condition`, `kube_pod_container_status_restarts_total`, `container_cpu_usage_seconds_total`, `container_memory_working_set_bytes`. Its series carry a `cluster` label.

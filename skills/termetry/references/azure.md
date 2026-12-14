@@ -1,6 +1,6 @@
 # The azure connection
 
-An `azure` connection signs in with the user's `az login` and never takes a key, token or password. Like every connection it is declared under `connections:` (`azure: {type: azure}`) or in settings.yaml, and every query names it with `connection:`. It has two kinds of query.
+An `azure` connection signs in with the user's `az login` and never takes a key, token or password. Like every connection it is declared under `connections:` (a name, say `azure`, with `type: azure` under it) or in settings.yaml, and every query names it with `connection:`. It has two kinds of query.
 
 ## kind: metrics
 
