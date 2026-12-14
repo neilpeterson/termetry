@@ -1,0 +1,33 @@
+about: The skill loads from what's asked, without the word termetry.
+prompt: |
+  I'd like a dashboard I can keep open in my terminal showing requests and
+  server errors for my Azure App Service app. Put it in web.yaml. I don't have
+  the resource ID handy.
+file: web.yaml
+expect:
+  placeholders: true
+  panes:
+    - source: azure
+      kind: metrics
+example: |
+  name: web
+  connections:
+    azure:
+      type: azure
+  panes:
+    - title: requests
+      type: line
+      query:
+        connection: azure
+        kind: metrics
+        resource: /subscriptions/<subscription-id>/resourceGroups/<resource-group>/providers/Microsoft.Web/sites/<app>
+        metric: Requests
+        aggregation: sum
+    - title: server errors
+      type: line
+      query:
+        connection: azure
+        kind: metrics
+        resource: /subscriptions/<subscription-id>/resourceGroups/<resource-group>/providers/Microsoft.Web/sites/<app>
+        metric: Http5xx
+        aggregation: sum

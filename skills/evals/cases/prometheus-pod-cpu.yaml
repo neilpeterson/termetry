@@ -1,0 +1,28 @@
+about: PromQL over time is a range query on a line pane.
+prompt: |
+  Create k8s.yaml, a termetry dashboard on my Azure Monitor managed Prometheus
+  workspace showing CPU usage per namespace over time. Use a placeholder for
+  the workspace URL.
+file: k8s.yaml
+expect:
+  placeholders: true
+  panes:
+    - type: line
+      source: prometheus
+      kind: range
+example: |
+  name: k8s
+  connections:
+    cluster:
+      type: prometheus
+      url: https://<workspace>.<region>.prometheus.monitor.azure.com
+      auth:
+        type: azure
+  panes:
+    - title: CPU by namespace
+      type: line
+      query:
+        connection: cluster
+        kind: range
+        promql: sum by (namespace) (rate(container_cpu_usage_seconds_total{container!=""}[$__rate_interval]))
+        legend: "{{namespace}}"

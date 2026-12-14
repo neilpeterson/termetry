@@ -1,0 +1,44 @@
+about: One file for several environments uses parameters, not copies.
+prompt: |
+  I have the same web app deployed to a dev and a prod subscription. Write one
+  termetry dashboard, app.yaml, showing its requests and response time that I
+  can point at either environment without keeping two files. Use placeholders
+  for IDs.
+file: app.yaml
+expect:
+  text:
+    - '(?m)^parameters:'
+    - '\$\{'
+  panes:
+    - source: azure
+      kind: metrics
+example: |
+  name: app
+  parameters:
+    - name: env
+      type: choice
+      choices:
+        - prod
+        - dev
+  connections:
+    dev:
+      type: azure
+    prod:
+      type: azure
+  panes:
+    - title: requests
+      type: line
+      query:
+        connection: ${env}
+        kind: metrics
+        resource: /subscriptions/<${env}-subscription-id>/resourceGroups/<resource-group>/providers/Microsoft.Web/sites/<app>
+        metric: Requests
+        aggregation: sum
+    - title: response time
+      type: line
+      query:
+        connection: ${env}
+        kind: metrics
+        resource: /subscriptions/<${env}-subscription-id>/resourceGroups/<resource-group>/providers/Microsoft.Web/sites/<app>
+        metric: HttpResponseTime
+        aggregation: avg

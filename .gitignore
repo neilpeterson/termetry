@@ -63,3 +63,6 @@ go.work.sum
 /site/assets/themes.css
 /site/data/themes.json
 .hugo_build.lock
+
+# the skill evals' cases (#311)
+!/skills/evals/cases/*.yaml

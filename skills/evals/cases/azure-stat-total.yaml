@@ -1,0 +1,27 @@
+about: A single number over the range is a stat, summed.
+prompt: |
+  I need a termetry dashboard, total.yaml, with a big single number: total
+  requests to my App Service app over the dashboard's range. Placeholders for
+  the IDs are fine.
+file: total.yaml
+expect:
+  placeholders: true
+  panes:
+    - type: stat
+      source: azure
+      query:
+        aggregation: sum
+example: |
+  name: total
+  connections:
+    azure:
+      type: azure
+  panes:
+    - title: total requests
+      type: stat
+      query:
+        connection: azure
+        kind: metrics
+        resource: /subscriptions/<subscription-id>/resourceGroups/<resource-group>/providers/Microsoft.Web/sites/<app>
+        metric: Requests
+        aggregation: sum

@@ -1,0 +1,28 @@
+about: Rows of recent failures make a logs table.
+prompt: |
+  Create failures.yaml, a termetry dashboard listing my most recent failed
+  requests (name, result code, duration) from AppRequests in Log Analytics.
+  Leave the workspace as a placeholder.
+file: failures.yaml
+expect:
+  placeholders: true
+  panes:
+    - type: table
+      kind: logs
+example: |
+  name: failures
+  connections:
+    azure:
+      type: azure
+  panes:
+    - title: recent failed requests
+      type: table
+      query:
+        connection: azure
+        kind: logs
+        resource: /subscriptions/<subscription-id>/resourceGroups/<resource-group>/providers/Microsoft.OperationalInsights/workspaces/<workspace>
+        kql: |
+          AppRequests
+          | where Success == false
+          | project TimeGenerated, Name, ResultCode, DurationMs
+          | sort by TimeGenerated desc

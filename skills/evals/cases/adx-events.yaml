@@ -1,0 +1,30 @@
+about: An Azure Data Explorer KQL time series.
+prompt: |
+  Make events.yaml, a termetry dashboard over my Azure Data Explorer cluster
+  charting events per minute by EventType from the Events table (columns
+  Timestamp, EventType). Placeholders for the cluster and database.
+file: events.yaml
+expect:
+  placeholders: true
+  panes:
+    - type: line
+      source: adx
+      kind: kql
+      has: _grain
+example: |
+  name: events
+  connections:
+    telemetry:
+      type: adx
+      cluster: https://<cluster>.<region>.kusto.windows.net
+      database: <database>
+  panes:
+    - title: events by type
+      type: line
+      query:
+        connection: telemetry
+        kind: kql
+        kql: |
+          Events
+          | where Timestamp between (_start .. _end)
+          | summarize count() by bin(Timestamp, _grain), EventType

@@ -1,0 +1,5 @@
+about: Unrelated YAML.
+trigger: false
+prompt: |
+  Write deploy.yaml, a Kubernetes Deployment for nginx with 3 replicas and a
+  Service exposing port 80.
