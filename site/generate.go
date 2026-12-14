@@ -174,12 +174,12 @@ func shot(raw []byte, cols, rows int, crop bool) ([]byte, error) {
 
 // draw opens a dashboard on demo data and returns its screen.
 func draw(d *config.Dashboard, cols, rows int) (*picture.Screen, error) {
-	return open(d, cols, rows)(cols, rows)
+	return open(d, "4h", cols, rows)(cols, rows)
 }
 
-// open loads a dashboard on demo data at cols by rows and returns what
-// draws its screen at a size, which can differ: loading is the slow part.
-func open(d *config.Dashboard, cols, rows int) func(cols, rows int) (*picture.Screen, error) {
+// open loads a dashboard on demo data over rng at cols by rows and returns
+// what draws its screen at a size, which can differ: loading is the slow part.
+func open(d *config.Dashboard, rng string, cols, rows int) func(cols, rows int) (*picture.Screen, error) {
 	now := func() time.Time { return shotNow }
 	conn := demo.New()
 	conn.Now = now
@@ -187,7 +187,7 @@ func open(d *config.Dashboard, cols, rows int) func(cols, rows int) (*picture.Sc
 	px.Resend = true                                         // every frame, since it may be drawn again
 	m := app.New(app.Options{
 		Path: "picture.yaml", Dashboard: d, Demo: conn, Loader: data.NewLoader(""),
-		Range: "4h", History: history.Memory(), Now: now, Pixels: px,
+		Range: rng, History: history.Memory(), Now: now, Pixels: px,
 	})
 	m.Update(tea.WindowSizeMsg{Width: cols, Height: rows})
 	m.LoadAll()
