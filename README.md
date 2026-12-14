@@ -2,7 +2,9 @@
 
 [![ci](https://github.com/neilpeterson/termetry/actions/workflows/ci.yml/badge.svg)](https://github.com/neilpeterson/termetry/actions/workflows/ci.yml) [![OpenSSF Scorecard](https://api.scorecard.dev/projects/github.com/neilpeterson/termetry/badge)](https://scorecard.dev/viewer/?uri=github.com/neilpeterson/termetry)
 
-Beautiful, fast terminal dashboards for your telemetry: smooth charts, tables and stats in any truecolor terminal. Today termetry reads Azure Monitor metrics and Log Analytics KQL (a resource's logs, a whole workspace or Application Insights), GitHub issues, pull requests and Actions runs, SQL queries on Azure SQL Database and SQL Managed Instance, PromQL on Prometheus, and KQL on Azure Data Explorer and Fabric Eventhouses.
+Beautiful, fast terminal dashboards for your telemetry: smooth charts, tables, stats and gauges over multiple data sources, from dashboards you keep as YAML files. termetry is a single Go binary built on [Bubble Tea](https://github.com/charmbracelet/bubbletea) and [Lip Gloss](https://github.com/charmbracelet/lipgloss). It needs a truecolor terminal, and is best in one with the Kitty graphics protocol, such as Ghostty, Kitty, WezTerm or Rex, where charts are real anti-aliased images rather than text. It takes no credentials of its own (it signs in with the tools you already use, such as `az login` and `gh auth login`) and sends no telemetry. The [full documentation](https://neilpeterson.github.io/termetry/) covers every pane, source and key.
+
+![termetry demo: a streaming Kubernetes cluster dashboard](docs/media/demo.gif)
 
 ## Quickstart
 
@@ -20,21 +22,11 @@ termetry demo
 
 Then hover a chart for exact values, drag across one to zoom every pane, select a pane with `]` and press `enter` for full screen, and press `?` for every key. For your own data, see [Your first dashboard](#your-first-dashboard).
 
-## Overview
-
-Run `termetry <dashboard>` and the dashboard renders in your terminal. termetry handles no credentials of its own: for Azure it uses your existing `az login`, for GitHub your `gh auth login`. Dashboards are YAML files you can keep in a repo. Cached data shows at once, then refreshes in the background.
-
-The aim is Grafana in the terminal: one dashboard format over many sources. Azure Monitor and Log Analytics came first, then GitHub, SQL Server, Prometheus and Azure Data Explorer.
-
-termetry was called azdash before its first release.
-
-It's a single Go binary built on [Bubble Tea](https://github.com/charmbracelet/bubbletea) and [Lip Gloss](https://github.com/charmbracelet/lipgloss).
-
 ## What it does
 
 ### Look
 
-Smooth line charts with a gradient fill that fades into the background, a hairline grid, last-value tags and dotted threshold lines, in rounded panes with their titles in the border. Where your terminal supports the Kitty graphics protocol (Ghostty, Kitty, WezTerm), charts are real anti-aliased images; everywhere else they draw in eighth-block text (see [How charts draw](docs/guide/how-it-works/drawing.md#images-or-text)). Each theme (ember, tide, lagoon, dusk, cinder) has its own dark background: a dashboard picks one with `theme:`, a pane can take its own gradient, and `t` cycles them live. Status colors mean the same in every theme.
+Smooth line charts with a gradient fill that fades into the background, a hairline grid, last-value tags and dotted threshold lines, in rounded panes with their titles in the border. Where your terminal supports the Kitty graphics protocol (Ghostty, Kitty, WezTerm, Rex), charts are real anti-aliased images; everywhere else they draw in eighth-block text (see [How charts draw](docs/guide/how-it-works/drawing.md#images-or-text)). Each theme (ember, tide, lagoon, dusk, cinder) has its own dark background: a dashboard picks one with `theme:`, a pane can take its own gradient, and `t` cycles them live. Status colors mean the same in every theme.
 
 ### Explore
 
@@ -43,7 +35,8 @@ Smooth line charts with a gradient fill that fades into the background, a hairli
 - **Full screen:** select a pane (click it, or `]` `[`) and `enter` opens it full screen.
 - **Series:** click a line chart's legend to show one series alone, on its own scale.
 - **Tables:** sort with `o` `O` or a header click, drag a column's edge to resize it, double-click a header to widen it to its longest value, and scroll the rows.
-- **Time:** `1`–`6` pick 15m to 30d; preset ranges refresh on their own.
+- **Time:** `1`–`6` pick 15m to 30d; preset ranges refresh on their own, and `r` refreshes now.
+- **Cache:** cached data shows at once on launch, then refreshes in the background.
 
 ### Edit
 
@@ -73,7 +66,7 @@ A pane can chart several queries from different resources on one time axis. Sign
 
 ### Read-only
 
-termetry only reads, whatever your role allows. Every request passes a read-only guard, an allowlist per source, and anything else is refused before it's sent: writes, and reads that return secrets (such as listing keys). Every request, allowed or refused, goes to a local audit log (`termetry audit` says where; about 20 MB at most). SQL doesn't travel over HTTP, so termetry instead refuses any SQL query that isn't a single `SELECT` before sending it, and audits every one; there the real guarantee is the database's permissions, so sign in with an identity that has `db_datareader` only. A dashboard file is declarative, with no commands, so editing one can't turn it into an action; it does name the hosts it reads from (a Prometheus `url`, a GitHub Enterprise `host`, a SQL `server`), so open files from people you trust. The only things termetry writes are its own files: dashboards, their history and its cache (query results, which [a connection can keep off disk](docs/guide/how-it-works/refresh.md#cached-data)). A Reader-only identity is still a good backstop.
+termetry only reads, whatever your role allows. Each source has an allowlist of read requests, and anything else (a write, or a read that returns secrets such as keys) is refused before it's sent. SQL must be a single `SELECT`, so sign in with a `db_datareader` identity. Every request goes to a local audit log (`termetry audit` says where). The only files termetry writes are its own: dashboards, their history and its cache. A dashboard file runs no commands, but it names the hosts it reads from, so open files from people you trust. More in [security and privacy](docs/guide/how-it-works/security.md).
 
 ## Getting started
 
@@ -85,11 +78,11 @@ termetry only reads, whatever your role allows. Every request passes a read-only
 | Windows (Scoop) | `scoop bucket add neilpeterson https://github.com/neilpeterson/scoop-bucket` then `scoop install termetry` |
 | Anywhere with Go | `go install github.com/neilpeterson/termetry/cmd/termetry@latest` |
 
-Or download an archive for your platform from [Releases](https://github.com/neilpeterson/termetry/releases); [SECURITY.md](SECURITY.md#verifying-a-release) says how to check its signature. `termetry version` prints what you have.
+Or download an archive for your platform from [Releases](https://github.com/neilpeterson/termetry/releases).
 
 ### Your first dashboard
 
-Write the example dashboard as a starter file, set its `<placeholders>` to your Prometheus, and open it:
+Write the example dashboard as a starter file, set its connection's `url` to your Prometheus, and open it:
 
 ```bash
 termetry new mydash
@@ -151,20 +144,12 @@ The most-used keys. Press `?` in termetry, or see [the key guide](docs/guide/key
 | `e` | Edit the selected pane beside a live preview, or with none selected the whole file (`ctrl+r` runs, `ctrl+s` saves) |
 | `x` | Export the selected pane, or the whole dashboard: copy a PNG, or save a PNG or SVG |
 | `u` `U`, `h` | Undo / redo a change; history |
+| `t` | Next theme (the file doesn't change) |
 | `l` | Switch dashboards |
+| `?` | Show every key |
 | `q` | Quit (`esc` never quits) |
 
-## Documentation
-
-The [user guide](docs/guide/README.md):
-
-- [Tutorial](docs/guide/tutorial.md), [commands](docs/guide/commands.md) and [keys](docs/guide/keys.md).
-- Writing dashboards: [the file](docs/guide/dashboards.md), [panes](docs/guide/panes/README.md), [queries](docs/guide/queries.md), [field settings](docs/guide/fields.md), [layout](docs/guide/layout.md) and [parameters](docs/guide/parameters.md).
-- [Connections](docs/guide/connections/README.md): [Azure](docs/guide/connections/azure.md), [GitHub](docs/guide/connections/github.md), [SQL Server](docs/guide/connections/sqlserver.md), [Prometheus](docs/guide/connections/prometheus.md) and [Azure Data Explorer](docs/guide/connections/adx.md).
-- [With an AI agent](docs/guide/agent.md).
-- How it works: [refresh and caching](docs/guide/how-it-works/refresh.md), [time series](docs/guide/how-it-works/time-series.md), [how charts draw](docs/guide/how-it-works/drawing.md), [security and privacy](docs/guide/how-it-works/security.md) and [file versions](docs/guide/how-it-works/versions.md).
-
-For contributors:
+## Contributing
 
 - [docs/spec.md](docs/spec.md): the full specification, the source of truth for how termetry behaves.
 - [docs/architecture.md](docs/architecture.md): packages and interfaces.
