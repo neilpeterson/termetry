@@ -1,0 +1,28 @@
+about: A latency distribution over time is a heatmap from KQL.
+prompt: |
+  In latency.yaml, build a termetry dashboard showing how my API's request
+  latency is distributed over time, so I can see the slow tail. The data is
+  in the AppRequests table (DurationMs) in Log Analytics; use a placeholder
+  for the workspace.
+file: latency.yaml
+expect:
+  placeholders: true
+  panes:
+    - type: heatmap
+      kind: logs
+      has: _grain
+example: |
+  name: latency
+  connections:
+    azure:
+      type: azure
+  panes:
+    - title: request latency distribution
+      type: heatmap
+      query:
+        connection: azure
+        kind: logs
+        resource: /subscriptions/<subscription-id>/resourceGroups/<resource-group>/providers/Microsoft.OperationalInsights/workspaces/<workspace>
+        kql: |
+          AppRequests
+          | summarize count() by bin(TimeGenerated, _grain), bucket = bin(DurationMs, 100)

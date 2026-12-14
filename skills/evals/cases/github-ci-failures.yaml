@@ -1,0 +1,26 @@
+about: Actions runs counted over time (a split or one query per outcome).
+prompt: |
+  Write ci.yaml, a termetry dashboard showing CI runs of the ci.yml workflow
+  in octo-org/octo-app over time, split into successes and failures.
+file: ci.yaml
+expect:
+  panes:
+    - source: github
+      kind: runs
+      query:
+        count: '*'
+example: |
+  name: ci
+  connections:
+    app:
+      type: github
+      repo: octo-org/octo-app
+  panes:
+    - title: ci.yml runs by conclusion
+      type: line
+      query:
+        connection: app
+        kind: runs
+        workflow: ci.yml
+        count: created
+        split: conclusion

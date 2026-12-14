@@ -1,0 +1,30 @@
+about: Something with a ceiling becomes a gauge, aggregated by max.
+prompt: |
+  I want one termetry dashboard, sqldb.yaml, that tells me at a glance how close
+  my Azure SQL database is to its DTU limit. Use placeholders for the IDs.
+file: sqldb.yaml
+expect:
+  placeholders: true
+  panes:
+    - type: gauge
+      source: azure
+      kind: metrics
+      query:
+        aggregation: max
+example: |
+  name: sqldb
+  connections:
+    azure:
+      type: azure
+  panes:
+    - title: DTU used
+      type: gauge
+      fields:
+        defaults:
+          unit: percent
+      query:
+        connection: azure
+        kind: metrics
+        resource: /subscriptions/<subscription-id>/resourceGroups/<resource-group>/providers/Microsoft.Sql/servers/<server>/databases/<database>
+        metric: dtu_consumption_percent
+        aggregation: max

@@ -1,0 +1,5 @@
+about: Near miss - a Grafana dashboard over Azure Monitor.
+trigger: false
+prompt: |
+  Create a Grafana dashboard JSON, grafana.json, using the Azure Monitor data
+  source, with a time series panel of CPU time for my App Service app.

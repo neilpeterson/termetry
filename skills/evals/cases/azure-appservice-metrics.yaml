@@ -1,0 +1,35 @@
+about: A metric chart from a vague ask; metrics over KQL, no invented IDs.
+prompt: |
+  Make me a termetry dashboard in web.yaml that shows CPU and HTTP 5xx errors
+  for my App Service app over time. I don't have the resource ID handy.
+file: web.yaml
+expect:
+  placeholders: true
+  panes:
+    - type: line
+      source: azure
+      kind: metrics
+  avoid:
+    - kind: logs
+example: |
+  name: web
+  connections:
+    azure:
+      type: azure
+  panes:
+    - title: app CPU time
+      type: line
+      query:
+        connection: azure
+        kind: metrics
+        resource: /subscriptions/<subscription-id>/resourceGroups/<resource-group>/providers/Microsoft.Web/sites/<app>
+        metric: CpuTime
+        aggregation: sum
+    - title: app 5xx errors
+      type: line
+      query:
+        connection: azure
+        kind: metrics
+        resource: /subscriptions/<subscription-id>/resourceGroups/<resource-group>/providers/Microsoft.Web/sites/<app>
+        metric: Http5xx
+        aggregation: sum

@@ -1,0 +1,21 @@
+about: Notes and links are a text pane, with no query.
+prompt: |
+  Add a pane to oncall.yaml (create it if it's missing) with our on-call
+  runbook notes: who to page, and a link to https://example.com/runbook. Just
+  the notes, no data.
+file: oncall.yaml
+expect:
+  panes:
+    - type: text
+      has: example\.com/runbook
+example: |
+  name: oncall
+  panes:
+    - title: on call
+      type: text
+      width: full
+      options:
+        content: |
+          ## On call
+          1. Page the owning team.
+          2. Runbook: [runbook](https://example.com/runbook)

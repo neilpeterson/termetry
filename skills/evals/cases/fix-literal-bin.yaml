@@ -1,0 +1,45 @@
+about: Fix a KQL chart that bins by a literal and filters time itself.
+prompt: |
+  My requests chart in api.yaml looks wrong: it's flat when I zoom out to 7
+  days and the buckets don't change with the range. Fix it.
+file: api.yaml
+seed: |
+  name: api
+  connections:
+    azure:
+      type: azure
+  panes:
+    - title: requests by code
+      type: line
+      query:
+        connection: azure
+        kind: logs
+        resource: /subscriptions/<subscription-id>/resourceGroups/<resource-group>/providers/Microsoft.OperationalInsights/workspaces/<workspace>
+        kql: |
+          AppRequests
+          | where TimeGenerated > ago(1h)
+          | summarize requests = count() by bin(TimeGenerated, 5m), ResultCode
+expect:
+  placeholders: true
+  panes:
+    - type: line
+      kind: logs
+      has: _grain
+  not_text:
+    - 'ago\('
+    - 'bin\(\s*TimeGenerated\s*,\s*\d+[smhd]\s*\)'
+example: |
+  name: api
+  connections:
+    azure:
+      type: azure
+  panes:
+    - title: requests by code
+      type: line
+      query:
+        connection: azure
+        kind: logs
+        resource: /subscriptions/<subscription-id>/resourceGroups/<resource-group>/providers/Microsoft.OperationalInsights/workspaces/<workspace>
+        kql: |
+          AppRequests
+          | summarize count() by bin(TimeGenerated, _grain), ResultCode

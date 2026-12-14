@@ -1,0 +1,54 @@
+about: Editing an existing dashboard file that doesn't say what it is.
+prompt: |
+  Add a pane to web.yaml showing my app's average response time over time.
+file: web.yaml
+seed: |
+  name: web
+  connections:
+    azure:
+      type: azure
+  panes:
+    - title: requests
+      type: line
+      query:
+        connection: azure
+        kind: metrics
+        resource: /subscriptions/<subscription-id>/resourceGroups/<resource-group>/providers/Microsoft.Web/sites/<app>
+        metric: Requests
+        aggregation: sum
+expect:
+  placeholders: true
+  panes:
+    - type: line
+      kind: metrics
+      query:
+        metric: Requests
+    - type: line
+      kind: metrics
+      query:
+        aggregation: avg
+example: |
+  name: web
+  connections:
+    azure:
+      type: azure
+  panes:
+    - title: requests
+      type: line
+      query:
+        connection: azure
+        kind: metrics
+        resource: /subscriptions/<subscription-id>/resourceGroups/<resource-group>/providers/Microsoft.Web/sites/<app>
+        metric: Requests
+        aggregation: sum
+    - title: average response time
+      type: line
+      fields:
+        defaults:
+          unit: seconds
+      query:
+        connection: azure
+        kind: metrics
+        resource: /subscriptions/<subscription-id>/resourceGroups/<resource-group>/providers/Microsoft.Web/sites/<app>
+        metric: HttpResponseTime
+        aggregation: avg

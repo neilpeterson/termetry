@@ -1,0 +1,30 @@
+about: A SQL Server table from one read-only SELECT.
+prompt: |
+  Make db.yaml, a termetry dashboard on my Azure SQL database showing the 10
+  queries using the most CPU, from the query store or DMVs. Use placeholders
+  for the server and database.
+file: db.yaml
+expect:
+  placeholders: true
+  panes:
+    - type: table
+      source: sqlserver
+      kind: sql
+example: |
+  name: db
+  connections:
+    db:
+      type: sqlserver
+      server: <server>.database.windows.net
+      database: <database>
+  panes:
+    - title: top 10 queries by CPU
+      type: table
+      query:
+        connection: db
+        kind: sql
+        sql: |
+          SELECT TOP 10 SUBSTRING(t.text, 1, 200) AS query, s.execution_count AS runs, s.total_worker_time / 1000 AS cpu_ms
+          FROM sys.dm_exec_query_stats AS s
+          CROSS APPLY sys.dm_exec_sql_text(s.sql_handle) AS t
+          ORDER BY s.total_worker_time DESC

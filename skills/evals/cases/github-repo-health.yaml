@@ -1,0 +1,35 @@
+about: GitHub issues and PRs as tables for "now", counts for over time.
+prompt: |
+  Create repo.yaml, a termetry dashboard for the GitHub repo octo-org/octo-app:
+  the open bugs (label "bug") as a list, and how many pull requests get merged
+  per day.
+file: repo.yaml
+expect:
+  panes:
+    - type: table
+      source: github
+      kind: issues
+    - source: github
+      kind: prs
+      query:
+        count: merged
+example: |
+  name: repo
+  connections:
+    app:
+      type: github
+      repo: octo-org/octo-app
+  panes:
+    - title: open bugs
+      type: table
+      query:
+        connection: app
+        kind: issues
+        labels:
+          - bug
+    - title: PRs merged per day
+      type: bar
+      query:
+        connection: app
+        kind: prs
+        count: merged

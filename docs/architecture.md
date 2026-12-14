@@ -54,6 +54,7 @@ internal/app/               Bubble Tea model: panes (sources, connections, data)
 examples/                   the one example dashboard (cluster.yaml), embedded for termetry new and termetry demo
 schema/dashboard.schema.json
 skills/                     the Agent Skill (#168): termetry/SKILL.md and references/, embedded by package skills for `termetry skills install`
+skills/evals/               the skill's evals (#311): cases and a harness run on demand (go run ./skills/evals), never in go test
 testdata/                   shared fixtures (dashboards, recorded Azure responses, golden frames)
 site/                       the docs site: draws its pictures, runs Hugo (spec, component 17)
 ```

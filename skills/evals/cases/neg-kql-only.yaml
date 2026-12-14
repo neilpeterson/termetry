@@ -1,0 +1,5 @@
+about: Near miss - a bare KQL query, no dashboard.
+trigger: false
+prompt: |
+  Write a KQL query for Log Analytics that counts failed requests per hour in
+  the AppRequests table over the last day. Just give me the query.

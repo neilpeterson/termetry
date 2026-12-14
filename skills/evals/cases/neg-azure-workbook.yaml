@@ -1,0 +1,5 @@
+about: Near miss - an Azure Monitor Workbook is not a termetry dashboard.
+trigger: false
+prompt: |
+  Write an Azure Monitor Workbook template, workbook.json, with a chart of
+  requests to my App Service app over the last 24 hours.

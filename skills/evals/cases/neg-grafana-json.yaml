@@ -1,0 +1,5 @@
+about: A Grafana dashboard is not a termetry one.
+trigger: false
+prompt: |
+  Write a Grafana dashboard JSON model, grafana.json, with a time series panel
+  of Prometheus CPU usage per namespace.

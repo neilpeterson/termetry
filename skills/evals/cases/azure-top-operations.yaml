@@ -1,0 +1,26 @@
+about: Biggest categories make a bar (or pie).
+prompt: |
+  Make ops.yaml, a termetry dashboard showing which 10 operations get the most
+  requests, from AppRequests in Log Analytics (placeholder workspace).
+file: ops.yaml
+expect:
+  placeholders: true
+  panes:
+    - kind: logs
+      has: 'type: (bar|pie)'
+example: |
+  name: ops
+  connections:
+    azure:
+      type: azure
+  panes:
+    - title: top 10 operations by requests
+      type: bar
+      query:
+        connection: azure
+        kind: logs
+        resource: /subscriptions/<subscription-id>/resourceGroups/<resource-group>/providers/Microsoft.OperationalInsights/workspaces/<workspace>
+        kql: |
+          AppRequests
+          | summarize count_ = count() by Name
+          | top 10 by count_

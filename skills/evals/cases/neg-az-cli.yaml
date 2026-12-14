@@ -1,0 +1,5 @@
+about: An Azure question with no dashboard in it.
+trigger: false
+prompt: |
+  What az CLI command lists the storage accounts in a resource group, with
+  just their names and SKUs as a table? Just tell me the command.

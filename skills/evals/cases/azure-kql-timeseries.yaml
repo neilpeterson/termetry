@@ -1,0 +1,31 @@
+about: A KQL time series binned by _grain, with no time filter of its own.
+prompt: |
+  Add a termetry dashboard, api.yaml, charting requests per result code over time
+  from the AppRequests table in my Log Analytics workspace (workspace-based
+  Application Insights). The workspace resource ID is a placeholder for now.
+file: api.yaml
+expect:
+  placeholders: true
+  panes:
+    - type: line
+      kind: logs
+      has: _grain
+  not_text:
+    - 'ago\('
+    - 'bin\(\s*TimeGenerated\s*,\s*\d+[smhd]\s*\)'
+    - make-series
+example: |
+  name: api
+  connections:
+    azure:
+      type: azure
+  panes:
+    - title: requests by result code
+      type: line
+      query:
+        connection: azure
+        kind: logs
+        resource: /subscriptions/<subscription-id>/resourceGroups/<resource-group>/providers/Microsoft.OperationalInsights/workspaces/<workspace>
+        kql: |
+          AppRequests
+          | summarize count() by bin(TimeGenerated, _grain), ResultCode
