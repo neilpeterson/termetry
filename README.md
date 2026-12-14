@@ -66,7 +66,7 @@ A pane can chart several queries from different resources on one time axis. Sign
 
 ### Read-only
 
-termetry only reads, whatever your role allows. Every request passes a read-only guard, an allowlist per source, and anything else is refused before it's sent: writes, and reads that return secrets (such as listing keys). Every request, allowed or refused, goes to a local audit log (`termetry audit` says where; about 20 MB at most). SQL doesn't travel over HTTP, so termetry instead refuses any SQL query that isn't a single `SELECT` before sending it, and audits every one; there the real guarantee is the database's permissions, so sign in with an identity that has `db_datareader` only. A dashboard file is declarative, with no commands, so editing one can't turn it into an action; it does name the hosts it reads from (a Prometheus `url`, a GitHub Enterprise `host`, a SQL `server`), so open files from people you trust. The only things termetry writes are its own files: dashboards, their history and its cache (query results, which [a connection can keep off disk](docs/guide/how-it-works/refresh.md#cached-data)). A Reader-only identity is still a good backstop.
+termetry only reads, whatever your role allows. Each source has an allowlist of read requests, and anything else (a write, or a read that returns secrets such as keys) is refused before it's sent. SQL must be a single `SELECT`, so sign in with a `db_datareader` identity. Every request goes to a local audit log (`termetry audit` says where). The only files termetry writes are its own: dashboards, their history and its cache. A dashboard file runs no commands, but it names the hosts it reads from, so open files from people you trust. More in [security and privacy](docs/guide/how-it-works/security.md).
 
 ## Getting started
 
@@ -78,7 +78,7 @@ termetry only reads, whatever your role allows. Every request passes a read-only
 | Windows (Scoop) | `scoop bucket add neilpeterson https://github.com/neilpeterson/scoop-bucket` then `scoop install termetry` |
 | Anywhere with Go | `go install github.com/neilpeterson/termetry/cmd/termetry@latest` |
 
-Or download an archive for your platform from [Releases](https://github.com/neilpeterson/termetry/releases); [SECURITY.md](SECURITY.md#verifying-a-release) says how to check its signature. `termetry version` prints what you have.
+Or download an archive for your platform from [Releases](https://github.com/neilpeterson/termetry/releases).
 
 ### Your first dashboard
 
