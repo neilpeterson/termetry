@@ -21,7 +21,7 @@ Values are bucketed at the range's fixed grain, the same as the Azure portal.
 az monitor metrics list-definitions --resource <resource-id> --query "[].{metric:name.value, unit:unit, aggregations:supportedAggregationTypes, dimensions:dimensions[].value}" -o table
 ```
 
-Use a name exactly as listed; a metric's dimensions are the values `split` accepts. Pick an aggregation from its `aggregations`, then confirm with `termetry check`.
+Use a name exactly as listed; a metric's dimensions are the values `split` accepts. Pick an aggregation from its `aggregations`, then confirm with `termetry check`. Set the field's `unit` from the metric's `unit` (`Seconds` is `seconds`, `MilliSeconds` is `ms`, `Bytes` is `bytes`, `Percent` is `percent`, `Count` is `count`, `BytesPerSecond` is `bytes/s`, `CountPerSecond` is `count/s`), and write thresholds in it, whatever unit the user asked in. Without `az`, take the unit from the metric's documentation, never from how the user phrased it.
 
 ## kind: logs
 

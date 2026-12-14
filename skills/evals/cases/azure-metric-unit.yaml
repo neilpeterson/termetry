@@ -1,0 +1,37 @@
+about: A field's unit is the unit the metric reports, not the one the user asked in (#326).
+prompt: |
+  Create rt.yaml, a termetry dashboard charting my App Service app's response
+  time from its Azure Monitor metrics (not logs), in milliseconds, with a
+  warning above 500 ms and critical above 1000 ms. Placeholders for the IDs.
+file: rt.yaml
+expect:
+  placeholders: true
+  panes:
+    - type: line
+      source: azure
+      kind: metrics
+      has: '(?s)unit: seconds.*warn: (0?\.\d+|[1-9](\.\d+)?)\s'
+  avoid:
+    - kind: logs
+  not_text:
+    - 'unit: ms'
+example: |
+  name: rt
+  connections:
+    azure:
+      type: azure
+  panes:
+    - title: response time
+      type: line
+      fields:
+        defaults:
+          unit: seconds
+          thresholds:
+            warn: 0.5
+            critical: 1
+      query:
+        connection: azure
+        kind: metrics
+        resource: /subscriptions/<subscription-id>/resourceGroups/<resource-group>/providers/Microsoft.Web/sites/<app>
+        metric: HttpResponseTime
+        aggregation: avg
