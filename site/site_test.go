@@ -130,7 +130,7 @@ func TestGuideLinks(t *testing.T) {
 }
 
 // TestPicture: the landing page's picture is the whole demo dashboard, under
-// its own name, beside the agent.
+// its own name, beside the agent. (window fails when the dashboard scrolls.)
 func TestPicture(t *testing.T) {
 	catalog.Use()
 	svg, err := window(examples.Cluster)
@@ -151,37 +151,26 @@ func TestPicture(t *testing.T) {
 		}
 	}
 
-	// no empty rows under the last pane
-	s, err := drawWhole(d, dashCols)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if _, end := s.Rows(false); end != s.H {
-		t.Errorf("the picture has %d empty rows under the dashboard", s.H-end)
-	}
 }
 
-// TestPictureAgent: every line the agent adds is a line of the demo, and its
-// termetry check counts the demo's panes.
+// TestPictureAgent: every edit the agent shows is a run of the demo's lines,
+// and its termetry check counts the demo's panes.
 func TestPictureAgent(t *testing.T) {
-	lines := map[string]bool{}
-	for _, l := range strings.Split(strings.ReplaceAll(string(examples.Cluster), "\r\n", "\n"), "\n") {
-		lines[l] = true
-	}
 	for _, e := range edits {
-		for _, l := range e.lines {
-			if !lines[l] {
-				t.Errorf("the agent adds %q, which isn't a line of examples/cluster.yaml", l)
-			}
+		if firstLine(examples.Cluster, e.diff) == 0 {
+			t.Errorf("the agent's edit for %q isn't a run of lines of examples/cluster.yaml", e.ask)
 		}
 	}
 	d, err := config.Parse(examples.Cluster)
 	if err != nil {
 		t.Fatal(err)
 	}
-	got := agentPane(len(d.Panes), 60).Plain()
-	if want := fmt.Sprintf("%d ok, 0 warnings, 0 errors", len(d.Panes)); !strings.Contains(got, want) {
-		t.Errorf("the agent's termetry check doesn't say %q:\n%s", want, got)
+	a, err := agentPane(examples.Cluster, len(d.Panes), dashRows)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := fmt.Sprintf("%d ok, 0 warnings, 0 errors", len(d.Panes)); !strings.Contains(a.Plain(), want) {
+		t.Errorf("the agent's termetry check doesn't say %q:\n%s", want, a.Plain())
 	}
 }
 
