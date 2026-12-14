@@ -1,0 +1,33 @@
+about: Units and thresholds go under fields.defaults (#324); in the metric's own unit, so ms or seconds both pass.
+prompt: |
+  Create slow.yaml, a termetry dashboard charting my App Service app's average
+  response time in milliseconds, marked as a warning above 500 ms and critical
+  above 1000 ms. Placeholders for the IDs.
+file: slow.yaml
+expect:
+  placeholders: true
+  panes:
+    - type: line
+      source: azure
+      has: '(?s)thresholds:\s*\n\s*warn:'
+example: |
+  name: slow
+  connections:
+    azure:
+      type: azure
+  panes:
+    - title: average response time
+      type: line
+      fields:
+        defaults:
+          unit: ms
+          thresholds:
+            warn: 500
+            critical: 1000
+      query:
+        connection: azure
+        kind: logs
+        resource: /subscriptions/<subscription-id>/resourceGroups/<resource-group>/providers/Microsoft.Insights/components/<app-insights>
+        kql: |
+          AppRequests
+          | summarize avg_DurationMs = avg(DurationMs) by bin(TimeGenerated, _grain)

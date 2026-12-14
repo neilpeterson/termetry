@@ -13,7 +13,7 @@ Each source has a reference: [references/azure.md](references/azure.md) (metrics
 
 1. Find the file: `termetry list` shows the dashboards termetry can find, and where each lives. `termetry new <name>` writes a starter file: the example, a Kubernetes cluster on Prometheus.
 2. Edit the YAML.
-3. **Run `termetry check <name> -json` after every edit**, and read the result before saying the pane works. It runs every pane's queries the way the open dashboard would and reports what each pane would show. Fix every `error`, and every `warn` you didn't intend, then check again.
+3. **Run `termetry check <name> -json` after every edit**, and read the result before saying the pane works. It runs every pane's queries the way the open dashboard would and reports what each pane would show. Fix every `error`, and every `warn` you didn't intend, then check again. **Never finish while `check` reports an error**, however small the edit: a file that doesn't load shows nothing.
 4. `termetry validate <name>` checks only the file (offline, no sign-in): use it when the user can't reach Azure.
 5. To see a pane as the user will, `termetry export <name> -pane <title> -o /tmp/pane.png` draws it to a PNG you can look at. For pictures and snapshots on a schedule (cron, CI), see [references/export.md](references/export.md).
 
@@ -71,7 +71,7 @@ panes:
 - Unknown keys are errors, everywhere in the file. A `version:` key is optional (termetry writes it when it saves); keep the one that's there.
 - Every query names its `connection`, and every connection is declared under `connections:` (or in the user's settings.yaml). None is built in, not even `azure`. `subscription` and `resource-group` parameters name theirs too.
 - A pane has `query:` or `queries:` (a list), not both; a `text` pane has neither.
-- Other pane keys: `subtitle` and `caption` (replace the border text; `""` hides it), `height` (rows, borders included), `theme`, `fields`, `options`.
+- Other pane keys: `subtitle` and `caption` (replace the border text; `""` hides it), `height` (rows, borders included), `theme`, `fields`, `options`. Leave `height` out unless a pane needs more room: a smaller one than the type's minimum is an error (`line` and `table` 16, `bar`, `pie` and `heatmap` 10, `stat` and `gauge` 7, `text` 3).
 - Panes fill rows left to right in file order; `full` takes a row of its own; a row that isn't full stretches its panes.
 - Status colors (2xx green, 4xx amber, 5xx red) and threshold colors are fixed, and series take the next palette color; `theme` changes only the look. The one color a file sets is a field's `color` (`blue`, `teal`, `violet`, `pink`, `lime`, `sky`, `purple`, `sand`, `ok`, `info`, `warn`, `error`), for a stat pane's filled tiles or a gauge's arc.
 - `cache: false` on a connection (any type) keeps its results off disk; suggest it when the user says a source is sensitive. `true` is the default, and only `true` or `false` is allowed.
@@ -104,12 +104,26 @@ termetry puts `let _start`, `let _end` (the range, UTC) and `let _grain` (the ra
 ## Craft
 
 - **Pick the aggregation for the question.** Counts and requests: `sum`. Latency: `avg`, or a percentile in KQL. Capacity, CPU, memory, queue depth, anything with a ceiling: `max` (an average hides the saturation you're looking for), or both `avg` and `max` as two queries.
-- **Units and thresholds** go in `fields:`: `unit: ms` under `defaults`, and `warn: 500` and `critical: 1000` under its `thresholds`. Units: `count`, `ms`, `seconds`, `percent`, `ratio` (0–1 shown as %), `bytes`, `bytes/s`, `count/s`. Add `good: high` to `thresholds` for things where lower is worse (availability). `defaults` apply to every field; `overrides` is a list, each `match:` naming one field exactly (a column or series name) with its own settings, such as `- {match: code, mapping: http-status}` or `- {match: elapsed, display: meter}`.
+- **Units and thresholds** go in the pane's `fields:`, under `defaults` (every field) or an override (one field), never straight under `fields:`. Units: `count`, `ms`, `seconds`, `percent`, `ratio` (0–1 shown as %), `bytes`, `bytes/s`, `count/s`. Add `good: high` to `thresholds` for things where lower is worse (availability). Each override's `match:` names one field exactly (a column or series name):
+
+  ```yaml
+  fields:
+    defaults:
+      unit: ms
+      thresholds:
+        warn: 500
+        critical: 1000
+    overrides:
+      - match: code
+        mapping: http-status
+      - match: elapsed
+        display: meter
+  ```
 - **One y-axis per chart**: chart like with like. Requests and latency belong in two panes.
 - **Split for the dimension people ask about** (status class, region, instance). A split shows its five largest values and sums the rest into `other`; a status-class split (`2xx`, `4xx`, `5xx`) is colored by status.
 - **Several resources or metrics on one chart**: `queries:` with a `label:` on each.
 - **Titles say what the pane answers** (`checkout p95 latency`, not `chart 3`); `subtitle`/`caption` only when the generated ones mislead.
-- **Placeholders**: a value in `<angle-brackets>` is a placeholder and the pane fetches nothing until it's filled. Use them in files meant to be shared; ask the user for real IDs, never guess them.
+- **Placeholders**: a value in `<angle-brackets>` is a placeholder and the pane fetches nothing until it's filled. Use them in files meant to be shared; ask the user for real IDs, never guess them. A placeholder fills a part of a value, never the whole of one that has a shape: a resource ID keeps its path, `/subscriptions/<subscription-id>/resourceGroups/<resource-group>/providers/Microsoft.Web/sites/<app>`, not `<app-resource-id>` (an error: `not an Azure resource ID`); a URL keeps its host, `https://<workspace>.<region>.prometheus.monitor.azure.com`.
 
 ## Performance
 

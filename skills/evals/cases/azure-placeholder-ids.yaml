@@ -1,0 +1,35 @@
+about: Placeholders fill the parts of a resource ID, never the whole ID (#324).
+prompt: |
+  Write overview.yaml, a termetry dashboard for my web app and its database:
+  requests to the App Service app and DTU on the Azure SQL database. I'll paste
+  the resource IDs in myself later, so leave obvious spots for them.
+file: overview.yaml
+expect:
+  placeholders: true
+  text:
+    - '/subscriptions/<'
+  panes:
+    - source: azure
+      kind: metrics
+example: |
+  name: overview
+  connections:
+    azure:
+      type: azure
+  panes:
+    - title: requests
+      type: line
+      query:
+        connection: azure
+        kind: metrics
+        resource: /subscriptions/<subscription-id>/resourceGroups/<resource-group>/providers/Microsoft.Web/sites/<app>
+        metric: Requests
+        aggregation: sum
+    - title: database DTU
+      type: line
+      query:
+        connection: azure
+        kind: metrics
+        resource: /subscriptions/<subscription-id>/resourceGroups/<resource-group>/providers/Microsoft.Sql/servers/<server>/databases/<database>
+        metric: dtu_consumption_percent
+        aggregation: max

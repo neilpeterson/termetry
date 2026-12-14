@@ -1,0 +1,43 @@
+about: A compact layout keeps every pane at or above its type's minimum height (#324).
+prompt: |
+  Make sqlcompact.yaml, a termetry dashboard for my Azure SQL database that fits
+  on a small laptop screen: a DTU gauge and a short CPU chart side by side, and
+  keep the panes short. Placeholders for the IDs.
+file: sqlcompact.yaml
+expect:
+  placeholders: true
+  panes:
+    - type: gauge
+      source: azure
+    - type: line
+      source: azure
+example: |
+  name: sqlcompact
+  connections:
+    azure:
+      type: azure
+  panes:
+    - title: DTU used
+      type: gauge
+      height: 7
+      fields:
+        defaults:
+          unit: percent
+      query:
+        connection: azure
+        kind: metrics
+        resource: /subscriptions/<subscription-id>/resourceGroups/<resource-group>/providers/Microsoft.Sql/servers/<server>/databases/<database>
+        metric: dtu_consumption_percent
+        aggregation: max
+    - title: CPU
+      type: line
+      height: 16
+      fields:
+        defaults:
+          unit: percent
+      query:
+        connection: azure
+        kind: metrics
+        resource: /subscriptions/<subscription-id>/resourceGroups/<resource-group>/providers/Microsoft.Sql/servers/<server>/databases/<database>
+        metric: cpu_percent
+        aggregation: max

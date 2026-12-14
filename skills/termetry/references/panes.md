@@ -1,6 +1,6 @@
 # Pane types
 
-Every pane type, the data it reads, its `options:` and the messages it shows when the data doesn't fit. Minimum heights (borders included): `line` and `table` 16, `stat` 7 (11 for big digits), `bar`, `pie` and `heatmap` 10, `text` 3. Unknown options are errors.
+Every pane type, the data it reads, its `options:` and the messages it shows when the data doesn't fit. Minimum heights (borders included): `line` and `table` 16, `stat` 7 (11 for big digits), `gauge` 7 (14 for big digits), `bar`, `pie` and `heatmap` 10, `text` 3. Unknown options are errors.
 
 ## line
 
