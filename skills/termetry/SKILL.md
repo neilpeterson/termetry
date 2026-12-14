@@ -104,7 +104,7 @@ termetry puts `let _start`, `let _end` (the range, UTC) and `let _grain` (the ra
 ## Craft
 
 - **Pick the aggregation for the question.** Counts and requests: `sum`. Latency: `avg`, or a percentile in KQL. Capacity, CPU, memory, queue depth, anything with a ceiling: `max` (an average hides the saturation you're looking for), or both `avg` and `max` as two queries.
-- **Units and thresholds** go in the pane's `fields:`, under `defaults` (every field) or an override (one field), never straight under `fields:`. Units: `count`, `ms`, `seconds`, `percent`, `ratio` (0–1 shown as %), `bytes`, `bytes/s`, `count/s`. Add `good: high` to `thresholds` for things where lower is worse (availability). Each override's `match:` names one field exactly (a column or series name):
+- **Units and thresholds** go in the pane's `fields:`, under `defaults` (every field) or an override (one field), never straight under `fields:`. Units: `count`, `ms`, `seconds`, `percent`, `ratio` (0–1 shown as %), `bytes`, `bytes/s`, `count/s`. Add `good: high` to `thresholds` for things where lower is worse (availability). **`unit` is the unit the data arrives in, not the one the user reads it in**, and thresholds are in that unit too: App Service's `HttpResponseTime` metric is in seconds, so `unit: seconds` with `warn: 0.5`, never `unit: ms` with `warn: 500` (values would read 1000× too small and the threshold would never fire). termetry scales the display itself: 0.2 with `unit: seconds` reads `200 ms`. Find the data's unit in a metric's definition (see [references/azure.md](references/azure.md#kind-metrics)), a column's name (`DurationMs`) or a metric's suffix (`_seconds`, `_bytes`). Each override's `match:` names one field exactly (a column or series name):
 
   ```yaml
   fields:
