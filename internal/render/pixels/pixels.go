@@ -101,8 +101,9 @@ func (c *Compositor) Resize(cellW, cellH int) {
 func (c *Compositor) BeginFrame() { c.reqs = c.reqs[:0] }
 
 // Draw blanks the graph cells and queues the line chart's image for pane
-// id. It returns line tops for overlays, and false when there is no image
-// to show yet (the caller draws a text style meanwhile). onScreen false
+// id. It returns line tops for overlays, and false when images are off
+// (the caller draws the text style). Until the first image is ready the
+// area is left blank (#347). onScreen false
 // skips all image work for panes scrolled out of view.
 func (c *Compositor) Draw(cv *render.Canvas, id int, gr render.Rect, lines []chart.Line, sc chart.Scale, onScreen bool) ([][]int, bool) {
 	tops := chart.LineTops(gr, lines, sc)
@@ -130,8 +131,9 @@ type Raster func(W, H int, s float64) image.Image
 // Image blanks the cells of gr and queues an image for pane id that any
 // widget draws: raster is run in the background at gr's real pixel size
 // whenever key (a hash of everything the image shows) or the size changes,
-// and the image is placed under the text layer. It reports false when there
-// is no image to show yet (the caller draws text meanwhile). onScreen false
+// and the image is placed under the text layer. It reports false when images
+// are off (the caller draws text); until the first image is ready the area
+// is left blank and it reports true (#347). onScreen false
 // skips all image work for panes scrolled out of view.
 func (c *Compositor) Image(cv *render.Canvas, id int, gr render.Rect, key uint64, raster Raster, onScreen bool) bool {
 	return c.image(cv, idBase+id, gr, key, raster, onScreen, true, false)
@@ -175,7 +177,15 @@ func (c *Compositor) image(cv *render.Canvas, iid int, gr render.Rect, key uint6
 		}
 	}
 	if p == nil {
-		return false
+		if overlay {
+			return false // a card draws its text form until its image lands
+		}
+		// The first image is still rasterizing (tens to hundreds of ms):
+		// leave the area blank rather than flash the text look first (#347).
+		if blank {
+			cv.Fill(gr, render.Bg)
+		}
+		return true
 	}
 	if blank {
 		cv.Fill(gr, render.Bg)
