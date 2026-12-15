@@ -22,19 +22,21 @@ Opening a dashboard or the demo takes these flags, before or after the name (`te
 
 | Command | What it does |
 |---|---|
-| `termetry new <name>` | Write the [example](#the-example) as a starter dashboard in this folder |
+| `termetry new <name>` | [Start a dashboard](#start-a-dashboard): write one on sample data in this folder, open it, and start your coding agent beside it. `-no-agent` doesn't start the agent |
 | `termetry edit <name>` | Open a dashboard in `$VISUAL`, else `$EDITOR` (else `vi`, or `notepad` on Windows) |
 | `termetry skills install` | Install the [AI agent](agent.md) skill. `-dir` picks the folder. `termetry skills` alone shows the skill |
 
-## The example
-
-termetry has one example dashboard: a Kubernetes cluster on Prometheus, with gauges, stats, lines, a heatmap, a pie, bars and tables. `termetry demo` opens it on simulated data: a made-up cluster that streams a new point every 5 seconds on `15m`, with a bad deploy a few seconds after the welcome card closes. `termetry new` writes it as your starter file:
+## Start a dashboard
 
 ```bash
 termetry new mydash
 ```
 
-Set the connection's `url` in `mydash.yaml` to your Prometheus.
+`termetry new` writes `mydash.yaml`: a line chart and a table on [sample data](connections/README.md#sample-data), so something draws at once, with a `sample data` badge in the header. It opens the dashboard and starts your [coding agent](agent.md) beside it, which asks you to describe what you'd like to build, finds your data and replaces the sample panes with real ones. Outside Rex, press `a` to start the agent. Without an agent, point the panes at a [connection](connections/README.md) yourself.
+
+## The example
+
+termetry has one example dashboard: a Kubernetes cluster on Prometheus, with gauges, stats, lines, a heatmap, a pie, bars and tables. `termetry demo` opens it on simulated data: a made-up cluster that streams a new point every 5 seconds on `15m`, with a bad deploy a few seconds after the welcome card closes.
 
 ## Check a dashboard
 

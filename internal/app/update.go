@@ -82,7 +82,7 @@ func (m *Model) setNote(s string) { m.note, m.noteAt = s, m.o.Now() }
 func (m *Model) key(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 	k := msg.String()
 	if k == "ctrl+c" {
-		return m, tea.Quit
+		return m, m.quit()
 	}
 	if m.intro {
 		return m, m.introKey(k)
@@ -135,7 +135,7 @@ func (m *Model) key(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 	}
 	switch k {
 	case "q":
-		return m, tea.Quit
+		return m, m.quit()
 	case "?":
 		m.help.open = !m.help.open
 		m.help.scroll = 0

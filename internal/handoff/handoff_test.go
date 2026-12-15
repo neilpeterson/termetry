@@ -267,3 +267,25 @@ func TestSkillDeclined(t *testing.T) {
 		t.Errorf("outdated: %q", res.Note)
 	}
 }
+
+func init() { self = func() string { return "termetry" } } // tests run as handoff.test
+
+// TestRexClose: Close closes exactly the block it's given.
+func TestRexClose(t *testing.T) {
+	var got []string
+	r := &Rex{Bin: "rex", Block: "block:me", run: func(_ string, args ...string) ([]byte, error) {
+		got = args
+		return nil, nil
+	}}
+	if err := r.Close("block:agent"); err != nil || strings.Join(got, " ") != "block close block:agent" {
+		t.Fatalf("%v %q", err, got)
+	}
+}
+
+// TestPromptBrief (#336): a brief replaces the closing ask.
+func TestPromptBrief(t *testing.T) {
+	p := Prompt(Request{Agent: claude, Path: "/d/x.yaml", Brief: "Ask me to describe what I'd like to build."})
+	if !strings.Contains(p, "Ask me to describe what I'd like to build. After each change") || strings.Contains(p, "Read the file, then ask") {
+		t.Errorf("prompt:\n%s", p)
+	}
+}

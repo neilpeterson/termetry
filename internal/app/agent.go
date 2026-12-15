@@ -11,7 +11,7 @@ import (
 	"github.com/neilpeterson/termetry/internal/handoff"
 )
 
-// The a key (#337, prototype): open the user's own coding agent beside the
+// The a key (#337): open the user's own coding agent beside the
 // dashboard, with the termetry skill ready, or go back to the one it opened.
 // A missing skill is installed only after asking, once a session per agent;
 // an outdated one is updated.
@@ -27,6 +27,18 @@ type agentAsk struct {
 	dir string
 }
 
+// quit closes the agent termetry opened in Rex, if any (the agent's session
+// belongs to the dashboard's), then quits. A block that's already gone is
+// fine: closing it fails quietly.
+func (m *Model) quit() tea.Cmd {
+	if m.agentBlock != "" {
+		if rex := handoff.DetectRex(); rex != nil {
+			rex.Close(m.agentBlock)
+		}
+	}
+	return tea.Quit
+}
+
 func (m *Model) openAgent() tea.Cmd {
 	if m.o.Demo != nil || m.o.Path == "" {
 		m.setNote("no dashboard file for an agent to edit: termetry new <name> makes one")
@@ -37,7 +49,7 @@ func (m *Model) openAgent() tea.Cmd {
 		m.setNote(err.Error())
 		return nil
 	}
-	req := handoff.Request{Agent: a, Version: m.o.Version, Path: m.o.Path, Rex: handoff.DetectRex(), Block: m.agentBlock, Split: m.o.Agent.Split}
+	req := handoff.Request{Agent: a, Version: m.o.Version, Path: m.o.Path, Rex: handoff.DetectRex(), Block: m.agentBlock, Split: m.o.Agent.Split, Brief: m.o.AgentBrief}
 	if req.Rex == nil || req.Block == "" || !req.Rex.Alive(req.Block) {
 		if dir, missing := handoff.SkillMissing(a, filepath.Dir(m.o.Path), m.o.Version); missing && !m.skillAsked[a.Name] {
 			m.ask = &agentAsk{req: req, dir: dir}

@@ -345,12 +345,31 @@ func tabsWidth(compact bool) int {
 
 // headerLeft parts: "termetry  ›  <name>", the demo badge, and in full
 // screen "  ›  <pane>".
-const headerSep, demoBadge = "  ›  ", " demo "
+const headerSep, demoBadge, sampleBadge = "  ›  ", " demo ", " sample data "
+
+// badge is the header's badge: demo in demo mode, sample data when a pane
+// still reads a demo connection (a new dashboard, #336), else none.
+func (m *Model) badge() string {
+	if m.o.Demo != nil {
+		return demoBadge
+	}
+	if m.dash == nil {
+		return ""
+	}
+	for _, p := range m.dash.Panes {
+		for _, q := range p.AllQueries() {
+			if c, ok := m.dash.Connection(q.ConnectionName()); ok && c.Type == "demo" {
+				return sampleBadge
+			}
+		}
+	}
+	return ""
+}
 
 func (m *Model) headerLeftWidth() int {
 	n := render.Width(config.Name) + render.Width(headerSep) + render.Width(m.dash.Name)
-	if m.o.Demo != nil {
-		n += 2 + render.Width(demoBadge)
+	if b := m.badge(); b != "" {
+		n += 2 + render.Width(b)
 	}
 	if p := m.selectedPane(); m.sel.full && p != nil {
 		n += render.Width(headerSep) + render.Width(p.name())
@@ -385,12 +404,12 @@ func (m *Model) headerLeft(c *render.Canvas, limit int) int {
 	x = c.Text(x, 0, headerSep, render.Dim, false)
 	m.nameSpan = [2]int{x, x + render.Width(name)}
 	x = c.Text(x, 0, name, render.Text, false)
-	if m.o.Demo != nil { // demo mode: built-in data, nothing saved
+	if b := m.badge(); b != "" { // demo mode, or panes still on sample data
 		x += 2
-		for i := range len(demoBadge) {
+		for i := range render.Width(b) {
 			c.Paint(x+i, 0, render.Lerp(render.Bg, m.baseTheme().G[1], 0.55))
 		}
-		x = c.Text(x, 0, demoBadge, render.Title, true)
+		x = c.Text(x, 0, b, render.Title, true)
 	}
 	if pane != "" {
 		x = c.Text(x, 0, headerSep, render.Dim, false)
