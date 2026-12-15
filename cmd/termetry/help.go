@@ -44,6 +44,17 @@ var commandPages = map[string]func(w io.Writer, fs *flag.FlagSet){
 			examples: []string{"termetry validate web-app", "termetry validate dashboards/web-app.yaml"},
 		})
 	},
+	"settings": func(w io.Writer, _ *flag.FlagSet) {
+		writeHelp(w, styleFor(w).bold("termetry settings")+" · your settings file", helpPage{
+			intro: "Settings apply to every dashboard: shared connections, more dashboard folders and the coding agent. They live in " + config.SettingsPath() + ". A key termetry doesn't know is a note, not an error, so a file from a newer termetry still loads.",
+			usage: []helpRow{
+				{"termetry settings", "", "show the file's path and what it sets"},
+				{"termetry settings edit", "", "open it in your editor, creating it if needed, and check it when you're done"},
+				{"termetry settings delete", "[-y]", "delete it, after asking (-y doesn't ask): termetry goes back to its defaults"},
+			},
+			examples: []string{"termetry settings", `EDITOR="code -w" termetry settings edit`, "termetry settings delete"},
+		})
+	},
 	"cache": func(w io.Writer, _ *flag.FlagSet) {
 		writeHelp(w, styleFor(w).bold("termetry cache")+" · the disk cache", helpPage{
 			intro: "Query results are cached on disk, so a dashboard shows its last data at once while it refreshes. Clearing it is safe: it all rebuilds.",
