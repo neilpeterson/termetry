@@ -2,9 +2,29 @@
 
 Any AI agent that edits files can build dashboards with you: Claude Code, GitHub Copilot, Codex and others. Keep the dashboard open while it works, and you'll see each change as it's saved.
 
-## Set it up
+## Open it from a dashboard
 
-Install the termetry skill where your agent looks for skills. For Claude Code:
+Press `a` in a dashboard to open your coding agent beside it: Claude Code, or GitHub Copilot when Claude Code isn't installed. In Rex, it opens in a split with a prompt about the dashboard, and the dashboard reloads as the agent saves. Press `a` again to go back to it. Outside Rex, the command that starts it goes on your clipboard, to run in another terminal.
+
+The first time, if the agent doesn't have the termetry skill, termetry asks before installing it in the agent's skills folder: `y` installs it, `n` opens the agent without it, `esc` cancels. Once it's installed, termetry updates it when you upgrade.
+
+To pick the agent, how it starts, or where it opens, set `coding_agent` in your settings file. termetry adds the prompt to the command:
+
+```yaml
+# ~/.config/termetry/settings.yaml (Windows: %APPDATA%\termetry\settings.yaml)
+coding_agent:
+  name: copilot   # claude (the default) or copilot
+  command:        # optional: start it this way instead of `copilot`
+    - agency
+    - copilot
+  split: below    # right (the default), left, below or above
+```
+
+These are settings, not dashboard keys, because the command runs on your machine. The agent runs with its own permissions; termetry never skips its approval prompts.
+
+## Set it up by hand
+
+To use an agent you start yourself, install the termetry skill where it looks for skills. For Claude Code:
 
 ```bash
 termetry skills install -dir .claude/skills

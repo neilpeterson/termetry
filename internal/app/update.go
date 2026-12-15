@@ -49,6 +49,8 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return m, m.apply(msg.Dashboard)
 	case exportMsg:
 		m.setNote(msg.note)
+	case agentMsg:
+		m.onAgent(msg)
 	case editorRunMsg:
 		m.onEditorRun(msg)
 	case editorTickMsg:
@@ -84,6 +86,9 @@ func (m *Model) key(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 	}
 	if m.intro {
 		return m, m.introKey(k)
+	}
+	if m.ask != nil {
+		return m, m.askKey(k)
 	}
 	if m.ed.open {
 		return m, m.editorKey(msg)
@@ -162,6 +167,8 @@ func (m *Model) key(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 		return m, m.openEditor()
 	case "x": // export the selected pane, else the dashboard (#286)
 		return m, m.openExport()
+	case "a": // the user's coding agent beside the dashboard (#337)
+		return m, m.openAgent()
 	case "t": // the theme (c before #111)
 		m.cycleTheme()
 	case "b": // hidden: not in the ? fly-out

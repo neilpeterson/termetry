@@ -60,6 +60,10 @@ type Options struct {
 	// puts a PNG on the clipboard (nil = clipboard.CopyPNG) (#286).
 	Downloads string
 	Copy      func([]byte) error
+	// Version is termetry's, for the agent skill's stamp (#337).
+	Version string
+	// Agent is settings.yaml's coding_agent: which agent a opens (#337).
+	Agent config.CodingAgent
 }
 
 // demoRefresh is how often demo mode refreshes, so it looks alive.
@@ -67,11 +71,14 @@ const demoRefresh = 5 * time.Second
 
 // Model is the app state.
 type Model struct {
-	o     Options
-	intro bool // the demo's welcome card is up
-	cards cardState
-	w, h  int
-	dash  *config.Dashboard // as in the file: ${name} and defaults
+	o          Options
+	intro      bool            // the demo's welcome card is up
+	agentBlock string          // the Rex block the a key opened the agent in (#337)
+	ask        *agentAsk       // the skill install question, while it's up
+	skillAsked map[string]bool // agents already asked about this session
+	cards      cardState
+	w, h       int
+	dash       *config.Dashboard // as in the file: ${name} and defaults
 	// res is dash with the parameters' current values substituted: what
 	// the panes run (see params.go).
 	res     *config.Dashboard

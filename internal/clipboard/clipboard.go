@@ -88,3 +88,26 @@ func run(cmd *exec.Cmd) error {
 	}
 	return nil
 }
+
+// CopyText puts text on the clipboard with the operating system's tool
+// (pbcopy, wl-copy, xclip, clip), on stdin.
+func CopyText(s string) error {
+	var cmd *exec.Cmd
+	switch {
+	case runtime.GOOS == "darwin":
+		cmd = exec.Command("pbcopy")
+	case runtime.GOOS == "windows":
+		cmd = exec.Command("clip")
+	case os.Getenv("WAYLAND_DISPLAY") != "" && has("wl-copy"):
+		cmd = exec.Command("wl-copy")
+	case has("xclip"):
+		cmd = exec.Command("xclip", "-selection", "clipboard", "-in")
+	default:
+		return fmt.Errorf("%w: install wl-copy (Wayland) or xclip (X11)", ErrNoTool)
+	}
+	cmd.Stdin = strings.NewReader(s)
+	if err := cmd.Run(); err != nil {
+		return fmt.Errorf("%s: %w", cmd.Args[0], err)
+	}
+	return nil
+}

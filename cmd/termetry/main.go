@@ -534,6 +534,8 @@ func open(name string, f flags, stderr io.Writer) int {
 		Folder:     folder,
 		Open:       s.open,
 		Pick:       name == "",
+		Version:    buildInfo().Version,
+		Agent:      settings.CodingAgent,
 	})
 	s.prog = program(m, comp)
 	if path != "" {

@@ -74,6 +74,16 @@ Press `x` to make a picture of the selected pane, or with no pane selected the w
 
 Files are named for the dashboard, the pane and the time, and never replace another file. Copying uses your system's clipboard tool. See [Export pictures](export.md), including how to take snapshots from a script.
 
+## Coding agent
+
+Press `a` to open your coding agent beside the dashboard, with a prompt about it; press `a` again to go back to it. If the agent doesn't have the termetry skill yet, termetry asks first. See [With an AI agent](agent.md#open-it-from-a-dashboard), including how to pick the agent and where it opens.
+
+| Key | What it does |
+|---|---|
+| `a` | Open your coding agent, or go back to it |
+| `y` `n` | Answer the question about installing the skill: install it, or open the agent without it |
+| `esc` | Cancel the question and go back to the dashboard |
+
 ## Line chart
 
 | Key | What it does |
