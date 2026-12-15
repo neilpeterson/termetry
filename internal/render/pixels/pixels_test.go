@@ -1,6 +1,7 @@
 package pixels
 
 import (
+	"image"
 	"strings"
 	"testing"
 	"time"
@@ -70,5 +71,34 @@ func TestResend(t *testing.T) {
 		if sent := strings.Contains(cv.String(), "a=t,"); sent != resend {
 			t.Errorf("resend %v: data sent %v", resend, sent)
 		}
+	}
+}
+
+// TestBlankUntilFirstImage (#347): before a pane's first image is ready,
+// Draw reports it drawn (so the caller doesn't draw the text look), blanks
+// the area and places nothing; a card overlay still reports false, so it
+// draws its text form.
+func TestBlankUntilFirstImage(t *testing.T) {
+	sent := make(chan ReadyMsg, 4)
+	c := New(true, 8, 16)
+	c.Send = func(m tea.Msg) { sent <- m.(ReadyMsg) }
+	lines := []chart.Line{{Key: "total", Vals: []float64{1, 3, 2, 5}, G: render.Flat(render.Accent)}}
+	gr := render.Rect{X: 2, Y: 2, W: 40, H: 10}
+	cv := render.NewCanvas(60, 20)
+	cv.Set(5, 5, 'x', render.Text, false)
+	c.BeginFrame()
+	if _, ok := c.Draw(cv, 0, gr, lines, chart.Scale{Lo: 0, Top: 5}, true); !ok {
+		t.Fatal("first frame: Draw asked for the text look")
+	}
+	if cv.At(5, 5).Ch == 'x' || len(c.reqs) != 0 {
+		t.Errorf("first frame: area not blank (%q) or something placed (%d)", cv.At(5, 5).Ch, len(c.reqs))
+	}
+	<-sent
+	if c.Overlay(cv, 900, gr, 1, func(W, H int, _ float64) image.Image { return image.NewRGBA(image.Rect(0, 0, W, H)) }) {
+		t.Error("a card's overlay reported drawn before its image")
+	}
+	<-sent
+	if New(false, 8, 16).Image(cv, 1, gr, 1, nil, true) {
+		t.Error("images off: Image reported drawn")
 	}
 }
