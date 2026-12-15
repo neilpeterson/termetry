@@ -22,12 +22,23 @@ type Settings struct {
 	// Dashboards are more folders to find dashboards in (#224), searched
 	// after the current folder: full paths, once loaded.
 	Dashboards []string `yaml:"dashboards,omitempty"`
+	// CodingAgent is the coding agent the a key opens beside a dashboard
+	// (#337): which one, and optionally the command that starts it.
+	CodingAgent CodingAgent `yaml:"coding_agent,omitempty"`
 	// Agent is the removed built-in agent's section (#161): still read, so
 	// an old file loads, and otherwise ignored.
 	Agent yaml.Node `yaml:"agent,omitempty"`
 	// Notes are things the user should fix in the file that don't stop it
 	// loading.
 	Notes []string `yaml:"-"`
+}
+
+// CodingAgent is settings.yaml's coding_agent: section. It's per user, never
+// in a dashboard, since its command runs on the user's machine.
+type CodingAgent struct {
+	Name    string   `yaml:"name,omitempty"`    // claude (default) or copilot
+	Command []string `yaml:"command,omitempty"` // starts it instead, e.g. [agency, copilot]
+	Split   string   `yaml:"split,omitempty"`   // where it opens: right (default), left, below, above
 }
 
 // AgentRemoved is the note for a settings file with an agent: section.

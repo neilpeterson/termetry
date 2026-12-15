@@ -402,3 +402,49 @@ func LayoutHelp(secs []Section, w float64) Layout {
 	b.H = y + 26
 	return b.Layout
 }
+
+// Ask is a yes/no question: an eyebrow, a title, the explanation, then the
+// choices, each a key spec and what it does.
+type Ask struct {
+	Eyebrow string
+	Title   string
+	Lede    string
+	Detail  string // a second, dimmer paragraph ("" = none)
+	Choices [][2]string
+	Note    string      // the footer's left side
+	Foot    [][2]string // the footer's keys, right-aligned (none when the choices already say how to leave)
+}
+
+// LayoutAsk lays the question out at logical width w (at least 560).
+func LayoutAsk(c Ask, w float64) Layout {
+	w = math.Max(560, w)
+	b := newBuilder(w)
+	x, y := pad, pad+10
+	b.textT(x, y, strings.ToUpper(c.Eyebrow), fBold, 11.5, 0.12, rAccent)
+	y += 40
+	b.text(x, y, c.Title, fBold, 26, rBright)
+	y += 32
+	y = b.wrap(x, y, w-2*pad, c.Lede, fReg, 16, 24, rBody)
+	if c.Detail != "" {
+		y += 8
+		y = b.wrap(x, y, w-2*pad, c.Detail, fReg, 14.5, 22, rDim)
+	}
+	y += 22
+	kw := 0.0
+	for _, ch := range c.Choices {
+		kw = math.Max(kw, b.keysWidth(ch[0]))
+	}
+	kw += 18
+	for _, ch := range c.Choices {
+		b.keys(x, y, ch[0])
+		b.text(x+kw, y, ch[1], fReg, 15, rBright)
+		y += 36
+	}
+	y += -6
+	b.hline(x, y, w-2*pad)
+	y += 36
+	b.text(x, y, c.Note, fReg, 13.5, rDim)
+	b.footKeys(w-pad, y, c.Foot)
+	b.H = y + 26
+	return b.Layout
+}

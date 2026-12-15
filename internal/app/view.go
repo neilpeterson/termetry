@@ -195,6 +195,9 @@ func (m *Model) View() string {
 	if ir := m.drawIntro(c, view); !ir.Empty() {
 		occluders = append(occluders, ir)
 	}
+	if ar := m.drawAsk(c, view); !ar.Empty() {
+		occluders = append(occluders, ar)
+	}
 	m.frame.occ = occluders
 	if m.ed.open {
 		dy = 0 // the preview draws on the screen canvas, not the scrolled one
@@ -468,7 +471,7 @@ var helpSections = []struct {
 	keys  [][2]string
 }{
 	{"time", [][2]string{{"1-6", "15m 1h 4h 1d 7d 30d"}, {"← →", "previous / next range"}, {"drag", "zoom in"}, {"esc", "zoom out"}, {"r", "refresh"}}},
-	{"panes", [][2]string{{"[ ]", "previous / next pane"}, {"enter", "full screen"}, {"e", "edit pane, or file"}, {"x", "export pane, or all"}, {"esc", "back"}, {"↑ ↓ j k", "scroll"}, {"pgup pgdn", "page"}, {"g G", "top / bottom"}}},
+	{"panes", [][2]string{{"[ ]", "previous / next pane"}, {"enter", "full screen"}, {"e", "edit pane, or file"}, {"x", "export pane, or all"}, {"a", "open your coding agent"}, {"esc", "back"}, {"↑ ↓ j k", "scroll"}, {"pgup pgdn", "page"}, {"g G", "top / bottom"}}},
 	{"line", [][2]string{{"click", "legend: one series"}, {"f", "next series"}}},
 	{"table", [][2]string{{"o O", "sort / reverse"}, {"click", "sort by column"}, {"shift+← →", "scroll columns"}}},
 	{"history", [][2]string{{"u U", "undo / redo"}, {"h", "versions"}}},

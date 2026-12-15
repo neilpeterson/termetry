@@ -1,15 +1,13 @@
 package main
 
 import (
-	"bytes"
 	"flag"
 	"fmt"
 	"io"
 	"io/fs"
-	"os"
-	"path/filepath"
 	"strings"
 
+	"github.com/neilpeterson/termetry/internal/handoff"
 	"github.com/neilpeterson/termetry/skills"
 )
 
@@ -96,65 +94,10 @@ func showSkills(out io.Writer) {
 	fmt.Fprintln(out, "\n"+st.dim("Run it again after upgrading termetry to update the skill."))
 }
 
-// installSkill writes the skill to dir/termetry, replacing an earlier
-// install of it. A folder there that isn't the termetry skill is left alone.
-// It stamps the installed version into SKILL.md's metadata.
+// installSkill writes the skill to dir/termetry (handoff.Install).
 func installSkill(dir string) (string, bool, error) {
-	if strings.HasPrefix(dir, "~/") {
-		home, err := os.UserHomeDir()
-		if err != nil {
-			return "", false, err
-		}
-		dir = filepath.Join(home, dir[2:])
-	}
-	dst := filepath.Join(dir, skills.Name)
-	updated := false
-	if _, err := os.Stat(dst); err == nil {
-		if !isTermetrySkill(filepath.Join(dst, "SKILL.md")) {
-			return "", false, fmt.Errorf("%s exists and isn't the termetry skill: remove it or pick another -dir", dst)
-		}
-		if err := os.RemoveAll(dst); err != nil {
-			return "", false, err
-		}
-		updated = true
-	}
-	err := fs.WalkDir(skills.FS, skills.Name, func(p string, d fs.DirEntry, err error) error {
-		if err != nil {
-			return err
-		}
-		out := filepath.Join(dir, filepath.FromSlash(p))
-		if d.IsDir() {
-			return os.MkdirAll(out, 0o755)
-		}
-		b, err := skills.FS.ReadFile(p)
-		if err != nil {
-			return err
-		}
-		b = bytes.ReplaceAll(b, []byte("\r\n"), []byte("\n")) // a Windows checkout embeds CRLF
-		if p == skills.Name+"/SKILL.md" {
-			b = stampVersion(b, buildInfo().Version)
-		}
-		return os.WriteFile(out, b, 0o644)
-	})
-	return dst, updated, err
+	return handoff.Install(dir, buildInfo().Version)
 }
 
-// isTermetrySkill reports whether path is a SKILL.md named termetry.
-func isTermetrySkill(path string) bool {
-	b, err := os.ReadFile(path)
-	b = bytes.ReplaceAll(b, []byte("\r\n"), []byte("\n"))
-	return err == nil && bytes.Contains(b, []byte("\nname: "+skills.Name+"\n"))
-}
-
-// stampVersion adds metadata with termetry's version to the front matter,
-// so the installed copy says which termetry wrote it.
-func stampVersion(b []byte, v string) []byte {
-	const end = "\n---\n"
-	i := bytes.Index(b[3:], []byte(end))
-	if !bytes.HasPrefix(b, []byte("---\n")) || i < 0 {
-		return b
-	}
-	i += 3
-	meta := fmt.Sprintf("\nmetadata:\n  termetry-version: %q", v)
-	return append(append(append([]byte{}, b[:i]...), meta...), b[i:]...)
-}
+// stampVersion is handoff.StampVersion.
+func stampVersion(b []byte, v string) []byte { return handoff.StampVersion(b, v) }

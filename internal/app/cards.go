@@ -17,6 +17,7 @@ import (
 const (
 	cardWelcomeID = 900 // compositor ids; pane ids are far below
 	cardHelpID    = 901
+	cardAskID     = 902
 )
 
 type cardState struct {
@@ -107,6 +108,21 @@ func (m *Model) drawCard(c *render.Canvas, view render.Rect, id int, name string
 func (m *Model) drawIntroCard(c *render.Canvas, view render.Rect) (render.Rect, bool) {
 	return m.drawCard(c, view, cardWelcomeID, "welcome", 840, func(w float64) infocard.Layout {
 		return infocard.LayoutWelcome(welcomeCard, w)
+	})
+}
+
+func (m *Model) drawAskCard(c *render.Canvas, view render.Rect) (render.Rect, bool) {
+	agent := m.ask.req.Agent.Display
+	card := infocard.Ask{
+		Eyebrow: "termetry · " + agent,
+		Title:   "Install the termetry skill?",
+		Lede:    agent + " doesn't have the termetry skill yet. It teaches the agent termetry's dashboard format, which pane suits which question, how to write each source's queries, and to check its work with termetry check.",
+		Detail:  "It goes in " + m.ask.dir + ", and is updated whenever you upgrade termetry.",
+		Choices: [][2]string{{"y enter", "Install it and open " + agent}, {"n", "Open " + agent + " without it"}, {"esc", "Cancel and go back to the dashboard"}},
+		Note:    "Asked once a session.",
+	}
+	return m.drawCard(c, view, cardAskID, "ask:"+agent+m.ask.dir, 640, func(w float64) infocard.Layout {
+		return infocard.LayoutAsk(card, w)
 	})
 }
 
