@@ -10,6 +10,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	conndemo "github.com/neilpeterson/termetry/internal/connect/demo"
 	"strings"
 
 	"github.com/neilpeterson/termetry/internal/config"
@@ -37,7 +38,7 @@ func Types() []widgets.Type {
 
 // Connectors are the kinds of data source.
 func Connectors() []connect.Connector {
-	return []connect.Connector{&connazure.Connector{}, conngithub.New(), connsql.New(), connprom.New(), connadx.New()}
+	return []connect.Connector{&connazure.Connector{}, conngithub.New(), connsql.New(), connprom.New(), connadx.New(), conndemo.Connector{}}
 }
 
 // Type finds a widget type by name.

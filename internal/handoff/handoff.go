@@ -100,6 +100,7 @@ func names(display bool) string {
 
 // Request is one hand-off.
 type Request struct {
+	Brief   string // what the agent is asked to do first; empty: read the file and ask what to change
 	Agent   Agent
 	Version string // termetry's, for the skill's stamp
 	Path    string // the dashboard file

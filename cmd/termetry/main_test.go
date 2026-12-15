@@ -27,11 +27,11 @@ func TestCommands(t *testing.T) {
 		t.Error("new should refuse to overwrite")
 	}
 	b, _ := os.ReadFile("edge.yaml")
-	if !strings.Contains(string(b), "name: edge") || !strings.Contains(string(b), "<workspace>") || !strings.Contains(string(b), "kind: range") {
+	if !strings.Contains(string(b), "name: edge") || !strings.Contains(string(b), "type: demo") || !strings.Contains(string(b), "type: table") {
 		t.Errorf("starter file:\n%s", b)
 	}
 	out.Reset()
-	if code := run([]string{"validate", "edge"}, &out, &errb); code != 0 || !strings.Contains(out.String(), "fill in the <placeholders> for: cluster cpu, cluster memory") {
+	if code := run([]string{"validate", "edge"}, &out, &errb); code != 0 || !strings.Contains(out.String(), "edge.yaml: valid (2 panes)") {
 		t.Errorf("validate: %d %s", code, out.String())
 	}
 	// the old form still validates
@@ -130,23 +130,28 @@ func TestNewFrom(t *testing.T) {
 	}
 	// a CRLF checkout (Windows) keeps its line endings
 	crlf := examples.Named{Name: "cluster", File: "cluster.yaml", YAML: bytes.ReplaceAll(bytes.ReplaceAll(examples.Cluster, []byte("\r\n"), []byte("\n")), []byte("\n"), []byte("\r\n"))}
-	if code := newDashboard("crlf", crlf, &out, &errb); code != 0 {
+	if _, code := newDashboard("crlf", crlf, &out, &errb); code != 0 {
 		t.Fatal(errb.String())
 	}
 	if got, _ := os.ReadFile("crlf.yaml"); !bytes.Contains(got, []byte("\nname: crlf\r\n")) {
 		t.Errorf("the name line lost its CRLF:\n%q", got)
 	}
-	// plain new is the example
+	// plain new is the blank starter (#336)
 	if code := run([]string{"new", "plain"}, &out, &errb); code != 0 {
 		t.Fatal(errb.String())
 	}
 	got, _ := os.ReadFile("plain.yaml")
 	nl := "\n" // a Windows checkout has CRLF, and version: follows the file's line ending
-	if bytes.Contains(examples.Cluster, []byte("\r\n")) {
+	if bytes.Contains(examples.Starter, []byte("\r\n")) {
 		nl = "\r\n"
 	}
-	if want := strings.Replace(strings.Replace(string(examples.Cluster), "name: cluster", fmt.Sprintf("version: %d%sname: plain", config.Version, nl), 1), "termetry examples/cluster.yaml", "termetry plain", 1); string(got) != want {
-		t.Errorf("plain new isn't the example, with version: first:\n%s", got)
+	if want := strings.Replace(string(examples.Starter), "name: starter", fmt.Sprintf("version: %d%sname: plain", config.Version, nl), 1); string(got) != want {
+		t.Errorf("plain new isn't the blank starter, with version: before name:\n%s", got)
+	}
+	// no sources: a second word is a usage error
+	errb.Reset()
+	if code := run([]string{"new", "x", "azure"}, &out, &errb); code != 2 {
+		t.Errorf("new x azure: %d %s", code, errb.String())
 	}
 	if got, _ := os.ReadFile("crlf.yaml"); !bytes.Contains(got, []byte(fmt.Sprintf("\nversion: %d\r\nname: crlf\r\n", config.Version))) {
 		t.Errorf("version: in a CRLF file:\n%q", got)

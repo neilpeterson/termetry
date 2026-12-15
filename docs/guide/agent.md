@@ -6,6 +6,8 @@ Any AI agent that edits files can build dashboards with you: Claude Code, GitHub
 
 Press `a` in a dashboard to open your coding agent beside it: Claude Code, or GitHub Copilot when Claude Code isn't installed. In Rex, it opens in a split with a prompt about the dashboard, and the dashboard reloads as the agent saves. Press `a` again to go back to it. Outside Rex, the command that starts it goes on your clipboard, to run in another terminal.
 
+`termetry new <name>` starts the agent the same way as it opens the new dashboard, and the agent begins by asking you to describe what you'd like to build. When you quit the dashboard (`q`), termetry closes the agent it opened beside it in Rex: the agent's session belongs to the dashboard's.
+
 The first time, if the agent doesn't have the termetry skill, termetry asks before installing it in the agent's skills folder: `y` installs it, `n` opens the agent without it, `esc` cancels. Once it's installed, termetry updates it when you upgrade.
 
 To pick the agent or where it opens, set `coding_agent` in your settings file:

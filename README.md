@@ -82,14 +82,10 @@ Or download an archive for your platform from [Releases](https://github.com/neil
 
 ### Your first dashboard
 
-Write the example dashboard as a starter file, set its connection's `url` to your Prometheus, and open it:
+Start one on sample data. termetry opens it and starts your coding agent beside it (Claude Code or GitHub Copilot), which asks what you'd like to build and points the panes at your data:
 
 ```bash
 termetry new mydash
-```
-
-```bash
-termetry mydash
 ```
 
 The [tutorial](docs/guide/tutorial.md) builds a dashboard on your own data, Azure, SQL Server or GitHub, step by step.
