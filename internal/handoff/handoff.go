@@ -22,7 +22,7 @@ type Agent struct {
 	// starts an interactive session with it).
 	PromptArgs []string
 	// Launch, when set, starts it instead of Command (settings.yaml's
-	// coding_agent.command, such as [agency, copilot]).
+	// coding_agent.command, such as a wrapper: [my-wrapper, copilot]).
 	Launch []string
 	// Skills are the folders it reads skills from, the project's (relative
 	// to the dashboard's folder) and the user's (~ is the home folder).

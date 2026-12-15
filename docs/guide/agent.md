@@ -8,17 +8,16 @@ Press `a` in a dashboard to open your coding agent beside it: Claude Code, or Gi
 
 The first time, if the agent doesn't have the termetry skill, termetry asks before installing it in the agent's skills folder: `y` installs it, `n` opens the agent without it, `esc` cancels. Once it's installed, termetry updates it when you upgrade.
 
-To pick the agent, how it starts, or where it opens, set `coding_agent` in your settings file. termetry adds the prompt to the command:
+To pick the agent or where it opens, set `coding_agent` in your settings file:
 
 ```yaml
 # ~/.config/termetry/settings.yaml (Windows: %APPDATA%\termetry\settings.yaml)
 coding_agent:
   name: copilot   # claude (the default) or copilot
-  command:        # optional: start it this way instead of `copilot`
-    - agency
-    - copilot
   split: below    # right (the default), left, below or above
 ```
+
+To start the agent another way, such as through a wrapper script, add `command`, a list: termetry adds the prompt to it. `termetry settings edit` writes an example.
 
 These are settings, not dashboard keys, because the command runs on your machine. The agent runs with its own permissions; termetry never skips its approval prompts.
 
