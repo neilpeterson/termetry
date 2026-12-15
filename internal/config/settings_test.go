@@ -139,3 +139,28 @@ func TestSettingsAgentRemoved(t *testing.T) {
 		t.Fatalf("notes %q", s.Notes)
 	}
 }
+
+// TestSettingsUnknownKeys: a top-level key termetry doesn't know (from a
+// newer termetry, or a typo) is a note, and the rest still loads; a near
+// miss suggests the key. Inside a known section, keys stay strict (#339).
+func TestSettingsUnknownKeys(t *testing.T) {
+	writeSettings(t, "future_thing:\n  a: 1\nconections: {}\ndashboards:\n  - ~/d\n")
+	s, err := config.LoadSettings()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(s.Dashboards) != 1 {
+		t.Errorf("dashboards didn't load: %q", s.Dashboards)
+	}
+	if len(s.Notes) != 2 || !strings.Contains(s.Notes[0], "future_thing: isn't a setting this termetry knows (it may be from a newer one); it's ignored") || !strings.Contains(s.Notes[1], "conections: isn't a setting; did you mean connections? It's ignored") {
+		t.Fatalf("notes %q", s.Notes)
+	}
+	writeSettings(t, "coding_agent:\n  nmae: copilot\n")
+	if _, err := config.LoadSettings(); err == nil || !strings.Contains(err.Error(), "nmae") {
+		t.Fatalf("unknown key inside a section: %v", err)
+	}
+	writeSettings(t, "# only comments\n")
+	if s, err := config.LoadSettings(); err != nil || len(s.Notes) != 0 {
+		t.Fatalf("comments only: %v %q", err, s.Notes)
+	}
+}

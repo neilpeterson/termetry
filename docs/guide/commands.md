@@ -78,6 +78,7 @@ termetry export -demo cluster -o cluster.svg
 
 | Command | What it does |
 |---|---|
+| `termetry settings` | Show where your [settings file](dashboards.md#your-own-folders) is and what it sets. `termetry settings edit` opens it in your editor (creating it with commented examples if there isn't one) and checks it when you close the editor. `termetry settings delete` deletes it after asking (`-y` doesn't ask); the file is optional, and without it termetry uses its defaults |
 | `termetry cache` | Show the size and location of [cached results](how-it-works/refresh.md#cached-data). `termetry cache clear` deletes them |
 | `termetry audit` | Show where the [audit log](how-it-works/security.md#the-audit-log) is |
 | `termetry version` | Show the version (`-version` works too) |

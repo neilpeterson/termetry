@@ -81,6 +81,7 @@ var commandHelp = []helpSection{
 		{"skills", "[install]", "show the AI agent skill, or install it for your agent"},
 	}},
 	{"setup", []helpRow{
+		{"settings", "[edit | delete]", "show what settings.yaml sets, edit it or delete it"},
 		{"cache", "[clear]", "the disk cache's folder and size, or clear it"},
 		{"audit", "", "print the audit log's path (the older is audit.log.1)"},
 		{"version", "", "print the version, commit and build date"},
@@ -246,6 +247,8 @@ func run(args []string, stdout, stderr io.Writer) int {
 		return 0
 	case "cache":
 		return cacheCommand(rest[1:], stdout, stderr)
+	case "settings":
+		return settingsCommand(rest[1:], stdout, stderr)
 	case "demo":
 		if len(rest) > 2 {
 			usageError(stderr, "termetry demo [sample]", "termetry")
@@ -277,7 +280,7 @@ func run(args []string, stdout, stderr io.Writer) int {
 // commands are the words that aren't a dashboard's name.
 var commands = map[string]bool{
 	"help": true, "version": true, "list": true, "validate": true, "new": true, "check": true, "export": true,
-	"skills": true, "edit": true, "audit": true, "cache": true, "demo": true,
+	"skills": true, "edit": true, "audit": true, "cache": true, "settings": true, "demo": true,
 }
 
 // checkFlags checks the flags for opening a dashboard.
@@ -444,6 +447,16 @@ func edit(name string, stderr io.Writer) int {
 		fail(stderr, err)
 		return 1
 	}
+	if err := runEditor(path); err != nil {
+		fail(stderr, err)
+		return 1
+	}
+	return 0
+}
+
+// runEditor opens path in $VISUAL, else $EDITOR, else vi (notepad on
+// Windows), and waits for it.
+func runEditor(path string) error {
 	ed := os.Getenv("VISUAL")
 	if ed == "" {
 		ed = os.Getenv("EDITOR")
@@ -457,11 +470,7 @@ func edit(name string, stderr io.Writer) int {
 	parts := strings.Fields(ed)
 	cmd := exec.Command(parts[0], append(parts[1:], path)...)
 	cmd.Stdin, cmd.Stdout, cmd.Stderr = os.Stdin, os.Stdout, os.Stderr
-	if err := cmd.Run(); err != nil {
-		fail(stderr, err)
-		return 1
-	}
-	return 0
+	return cmd.Run()
 }
 
 // folderArg is the folder name asks for, if it does (#224): it ends with a

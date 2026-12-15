@@ -179,7 +179,7 @@ func TestFindID(t *testing.T) {
 func TestChoose(t *testing.T) {
 	old := lookPath
 	t.Cleanup(func() { lookPath = old })
-	on := map[string]bool{"claude": true, "copilot": true, "agency": true}
+	on := map[string]bool{"claude": true, "copilot": true, "my-wrapper": true}
 	lookPath = func(s string) (string, error) {
 		if on[s] {
 			return "/bin/" + s, nil
@@ -193,14 +193,14 @@ func TestChoose(t *testing.T) {
 	if err != nil || strings.Join(a.argv("P"), " ") != "copilot -i P" {
 		t.Errorf("copilot: %q %v", a.argv("P"), err)
 	}
-	a, err = Choose("copilot", []string{"agency", "copilot"})
-	if err != nil || strings.Join(a.argv("P"), " ") != "agency copilot -i P" {
-		t.Errorf("agency: %q %v", a.argv("P"), err)
+	a, err = Choose("copilot", []string{"my-wrapper", "copilot"})
+	if err != nil || strings.Join(a.argv("P"), " ") != "my-wrapper copilot -i P" {
+		t.Errorf("wrapper: %q %v", a.argv("P"), err)
 	}
 	if _, err := Choose("copilot", []string{"nope"}); err == nil || !strings.Contains(err.Error(), "nope isn't on PATH") {
 		t.Errorf("missing command: %v", err)
 	}
-	if _, err := Choose("", []string{"agency", "copilot"}); err == nil {
+	if _, err := Choose("", []string{"my-wrapper", "copilot"}); err == nil {
 		t.Error("command without a name: no error")
 	}
 	delete(on, "claude")
@@ -212,7 +212,7 @@ func TestChoose(t *testing.T) {
 func TestCopilotSkillAndCommand(t *testing.T) {
 	h := withHome(t)
 	a := Agents[1]
-	a.Launch = []string{"agency", "copilot"}
+	a.Launch = []string{"my-wrapper", "copilot"}
 	res, err := Open(Request{Agent: a, Version: "0.12.0", Path: filepath.Join(t.TempDir(), "d.yaml"), Install: true})
 	if err != nil {
 		t.Fatal(err)
@@ -220,7 +220,7 @@ func TestCopilotSkillAndCommand(t *testing.T) {
 	if _, err := os.Stat(filepath.Join(h, ".copilot", "skills", "termetry", "SKILL.md")); err != nil {
 		t.Errorf("skill not in ~/.copilot/skills: %v", err)
 	}
-	if !strings.Contains(res.Command, "&& 'agency' 'copilot' '-i' '") {
+	if !strings.Contains(res.Command, "&& 'my-wrapper' 'copilot' '-i' '") {
 		t.Errorf("command %q", res.Command)
 	}
 }
