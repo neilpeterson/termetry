@@ -27,7 +27,7 @@ func TestSkillStates(t *testing.T) {
 		t.Fatalf("empty: %v", st)
 	}
 	note, _, err := EnsureSkill(claude, t.TempDir(), "0.12.0", true)
-	if err != nil || note != "installed the termetry skill in ~/.claude/skills" {
+	if err != nil || note != "installed the termetry skill in "+filepath.FromSlash("~/.claude/skills") {
 		t.Fatalf("install: %q %v", note, err)
 	}
 	if st, stamp := Check(user, "0.12.0"); st != Current || stamp != "0.12.0" {
@@ -242,7 +242,7 @@ func TestSplitDirection(t *testing.T) {
 func TestSkillDeclined(t *testing.T) {
 	h := withHome(t)
 	proj := t.TempDir()
-	if dir, missing := SkillMissing(claude, proj, "0.12.0"); !missing || dir != "~/.claude/skills" {
+	if dir, missing := SkillMissing(claude, proj, "0.12.0"); !missing || dir != filepath.FromSlash("~/.claude/skills") {
 		t.Fatalf("missing: %q %v", dir, missing)
 	}
 	f := &fakeRex{}

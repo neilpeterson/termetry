@@ -3,6 +3,7 @@ package app
 import (
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 
@@ -15,9 +16,14 @@ import (
 func TestAgentAsksBeforeInstall(t *testing.T) {
 	home, bin := t.TempDir(), t.TempDir()
 	t.Setenv("HOME", home)
+	t.Setenv("USERPROFILE", home) // Windows' home
 	t.Setenv("REX_BLOCK", "")
 	t.Setenv("PATH", bin)
-	os.WriteFile(filepath.Join(bin, "claude"), []byte("#!/bin/sh\n"), 0o755)
+	exe := "claude"
+	if runtime.GOOS == "windows" {
+		exe += ".exe" // found by its extension there
+	}
+	os.WriteFile(filepath.Join(bin, exe), []byte("#!/bin/sh\n"), 0o755)
 	m := newModel(t, 160, 50, 4)
 	m.o.Path = filepath.Join(t.TempDir(), "d.yaml")
 	press := func(k string) tea.Cmd {
@@ -27,7 +33,7 @@ func TestAgentAsksBeforeInstall(t *testing.T) {
 	if cmd := press("a"); cmd != nil || m.ask == nil {
 		t.Fatalf("a: no question (cmd %v)", cmd != nil)
 	}
-	if out := plain(m); !strings.Contains(out, "install the termetry skill?") || !strings.Contains(out, "~/.claude/skills") {
+	if out := plain(m); !strings.Contains(out, "install the termetry skill?") || !strings.Contains(out, filepath.FromSlash("~/.claude/skills")) {
 		t.Errorf("header:\n%s", out)
 	}
 	if cmd := press("t"); cmd != nil || m.ask == nil {
