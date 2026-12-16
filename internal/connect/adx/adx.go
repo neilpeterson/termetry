@@ -272,7 +272,13 @@ var (
 	_ connect.Describer   = (*Connection)(nil)
 	_ connect.Keyer       = (*Connection)(nil)
 	_ connect.Incremental = (*Connection)(nil)
+	_ connect.Reacher     = (*Connection)(nil)
 )
+
+// Reach (connect.Reacher): its cluster, signed in with az login.
+func (c *Connection) Reach() connect.Reach {
+	return connect.Reach{Hosts: []string{c.cluster.Hostname()}, SignIn: "az login"}
+}
 
 func (c *Connection) Name() string { return c.name }
 

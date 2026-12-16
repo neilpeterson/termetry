@@ -199,7 +199,7 @@ func (*Connector) CheckQuery(fields json.RawMessage) error {
 		"metrics":        {"kind", "resource", "metric", "aggregation", "split"},
 		"logs":           {"kind", "resource", "workspace", "kql"},
 		"resource-graph": {"kind", "kql", "subscriptions", "management-group"},
-		"activity-log":   ActivityKeys,
+		"activity-log":   activityKeys,
 	}[kind]
 	if allowed == nil {
 		return fmt.Errorf("kind %q: use metrics, logs, resource-graph or activity-log", kind)
@@ -360,7 +360,18 @@ var (
 	_ connect.Connector = (*Connector)(nil)
 	_ connect.Keyer     = (*Connection)(nil)
 	_ connect.Chooser   = (*Connection)(nil)
+	_ connect.Reacher   = (*Connection)(nil)
 )
+
+// Hosts are the Azure endpoints a connection can reach, whatever its
+// settings (az.Allowlist): Resource Manager (resources, Resource Graph,
+// the activity log), Log Analytics and the regional metrics batch.
+var Hosts = []string{"management.azure.com", "api.loganalytics.io", "*.metrics.monitor.azure.com"}
+
+// Reach (connect.Reacher): Azure's own endpoints, signed in with az login.
+func (c *Connection) Reach() connect.Reach {
+	return connect.Reach{Hosts: Hosts, SignIn: "az login"}
+}
 
 // Connection runs metrics and logs queries.
 type Connection struct {

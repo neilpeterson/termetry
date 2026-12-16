@@ -123,6 +123,13 @@ func printReport(w io.Writer, r check.Report) {
 	safe := render.Safe
 	fmt.Fprintf(w, "%s %s\n", st.bold(safe(r.File)), st.dim(fmt.Sprintf("· %s (%s to %s, %s grain) · %s", r.Range,
 		r.Start.Local().Format("Jan 2 15:04"), r.End.Local().Format("Jan 2 15:04"), short(r.Grain), plural(len(r.Panes), "pane", "panes"))))
+	for i, c := range r.Connections {
+		lead := "connections: "
+		if i > 0 {
+			lead = strings.Repeat(" ", len(lead))
+		}
+		fmt.Fprintf(w, "%s%s %s\n", st.dim(lead), safe(c.Name), st.dim("("+reach(c)+")"))
+	}
 	for _, p := range r.Panes {
 		title := safe(p.Title)
 		if title == "" {
@@ -158,6 +165,26 @@ func printReport(w io.Writer, r check.Report) {
 	}
 	fmt.Fprintf(w, "%s%s%s%s%s\n", st.status("ok", plural(r.OK, "ok", "ok")), st.dim(", "),
 		st.status("warn", plural(r.Warnings, "warning", "warnings")), st.dim(", "), st.status("error", plural(r.Errors, "error", "errors")))
+}
+
+// reach is where a connection's requests go and how it signs in (#365):
+// "azure: management.azure.com, api.loganalytics.io · az login".
+func reach(c check.Connection) string {
+	s := render.Safe(c.Type)
+	if s == "" {
+		s = "unknown type"
+	}
+	switch {
+	case c.Hosts == nil:
+		return s + ": hosts not known"
+	case len(c.Hosts) == 0:
+		return s + ": no network"
+	}
+	s += ": " + render.Safe(strings.Join(c.Hosts, ", "))
+	if c.SignIn == "" {
+		return s + " · no sign-in"
+	}
+	return s + " · " + render.Safe(c.SignIn)
 }
 
 func plural(n int, one, many string) string {

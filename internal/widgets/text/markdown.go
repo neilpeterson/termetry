@@ -152,7 +152,9 @@ func inline(s string, base role) []run {
 				if u, ok := safeURL(href); ok && strings.TrimSpace(txt) != "" {
 					flush()
 					out = append(out, run{text: txt, role: link, url: u.String()})
-					out = append(out, run{text: " (" + u.Host + ")", role: host})
+					if !namesTarget(txt, u) {
+						out = append(out, run{text: " (" + u.Host + ")", role: host})
+					}
 					i += n
 					continue
 				}
@@ -177,6 +179,19 @@ func styled(rs []run, r role) []run {
 		}
 	}
 	return rs
+}
+
+// namesTarget reports whether a link's text already says where it goes:
+// it is the URL itself or its host (with or without https:// and a
+// trailing slash), so the host isn't repeated after it (#365).
+func namesTarget(txt string, u *url.URL) bool {
+	bare := func(s string) string {
+		s = strings.ToLower(strings.TrimSpace(s))
+		s = strings.TrimPrefix(s, "https://")
+		return strings.TrimSuffix(s, "/")
+	}
+	t := bare(txt)
+	return t == bare(u.String()) || t == bare(u.Host)
 }
 
 // linkAt reads [text](href) at the start of s and its length.
