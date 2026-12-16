@@ -134,7 +134,7 @@ func TestActivityTable(t *testing.T) {
 		t.Fatal(err)
 	}
 	tb := fr[0]
-	if tb.Meta.Type != frame.Table || tb.Meta.Capped != 50 {
+	if tb.Meta.Type != frame.Table || tb.Meta.Capped != 50 || tb.Meta.CappedOf != "events" {
 		t.Errorf("want a table capped at 50, got %v capped %d", tb.Meta.Type, tb.Meta.Capped)
 	}
 	var names []string

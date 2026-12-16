@@ -258,12 +258,12 @@ func TestPagingAndCap(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if fs[0].Len() != 150 || fs[0].Meta.Capped != 150 || len(f.seen) != 2 {
+	if fs[0].Len() != 150 || fs[0].Meta.Capped != 150 || fs[0].Meta.CappedOf != "items" || len(f.seen) != 2 {
 		t.Errorf("%d rows, capped %d, %d requests", fs[0].Len(), fs[0].Meta.Capped, len(f.seen))
 	}
 	f.seen = nil
 	fs, _ = conn.Query(context.Background(), q(`{"kind":"issues","count":"created"}`), w)
-	if len(f.seen) != 3 || fs[0].Meta.Capped != 0 {
+	if len(f.seen) != 3 || fs[0].Meta.Capped != 0 || fs[0].Meta.CappedOf != "" {
 		t.Errorf("count: %d requests, capped %d", len(f.seen), fs[0].Meta.Capped)
 	}
 	if v, _ := fs[0].Fields[1].Float(0); v != 250 {
