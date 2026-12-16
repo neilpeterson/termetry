@@ -27,7 +27,7 @@ You return frames as the query made them; termetry prepares them per widget. `li
 
 Pick the kind from what the query asked for, not from what came back: a query that bins by the grain is a series even when it returns no rows.
 
-Other `Meta` fields: `Fetched` (when the data was read; required), `Grain` (a series' bucket size, the one the source actually used: at least the window's), `Capped` (the row cap the query hit, 0 for none) and `From`.
+Other `Meta` fields: `Fetched` (when the data was read; required), `Grain` (a series' bucket size, the one the source actually used: at least the window's), `Capped` (the cap the query hit, 0 for none), `CappedOf` (what `Capped` counts, plural, when it isn't the frame's rows: a source that reads records and makes rows from them, such as events or items, names them, so `termetry check` warns in the right terms) and `From`.
 
 `Meta.From` is for a source that returns newest records first and stops at a cap (#352). When a capped read didn't reach back to the window's start, the buckets before its oldest record weren't read, not empty. Set `From` to the start of the first whole bucket you read (the oldest record's bucket, plus one grain), drop records before it, and termetry's pivot starts the chart's grid there instead of drawing the unread time as 0. Leave it zero when the read wasn't capped or reached the window's start. The azure `activity-log` count does this (`internal/connect/azure/activity.go`).
 

@@ -31,6 +31,7 @@ Each source has a reference: [references/azure.md](references/azure.md) (metrics
 | `this line pane can't show this data: …` | The data doesn't fit the widget: change the query's shape (the message says how) or the pane's `type` |
 | `no data: the queries returned no rows` | Wrong resource, a metric with no traffic, or (logs) no diagnostic setting sending that table; try a longer `-range` before changing the query |
 | `hit the 200-row cap` (tables) or `10000-row cap` (`_grain` queries) | Summarize, filter or `project` fewer rows; a table shows the first 200 |
+| `stopped at <n> events` or `<n> items (the query's limit)` | An `activity-log` or GitHub query read its `limit`: narrow what it matches or the range, or raise `limit` |
 | `slow (Ns)` | Make the query cheaper (see Performance); fine for a 30d pane if it must be |
 | `every category shows "…": add ${value} to its displayName` (bar, pie) | Put `${value}` in the field's `displayName` (`"${value} api"`), or remove `displayName` |
 | `not run: fill in <placeholder>` | Ask the user for the real value (a resource ID, a workspace); never invent one |

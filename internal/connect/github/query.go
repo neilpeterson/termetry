@@ -287,6 +287,9 @@ func frames(v query, items []Item, w data.Window, now time.Time, capped int) []f
 	}
 	f.Name = v.Kind
 	f.Meta.Fetched, f.Meta.Capped = now, capped
+	if capped > 0 {
+		f.Meta.CappedOf = "items"
+	}
 	return []frame.Frame{f}
 }
 

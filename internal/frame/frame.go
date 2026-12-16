@@ -40,6 +40,10 @@ type Meta struct {
 	Grain time.Duration `json:"grain,omitempty"`
 	// Capped is the row cap a query hit (0 = all rows came back).
 	Capped int `json:"capped,omitempty"`
+	// CappedOf is what Capped counts, plural, when it isn't the frame's
+	// rows: a source that reads records and makes rows from them ("events",
+	// "items") says so, so a warning names the right thing (#379).
+	CappedOf string `json:"cappedOf,omitempty"`
 	// From is where a capped read's data starts, when it didn't reach back
 	// to the window's start: a time series' grid starts here, so the time
 	// it didn't read is left out rather than drawn as 0 (zero = the
