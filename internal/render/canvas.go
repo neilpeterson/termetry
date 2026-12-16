@@ -69,9 +69,15 @@ type Canvas struct {
 	pre map[int]string
 }
 
-// NewCanvas returns a canvas filled with ui's background color.
+// MaxSide bounds a canvas's width and height (cells), so a size from the
+// command line can't make an enormous or overflowing allocation.
+const MaxSide = 4096
+
+// NewCanvas returns a canvas filled with ui's background color; a side
+// below 0 is 0 and one above MaxSide is MaxSide.
 func NewCanvas(w, h int, ui UI) *Canvas {
-	c := &Canvas{W: w, H: h, Cells: make([]Cell, max(0, w*h)), UI: ui}
+	w, h = min(max(0, w), MaxSide), min(max(0, h), MaxSide)
+	c := &Canvas{W: w, H: h, Cells: make([]Cell, w*h), UI: ui}
 	for i := range c.Cells {
 		c.Cells[i] = Cell{Ch: ' ', FG: Text, BG: ui.Bg}
 	}
