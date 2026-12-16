@@ -126,14 +126,14 @@ func (m *Model) listChoices() tea.Cmd {
 		}
 		conn := m.connection(m.res, q.Connection)
 		m.choices[p.Name] = choiceList{key: key, loading: true}
-		name, w := p.Name, m.Window()
+		name, w, vc, lc := p.Name, m.Window(), p.ValueColumn, p.LabelColumn
 		cmds = append(cmds, func() tea.Msg {
 			ctx, cancel := context.WithTimeout(context.Background(), choicesTimeout)
 			defer cancel()
 			frames, err := conn.Query(ctx, q, w)
 			var items []connect.Choice
 			if err == nil {
-				items, err = connect.Choices(frames)
+				items, err = connect.Choices(frames, vc, lc)
 			}
 			return choicesMsg{name: name, key: key, items: items, err: err}
 		})
@@ -163,7 +163,11 @@ func (m *Model) onChoices(msg choicesMsg) {
 			items = append(items, it)
 		}
 	}
-	m.choices[msg.name] = choiceList{key: msg.key, items: items, err: msg.err}
+	err := msg.err
+	if err == nil && len(items) == 0 && len(msg.items) > 0 {
+		err = config.ErrNoValidValue // a failure, as termetry check says
+	}
+	m.choices[msg.name] = choiceList{key: msg.key, items: items, err: err}
 }
 
 // failed reports whether parameter name's listing failed (its chip and

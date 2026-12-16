@@ -476,3 +476,43 @@ panes:
 		t.Errorf("a click on +n opens p at the first hidden one: %+v %+v", last, m.pp)
 	}
 }
+
+// TestParamsChooseFirst (#241): a pane whose placeholder is an unpicked
+// parameter's value says to choose it; one whose placeholder is the
+// file's own still says to fill it in.
+func TestParamsChooseFirst(t *testing.T) {
+	d := parse(t, `name: choose
+parameters:
+  - {name: sub, label: Subscription, type: text, default: "<subscription-id>"}
+panes:
+  - {title: picked, type: line, query: {kind: metrics, resource: "/subscriptions/${sub}/resourceGroups/rg/providers/Microsoft.Web/sites/x", metric: M}}
+  - {title: filed, type: line, query: {kind: metrics, resource: "/subscriptions/<sub-id>/resourceGroups/rg/providers/Microsoft.Web/sites/x", metric: M}}
+`)
+	m := open(t, Options{Dashboard: d, Connections: conns(conn(5))})
+	out := plain(m)
+	if !strings.Contains(out, "choose Subscription first (press p)") {
+		t.Errorf("a parameter's placeholder says to choose it:\n%s", out)
+	}
+	if !strings.Contains(out, "fill in this pane's <sub-id> in the dashboard") {
+		t.Errorf("the file's own placeholder still says to fill it in:\n%s", out)
+	}
+}
+
+// TestParamsNoValidValue (#241): a list whose values all fail the value
+// rule failed, as termetry check says, so its parameter is marked.
+func TestParamsNoValidValue(t *testing.T) {
+	m := open(t, Options{Dashboard: parse(t, paramDash), Connections: conns(conn(5))})
+	if m.choices == nil {
+		m.choices = map[string]choiceList{}
+	}
+	m.choices["env"] = choiceList{key: "k", loading: true}
+	m.onChoices(choicesMsg{name: "env", key: "k", items: []connect.Choice{{Value: "repo:tag"}, {Value: "a;b"}}})
+	if !m.failed("env") || m.choices["env"].err != config.ErrNoValidValue {
+		t.Errorf("all refused: failed with the value rule: %+v", m.choices["env"])
+	}
+	m.choices["env"] = choiceList{key: "k2", loading: true}
+	m.onChoices(choicesMsg{name: "env", key: "k2", items: []connect.Choice{{Value: "repo:tag"}, {Value: "ok"}}})
+	if m.failed("env") || len(m.choices["env"].items) != 1 {
+		t.Errorf("some pass: the rest are left out quietly: %+v", m.choices["env"])
+	}
+}

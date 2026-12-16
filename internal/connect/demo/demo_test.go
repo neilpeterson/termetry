@@ -61,7 +61,7 @@ func TestLists(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		cs, err := connect.Choices(fs)
+		cs, err := connect.Choices(fs, "", "")
 		if err != nil {
 			t.Fatal(err)
 		}

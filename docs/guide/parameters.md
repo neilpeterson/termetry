@@ -49,7 +49,7 @@ panes:
 
 ## List choices with a query
 
-A `query` parameter gets its choices by running a query, on any connection, the way a pane does. The first text column of the answer is the list. A second text column, if there is one, is shown next to each value, as a subscription's name is.
+A `query` parameter gets its choices by running a query, on any connection, the way a pane does. The first text column of the answer is the list. A second text column, if there is one, is shown next to each value, as a subscription's name is. To use other columns, name them with `value-column` and `label-column`. Prometheus sorts a query's labels by name, so `group by (node, internal_ip)` would list the IPs; `value-column: node` and `label-column: internal_ip` list the nodes, each with its IP.
 
 A parameter can use the ones above it, and its list is fetched again when you change them. This Kubernetes dashboard picks a cluster, then one of that cluster's namespaces:
 
@@ -143,6 +143,8 @@ Your picks last until you quit. The file never changes.
 | `type` | `choice` (a list you write), `text` (anything you type), or `query` (listed by a query). Required. |
 | `choices` | A `choice`'s values. The first is the default. |
 | `query` | A `query`'s query: `connection`, `kind` and the connection's own keys, as in a pane. Required for a `query`. |
+| `value-column` | A `query`'s column of values, by name, when it isn't the first text column. |
+| `label-column` | A `query`'s column of labels, by name, when it isn't the second text column. |
 | `default` | The value it opens with. Required, except for a `choice`. |
 | `label` | The name to show. |
 
@@ -150,7 +152,8 @@ Your picks last until you quit. The file never changes.
 
 - `${name}` works in queries, connection settings and pane titles. In a query's `connection`, it must be a `choice`.
 - A parameter can use the ones above it, as `rg` uses `${sub}`, but not the ones below.
-- Values can have letters, digits, `.`, `_`, `(`, `)` and `-`, and `/` between names (`cli/cli`, `Microsoft.Web/sites`), up to 90 characters. This keeps a value from ever [becoming part of a query](how-it-works/security.md#parameter-values). A listed value that breaks the rule isn't offered.
+- Values can have letters, digits, `.`, `_`, `(`, `)` and `-`, single spaces between words (`SC Platform`), and `/` between names (`cli/cli`, `Microsoft.Web/sites`), up to 90 characters. Put a value that can have a space in quotes in the query (`WHERE team = '${team}'`); `termetry check` warns when it isn't. This keeps a value from ever [becoming part of a query](how-it-works/security.md#parameter-values). A listed value that breaks the rule isn't offered.
 - Write `$${` for a literal `${`.
 - If a list can't be read, the parameter shows `!`. It keeps its default, and you can type a value.
 - Until a value it uses is filled in (a `<placeholder>` default), a list says which parameter to choose first.
+- A pane that uses a parameter still at its `<placeholder>` default says `choose <parameter> first (press p)`, and `termetry check` says which `-param` to pass.

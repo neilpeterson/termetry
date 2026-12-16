@@ -34,7 +34,10 @@ type pane struct {
 	// placeholder is a <placeholder> left in the pane's queries or their
 	// connections: nothing is fetched until it's filled in.
 	placeholder string
-	got         map[string][]outcome // window key -> one per source
+	// choose is the parameter whose value the placeholder is, to choose
+	// before the pane runs (#241); "" when the file has it.
+	choose string
+	got    map[string][]outcome // window key -> one per source
 	// fetchTook is each source's last full fetch duration, per window key.
 	fetchTook map[string][]time.Duration
 	rejected  map[string]error // window key -> why the widget can't show it
@@ -70,6 +73,9 @@ func (m *Model) newPane(d *config.Dashboard, spec config.Pane) *pane {
 	}
 	p := &pane{Widget: w, spec: spec, accepts: accepts, want: want, compare: compare, got: map[string][]outcome{}, fetchTook: map[string][]time.Duration{}, rejected: map[string]error{}}
 	p.placeholder = m.placeholder(d, spec)
+	if r, ok := config.Unpicked(m.params, p.placeholder); ok {
+		p.choose = r.Title()
+	}
 	snapshot := true
 	for _, q := range spec.AllQueries() {
 		conn := m.connection(d, q.ConnectionName())
@@ -225,6 +231,7 @@ func (p *pane) context(ctx widgets.DrawContext) widgets.DrawContext {
 	ctx.Desc = p.desc
 	ctx.Subtitle, ctx.CaptionText = p.spec.Subtitle, p.spec.Caption
 	ctx.Placeholder = p.placeholder
+	ctx.Choose = p.choose
 	ctx.Rejected = p.rejected[ctx.Window.Key]
 	return ctx
 }

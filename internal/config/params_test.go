@@ -117,12 +117,12 @@ func TestParametersPlaceholder(t *testing.T) {
 func TestParametersValueRule(t *testing.T) {
 	d, _ := parse([]byte(paramsDash), nil)
 	rs, _ := d.ResolveParams(nil)
-	for _, bad := range []string{"", "a'b", "x y", "a|b", `a"`, "/a", "a/", "a//b", "a/../b", "../x", "a/.", "a;b", "${x}", "a\nb", strings.Repeat("a", 91), "<x>"} {
+	for _, bad := range []string{"", "a'b", " x", "x ", "x  y", "a / b", "x\ty", "a|b", `a"`, "/a", "a/", "a//b", "a/../b", "../x", "a/.", "a;b", "${x}", "a\nb", strings.Repeat("a", 91), "<x>"} {
 		if err := rs[3].Check(bad); err == nil {
 			t.Errorf("%q passed the value rule", bad)
 		}
 	}
-	for _, good := range []string{"westus2", "00000000-0000-0000-0000-000000000000", "rg.name_(1)", strings.Repeat("a", 90), "cli/cli", "Microsoft.Web/sites", "a..b"} {
+	for _, good := range []string{"westus2", "00000000-0000-0000-0000-000000000000", "rg.name_(1)", strings.Repeat("a", 90), "cli/cli", "Microsoft.Web/sites", "a..b", "SC Platform", "x y z", "SC Platform/web app"} {
 		if err := rs[3].Check(good); err != nil {
 			t.Errorf("%q: %v", good, err)
 		}
@@ -146,11 +146,13 @@ func TestParametersErrors(t *testing.T) {
 		{"  - {name: 1a, type: text, default: x}", `name "1a"`},
 		{"  - {name: a, type: text, default: x}\n  - {name: a, type: text, default: y}", "used twice"},
 		{"  - {name: a, type: text, default: \"x'y\"}", "value \"x'y\""},
-		{"  - {name: a, type: choice, choices: [x, \"a b\"]}", `value "a b"`},
+		{"  - {name: a, type: choice, choices: [x, \"a  b\"]}", `value "a  b"`},
 		{"  - {name: a, type: choice, choices: [x, y], default: z}", "not one of the choices"},
 		{"  - {name: a, type: choice, choices: [x, x]}", "listed twice"},
 		{"  - {name: a, type: text, default: x, choices: [y]}", "choices is only for type choice"},
 		{"  - {name: a, type: text, default: x, query: {connection: azure, kind: subscriptions}}", "query is only for type query"},
+		{"  - {name: a, type: text, default: x, value-column: node}", "value-column is only for type query"},
+		{"  - {name: a, type: choice, choices: [x], label-column: ip}", "label-column is only for type query"},
 		{"  - {name: a, type: query, default: x}", "query is required for type query"},
 		{"  - {name: a, type: query, default: x, query: {kind: subscriptions}}", "query: connection is required"},
 		{"  - {name: a, type: query, default: x, query: {connection: azure}}", "query: kind is required"},
@@ -250,5 +252,35 @@ panes:
 	}
 	if err == nil || !strings.Contains(err.Error(), "displayName") || !strings.Contains(err.Error(), "nope") {
 		t.Errorf("unknown parameter: %v", err)
+	}
+}
+
+func TestUnpicked(t *testing.T) {
+	rs := []Resolved{{Parameter: Parameter{Name: "env"}, Value: "prod"}, {Parameter: Parameter{Name: "sub"}, Value: "<subscription-id>"}}
+	if r, ok := Unpicked(rs, "<subscription-id>"); !ok || r.Name != "sub" {
+		t.Errorf("sub's placeholder: %v %v", r.Name, ok)
+	}
+	if _, ok := Unpicked(rs, "<workspace>"); ok {
+		t.Error("the file's own placeholder is no parameter's")
+	}
+	if _, ok := Unpicked(rs, ""); ok {
+		t.Error("no placeholder")
+	}
+}
+
+// TestUnquoted (#241): a ${name} that may have a space is flagged unless
+// quotes are right around it; its connection doesn't count.
+func TestUnquoted(t *testing.T) {
+	q := Query{Connection: "${env}", Params: []Param{
+		{"sql", "WHERE a = '${team}' AND b = ${svc} AND c = \"${kpi}\" AND d = '${svc}' AND e = $${svc}"},
+		{"tags", []any{"${zone}", map[string]any{"k": "'${team}'"}}},
+	}}
+	names := map[string]bool{"env": true, "team": true, "svc": true, "kpi": true, "zone": true}
+	got := strings.Join(Unquoted(q, names), ",")
+	if got != "svc,zone" {
+		t.Errorf("unquoted: %s, want svc,zone", got)
+	}
+	if got := Unquoted(q, map[string]bool{"team": true}); len(got) != 0 {
+		t.Errorf("only spaced names count: %v", got)
 	}
 }

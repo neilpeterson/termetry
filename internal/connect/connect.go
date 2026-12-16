@@ -13,6 +13,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"strings"
 	"time"
 
 	"github.com/neilpeterson/termetry/internal/config"
@@ -298,28 +299,46 @@ type Choice struct {
 // the first text field holds the values, and a second text field, if any,
 // their labels. Rows without a value, and repeats, are skipped; the order
 // is the query's.
-func Choices(frames []frame.Frame) ([]Choice, error) {
+func Choices(frames []frame.Frame, value, label string) ([]Choice, error) {
 	for _, f := range frames {
-		var text []frame.Field
-		for _, fl := range f.Fields {
-			if fl.Type == frame.String {
-				text = append(text, fl)
+		var vals, labels *frame.Field
+		if value == "" { // the first text column, and the second as labels
+			var text []*frame.Field
+			for i := range f.Fields {
+				if f.Fields[i].Type == frame.String {
+					text = append(text, &f.Fields[i])
+				}
+			}
+			if len(text) == 0 {
+				continue
+			}
+			vals = text[0]
+			if len(text) > 1 && label == "" {
+				labels = text[1]
+			}
+		} else {
+			var err error
+			if vals, err = column(f, value); err != nil {
+				return nil, err
 			}
 		}
-		if len(text) == 0 {
-			continue
+		if label != "" {
+			var err error
+			if labels, err = column(f, label); err != nil {
+				return nil, err
+			}
 		}
 		seen := map[string]bool{}
 		var out []Choice
-		for i, v := range text[0].Values {
+		for i, v := range vals.Values {
 			s, _ := v.(string)
 			if s == "" || seen[s] {
 				continue
 			}
 			seen[s] = true
 			c := Choice{Value: s}
-			if len(text) > 1 && i < len(text[1].Values) {
-				if l, _ := text[1].Values[i].(string); l != s {
+			if labels != nil && i < len(labels.Values) {
+				if l, _ := labels.Values[i].(string); l != s {
 					c.Label = l
 				}
 			}
@@ -327,7 +346,26 @@ func Choices(frames []frame.Frame) ([]Choice, error) {
 		}
 		return out, nil
 	}
+	if value != "" {
+		return nil, fmt.Errorf("the query returned no column %q to list choices from", value)
+	}
 	return nil, errors.New("the query returned no text column to list choices from")
+}
+
+// column is f's text field called name, for a listing's value-column or
+// label-column (#241).
+func column(f frame.Frame, name string) (*frame.Field, error) {
+	var names []string
+	for i := range f.Fields {
+		if f.Fields[i].Name == name {
+			if f.Fields[i].Type != frame.String {
+				return nil, fmt.Errorf("column %q isn't text", name)
+			}
+			return &f.Fields[i], nil
+		}
+		names = append(names, f.Fields[i].Name)
+	}
+	return nil, fmt.Errorf("the query returned no column %q (it has %s)", name, strings.Join(names, ", "))
 }
 
 // Open opens d's connection name with the connector of its type. One that

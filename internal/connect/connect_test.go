@@ -79,3 +79,43 @@ func TestSourceKey(t *testing.T) {
 		t.Errorf("%q %q", a.ID(), b.ID())
 	}
 }
+
+// TestChoicesColumns (#241): value-column and label-column pick a
+// listing's columns by name; without them the first text column is the
+// values and the second their labels.
+func TestChoicesColumns(t *testing.T) {
+	f := frame.Frame{Fields: []frame.Field{
+		{Name: "internal_ip", Type: frame.String, Values: []any{"10.0.0.4", "10.0.0.5"}},
+		{Name: "node", Type: frame.String, Values: []any{"node-a", "node-b"}},
+		{Name: "value", Type: frame.Number, Values: []any{1.0, 1.0}},
+	}}
+	fs := []frame.Frame{f}
+	cs, err := Choices(fs, "", "")
+	if err != nil || len(cs) != 2 || cs[0].Value != "10.0.0.4" || cs[0].Label != "node-a" {
+		t.Errorf("by position: %+v %v", cs, err)
+	}
+	cs, err = Choices(fs, "node", "")
+	if err != nil || len(cs) != 2 || cs[0].Value != "node-a" || cs[0].Label != "" {
+		t.Errorf("value-column alone: no labels: %+v %v", cs, err)
+	}
+	cs, err = Choices(fs, "node", "internal_ip")
+	if err != nil || cs[1].Value != "node-b" || cs[1].Label != "10.0.0.5" {
+		t.Errorf("both: %+v %v", cs, err)
+	}
+	cs, err = Choices(fs, "", "node")
+	if err != nil || cs[0].Value != "10.0.0.4" || cs[0].Label != "node-a" {
+		t.Errorf("label-column alone keeps the first text column as values: %+v %v", cs, err)
+	}
+	for _, c := range []struct{ value, label, want string }{
+		{"pod", "", `the query returned no column "pod" (it has internal_ip, node, value)`},
+		{"value", "", `column "value" isn't text`},
+		{"node", "zone", `the query returned no column "zone" (it has internal_ip, node, value)`},
+	} {
+		if _, err := Choices(fs, c.value, c.label); err == nil || err.Error() != c.want {
+			t.Errorf("%s/%s: %v, want %s", c.value, c.label, err, c.want)
+		}
+	}
+	if _, err := Choices(nil, "node", ""); err == nil || err.Error() != `the query returned no column "node" to list choices from` {
+		t.Errorf("no frames: %v", err)
+	}
+}

@@ -38,7 +38,7 @@ func TestLists(t *testing.T) {
 				t.Errorf("%s: %v", fields, err)
 			}
 		}
-		ch, err := connect.Choices(fs)
+		ch, err := connect.Choices(fs, "", "")
 		return ch, fs, err
 	}
 	subs, _, err := run(`{"kind":"subscriptions"}`)

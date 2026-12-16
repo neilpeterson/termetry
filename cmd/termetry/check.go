@@ -89,7 +89,7 @@ func checkCommand(args []string, stdout, stderr io.Writer) int {
 	w := data.PresetWindow(data.Presets[data.PresetIndex(r)].Label, checkNow())
 	cs := catalog.Connectors()
 	rep := check.Run(context.Background(), res, check.Options{
-		File: filepath.Base(path), Window: w, Connectors: cs, Connections: checkConns(cs), Params: rs,
+		File: filepath.Base(path), Window: w, Connectors: cs, Connections: checkConns(cs), Params: rs, Raw: d,
 	})
 	if *asJSON {
 		enc := json.NewEncoder(stdout)

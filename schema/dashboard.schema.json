@@ -2865,6 +2865,11 @@
             "description": "Shown in the p panel; default the name.",
             "type": "string"
           },
+          "label-column": {
+            "description": "A query parameter's column of labels for the values, when it isn't the second text column (#241).",
+            "minLength": 1,
+            "type": "string"
+          },
           "name": {
             "pattern": "^[A-Za-z_][A-Za-z0-9_]*$",
             "type": "string"
@@ -3925,6 +3930,11 @@
               "text",
               "query"
             ]
+          },
+          "value-column": {
+            "description": "A query parameter's column of values, when it isn't the first text column (#241).",
+            "minLength": 1,
+            "type": "string"
           }
         },
         "required": [

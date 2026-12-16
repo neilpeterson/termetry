@@ -75,6 +75,8 @@ type Param struct {
 	Problem string        `json:"problem,omitempty"`
 	Took    time.Duration `json:"-"`
 	Ms      int64         `json:"took_ms"`
+	// spaced is a listing with a value that has a space (#241).
+	spaced bool
 }
 
 // Pane is one pane's outcome.
@@ -119,6 +121,9 @@ type Options struct {
 	// Params are the resolved parameters (their values and queries); each
 	// query parameter's listing is run and reported (#241).
 	Params []config.Resolved
+	// Raw is the dashboard before substitution, to find a ${name} used
+	// outside quotes (#241); nil skips that check.
+	Raw *config.Dashboard
 }
 
 // Run runs every pane's queries in d (parameters already substituted),
@@ -141,6 +146,7 @@ func Run(ctx context.Context, d *config.Dashboard, o Options) Report {
 	}
 	r.Params = params(ctx, conns, o)
 	wg.Wait()
+	unquoted(&r, o)
 	for _, p := range r.Params {
 		switch p.Status {
 		case Warn:
@@ -193,7 +199,7 @@ func params(ctx context.Context, conns *opener, o Options) []Param {
 		p.Ms = p.Took.Milliseconds()
 		var cs []connect.Choice
 		if err == nil {
-			cs, err = connect.Choices(fs)
+			cs, err = connect.Choices(fs, r.ValueColumn, r.LabelColumn)
 		}
 		if err != nil {
 			p.Status, p.Problem = Error, Describe(Query{}, nil, err, 0).Error
@@ -203,13 +209,14 @@ func params(ctx context.Context, conns *opener, o Options) []Param {
 		in := false
 		for _, c := range cs {
 			if config.CheckValue(c.Value) == nil {
+				p.spaced = p.spaced || strings.Contains(c.Value, " ")
 				p.Choices++
 				in = in || c.Value == r.Value
 			}
 		}
 		switch {
 		case p.Choices == 0 && len(cs) > 0:
-			p.Status, p.Problem = Error, "no value it listed passes the value rule (letters, digits, . _ ( ) - and / between names)"
+			p.Status, p.Problem = Error, config.ErrNoValidValue.Error()
 		case p.Choices == 0:
 			p.Status, p.Problem = Warn, "lists no choices"
 		case !in && config.CheckValue(r.Value) == nil:
@@ -218,6 +225,55 @@ func params(ctx context.Context, conns *opener, o Options) []Param {
 		out = append(out, p)
 	}
 	return out
+}
+
+// unquoted warns where a parameter that may have a space (its value, a
+// choice, or a listed value has one) is used outside quotes in a pane's
+// or a listing's query (#241).
+func unquoted(r *Report, o Options) {
+	if o.Raw == nil {
+		return
+	}
+	spaced := map[string]bool{}
+	for _, p := range o.Raw.Parameters {
+		for _, c := range p.Choices {
+			spaced[p.Name] = spaced[p.Name] || strings.Contains(c, " ")
+		}
+	}
+	for _, p := range o.Params {
+		spaced[p.Name] = spaced[p.Name] || strings.Contains(p.Value, " ")
+	}
+	for _, p := range r.Params {
+		spaced[p.Name] = spaced[p.Name] || p.spaced
+	}
+	msg := func(names []string) string {
+		for i, n := range names {
+			names[i] = "${" + n + "}"
+		}
+		return strings.Join(names, ", ") + " can have spaces: put it in quotes"
+	}
+	for i := range r.Panes {
+		if i >= len(o.Raw.Panes) {
+			break
+		}
+		var names []string
+		for _, q := range o.Raw.Panes[i].AllQueries() {
+			names = append(names, config.Unquoted(q, spaced)...)
+		}
+		if len(names) > 0 {
+			r.Panes[i].problem(Warn, msg(names))
+		}
+	}
+	for i := range r.Params {
+		for _, p := range o.Raw.Parameters {
+			if p.Name != r.Params[i].Name || p.Query == nil {
+				continue
+			}
+			if names := config.Unquoted(*p.Query, spaced); len(names) > 0 && r.Params[i].Status == OK {
+				r.Params[i].Status, r.Params[i].Problem = Warn, msg(names)
+			}
+		}
+	}
 }
 
 // waitingOn is the earlier parameter whose value is still a <placeholder>
@@ -246,6 +302,9 @@ func pane(ctx context.Context, d *config.Dashboard, i int, spec config.Pane, con
 		return p // text: nothing to fetch
 	}
 	if ph := d.Placeholder(spec); ph != "" {
+		if r, ok := config.Unpicked(o.Params, ph); ok { // a choice, not the file (#241)
+			return p.fail(Warn, fmt.Sprintf("not run: choose %s first (-param %s=…)", r.Name, r.Name))
+		}
 		return p.fail(Warn, fmt.Sprintf("not run: fill in %s", ph))
 	}
 	p.Queries = make([]Query, len(qs))

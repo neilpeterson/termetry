@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"maps"
 	"regexp"
+	"sort"
 	"strings"
 )
 
@@ -24,6 +25,12 @@ type Parameter struct {
 	// any connection, whose first text column is the values and second, if
 	// any, their labels. It may use earlier parameters.
 	Query *Query `yaml:"query,omitempty" json:"query,omitempty"`
+	// ValueColumn and LabelColumn name the query's columns for the values
+	// and their labels (#241), when the first and second text columns
+	// aren't them (Prometheus sorts its labels, so the query can't order
+	// them).
+	ValueColumn string `yaml:"value-column,omitempty" json:"value-column,omitempty"`
+	LabelColumn string `yaml:"label-column,omitempty" json:"label-column,omitempty"`
 }
 
 // Parameter types.
@@ -59,9 +66,11 @@ func (p Parameter) Title() string {
 }
 
 // valueRE is the value rule: names, IDs, and paths of them (owner/repo,
-// Microsoft.Web/sites), so no value can close a quoted string or become
-// query syntax. A / only joins two parts; no part is . or .. (#241).
-var valueRE = regexp.MustCompile(`^[A-Za-z0-9._()\-]+(/[A-Za-z0-9._()\-]+)*$`)
+// Microsoft.Web/sites), so no value can close a quoted string. A / only
+// joins two parts; no part is . or .. (#241). Words in a part may be
+// separated by single spaces (#241: SQL names such as "SC Platform"), never
+// at the ends; quote ${name} where a value may have one (Unquoted).
+var valueRE = regexp.MustCompile(`^[A-Za-z0-9._()\-]+( [A-Za-z0-9._()\-]+)*(/[A-Za-z0-9._()\-]+( [A-Za-z0-9._()\-]+)*)*$`)
 
 // wholePlaceholderRE is a value that is all <placeholder>: a default still
 // to be filled in, which keeps the panes that use it from fetching.
@@ -79,7 +88,7 @@ func CheckValue(v string) error {
 		}
 	}
 	if bad {
-		return fmt.Errorf("value %q: use 1 to 90 letters, digits, . _ ( ) - or / (between names)", v)
+		return fmt.Errorf("value %q: use 1 to 90 letters, digits, . _ ( ) -, single spaces between words, or / (between names)", v)
 	}
 	return nil
 }
@@ -354,6 +363,12 @@ func checkParameters(ps []Parameter) []error {
 		if p.Type != ParamQuery && p.Query != nil {
 			pe("query is only for type query")
 		}
+		if p.Type != ParamQuery && p.ValueColumn != "" {
+			pe("value-column is only for type query")
+		}
+		if p.Type != ParamQuery && p.LabelColumn != "" {
+			pe("label-column is only for type query")
+		}
 		if p.Type == ParamQuery {
 			switch {
 			case p.Query == nil:
@@ -482,6 +497,67 @@ func (d *Dashboard) ResolveParams(sel map[string]string) ([]Resolved, error) {
 // Check checks a value chosen for the parameter (from -param, the p panel
 // or a choice list): the value rule, and for a choice parameter, that it's
 // one of the choices.
+// Unpicked is the parameter whose value is still the <placeholder> ph,
+// when a pane waits on ph: it waits on a choice, not on the file (#241).
+// False when ph is the file's own.
+// ErrNoValidValue is a listing whose values all fail the value rule
+// (#241): it failed, though the query worked.
+var ErrNoValidValue = errors.New("no value it listed passes the value rule (letters, digits, . _ ( ) -, single spaces between words, and / between names)")
+
+// Unquoted is the ${name}s, of those in names, that q uses outside quotes
+// in its own text (not its connection): a value with a space there could
+// add words to the query, as in WHERE id = ${v} (#241). Quoted is ' or "
+// right before and the same right after.
+func Unquoted(q Query, names map[string]bool) []string {
+	var out []string
+	seen := map[string]bool{}
+	var walk func(v any)
+	walk = func(v any) {
+		switch x := v.(type) {
+		case string:
+			for i := 0; i < len(x); i++ {
+				if !strings.HasPrefix(x[i:], "${") || (i > 0 && x[i-1] == '$') {
+					continue
+				}
+				end := strings.IndexByte(x[i+2:], '}')
+				if end < 0 {
+					return
+				}
+				name := x[i+2 : i+2+end]
+				after := i + 2 + end + 1
+				quoted := i > 0 && after < len(x) && (x[i-1] == '\'' || x[i-1] == '"') && x[after] == x[i-1]
+				if names[name] && !quoted && !seen[name] {
+					seen[name] = true
+					out = append(out, name)
+				}
+				i = after - 1
+			}
+		case []any:
+			for _, e := range x {
+				walk(e)
+			}
+		case map[string]any:
+			for _, e := range x {
+				walk(e)
+			}
+		}
+	}
+	for _, p := range q.Params {
+		walk(p.Value)
+	}
+	sort.Strings(out)
+	return out
+}
+
+func Unpicked(rs []Resolved, ph string) (Resolved, bool) {
+	for _, r := range rs {
+		if ph != "" && strings.Contains(r.Value, ph) {
+			return r, true
+		}
+	}
+	return Resolved{}, false
+}
+
 func (r Resolved) Check(v string) error {
 	if err := CheckValue(v); err != nil {
 		return fmt.Errorf("parameter %s: %w", r.Name, err)

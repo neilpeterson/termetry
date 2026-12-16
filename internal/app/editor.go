@@ -202,6 +202,9 @@ func (m *Model) runEditor() tea.Cmd {
 		if p.placeholder != "" {
 			ed.status.Status = check.Warn
 			ed.status.Problems = []string{"not run: fill in " + p.placeholder}
+			if r, ok := config.Unpicked(m.params, p.placeholder); ok { // a choice, not the file (#241)
+				ed.status.Problems = []string{"not run: choose " + r.Title() + " first (press p)"}
+			}
 		}
 		return nil
 	}
