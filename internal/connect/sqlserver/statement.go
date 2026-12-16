@@ -11,9 +11,10 @@ import (
 // refused are words that never run (#98): statements that write or change
 // the schema, procedures, SELECT … INTO, permissions, the functions that
 // reach another server, and the reserved words that can only start another
-// statement (T-SQL doesn't need a ; between two). All are reserved words,
-// so they can't be unquoted names: a column with one of these names is
-// written [Update].
+// statement (T-SQL doesn't need a ; between two). All but RECEIVE and SEND
+// are reserved words, so they can't be unquoted names: a column with one of
+// these names is written [Update]. RECEIVE and SEND (Service Broker, #354)
+// aren't reserved, so a column named Receive or Send is written [Receive].
 var refused = map[string]bool{
 	"INSERT": true, "UPDATE": true, "DELETE": true, "MERGE": true, "TRUNCATE": true,
 	"CREATE": true, "ALTER": true, "DROP": true,
@@ -25,6 +26,40 @@ var refused = map[string]bool{
 	"BEGIN": true, "COMMIT": true, "ROLLBACK": true, "SAVE": true,
 	"DBCC": true, "BACKUP": true, "RESTORE": true, "KILL": true,
 	"SHUTDOWN": true, "RECONFIGURE": true, "CHECKPOINT": true,
+	"DUMP": true, "LOAD": true, "SETUSER": true, "REVERT": true,
+	"ADD": true, "RAISERROR": true, "PRINT": true, "READTEXT": true,
+	"RECEIVE": true, "SEND": true,
+	"OPEN": true, "CLOSE": true, "DEALLOCATE": true,
+	"IF": true, "WHILE": true, "GOTO": true, "BREAK": true, "CONTINUE": true, "RETURN": true,
+}
+
+// refusedPhrases start a statement with a word that is fine on its own
+// inside a SELECT (CASE … END, a column named Next), so they're refused
+// only as the whole phrase (#262, #354).
+var refusedPhrases = [][]string{
+	{"NEXT", "VALUE", "FOR"}, // advances a sequence: a write
+	{"ENABLE", "TRIGGER"},
+	{"DISABLE", "TRIGGER"},
+	{"END", "CONVERSATION"}, // Service Broker
+	{"MOVE", "CONVERSATION"},
+	{"GET", "CONVERSATION"}, // GET CONVERSATION GROUP locks a group
+}
+
+// phraseAt returns the refused phrase that starts at ts[i], or "".
+func phraseAt(ts []token, i int) string {
+next:
+	for _, p := range refusedPhrases {
+		if i+len(p) > len(ts) {
+			continue
+		}
+		for j, w := range p {
+			if ts[i+j].word != w {
+				continue next
+			}
+		}
+		return strings.Join(p, " ")
+	}
+	return ""
 }
 
 // ErrNotSelect is the error a refused statement wraps.
@@ -184,9 +219,9 @@ func Check(sql string) error {
 			return fmt.Errorf("%w: found a second statement after ;", ErrNotSelect)
 		case refused[t.word]:
 			return fmt.Errorf("%w: found %s", ErrNotSelect, t.word)
-		case t.word == "NEXT" && i+2 < len(ts) && ts[i+1].word == "VALUE" && ts[i+2].word == "FOR":
-			// NEXT VALUE FOR advances a sequence: a write (#262)
-			return fmt.Errorf("%w: found NEXT VALUE FOR", ErrNotSelect)
+		}
+		if p := phraseAt(ts, i); p != "" {
+			return fmt.Errorf("%w: found %s", ErrNotSelect, p)
 		}
 	}
 	return nil
