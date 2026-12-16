@@ -89,6 +89,9 @@ func New() *Connector { return &Connector{} }
 
 func (*Connector) Type() string { return Type }
 
+// ValueFormat quotes several values in a SQL query, for IN (${ns}) (#249).
+func (*Connector) ValueFormat(string) string { return "quoted" }
+
 // settings are a sqlserver connection's settings.
 type settings struct {
 	Server   string // host[,port]

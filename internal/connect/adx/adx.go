@@ -61,6 +61,9 @@ func New() *Connector { return &Connector{} }
 
 func (*Connector) Type() string { return Type }
 
+// ValueFormat quotes several values in a KQL query, for in (${ns}) (#249).
+func (*Connector) ValueFormat(string) string { return "quoted" }
+
 // settings are a connection's settings.
 type settings struct {
 	Cluster  string `json:"cluster"`

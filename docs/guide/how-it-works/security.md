@@ -56,7 +56,7 @@ At 10 MB it becomes `audit.log.1` and a new one starts, so it uses about 20 MB a
 
 ## Parameter values
 
-A [parameter](../parameters.md)'s value can have only letters, digits, `.` `_` `(` `)` `-`, single spaces between words and `/` between names, wherever it came from. So it can't change a query's syntax, such as closing a string or adding a statement. A value with spaces is safe in quotes (`'${team}'`); outside them its words would become part of the query, so termetry refuses such a value there, and `termetry check` warns ahead of time about a parameter that can have spaces used without quotes. It still changes what a pane reads, as it's meant to: a value in a resource ID or a host picks that resource or host.
+A [parameter](../parameters.md)'s value can have only letters, digits, `.` `_` `(` `)` `-`, single spaces between words and `/` between names, wherever it came from. So it can't change a query's syntax, such as closing a string or adding a statement. A value with spaces is safe in quotes (`'${team}'`); outside them its words would become part of the query, so termetry refuses such a value there, and `termetry check` warns ahead of time about a parameter that can have spaces used without quotes. When a parameter holds several values, each follows the same rule, and termetry writes the separators and quotes between them, so none can come from a value. It still changes what a pane reads, as it's meant to: a value in a resource ID or a host picks that resource or host.
 
 ## Text from data
 

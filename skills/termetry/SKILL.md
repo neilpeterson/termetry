@@ -17,7 +17,7 @@ Each source has a reference: [references/azure.md](references/azure.md) (metrics
 4. `termetry validate <name>` checks only the file (offline, no sign-in): use it when the user can't reach Azure.
 5. To see a pane as the user will, `termetry export <name> -pane <title> -o /tmp/pane.png` draws it to a PNG you can look at. For pictures and snapshots on a schedule (cron, CI), see [references/export.md](references/export.md).
 
-`check` takes `-range 15m|1h|4h|1d|7d|30d` (default: the file's `range`) and `-param name=value`. It exits 1 on errors, and on warnings too with `-strict`. Per pane, the JSON report gives `status` (`ok`, `warn`, `error`), `rows`, `series`, `took_ms`, `problems` (the pane's own messages) and `queries` (each with `connection`, `caption`, `rows`, `series`, `first`/`last` time, `capped`, `took_ms`, `error`). The report's `connections` lists each connection the panes use, with the `hosts` it contacts and its `sign_in` (`name`, `type`, `hosts`, `sign_in`): if a host isn't one the user named or expects, say so. Its `parameters` lists each `query` parameter's listing (`name`, `status`, `choices`, `problem`, `took_ms`), checked before the panes; a query parameter without a `default` takes its first listed value.
+`check` takes `-range 15m|1h|4h|1d|7d|30d` (default: the file's `range`) and `-param name=value` (several values as `name=a,b`, All as `name=All`). It exits 1 on errors, and on warnings too with `-strict`. Per pane, the JSON report gives `status` (`ok`, `warn`, `error`), `rows`, `series`, `took_ms`, `problems` (the pane's own messages) and `queries` (each with `connection`, `caption`, `rows`, `series`, `first`/`last` time, `capped`, `took_ms`, `error`). The report's `connections` lists each connection the panes use, with the `hosts` it contacts and its `sign_in` (`name`, `type`, `hosts`, `sign_in`): if a host isn't one the user named or expects, say so. Its `parameters` lists each `query` parameter's listing (`name`, `status`, `choices`, `value`, `problem`, `took_ms`; `value` is a list for a multi parameter, or `"All"`), checked before the panes; a query parameter without a `default` takes its first listed value.
 
 | `check` says | What to do |
 |---|---|
@@ -37,6 +37,7 @@ Each source has a reference: [references/azure.md](references/azure.md) (metrics
 | `not run: fill in <placeholder>` | Ask the user for the real value (a resource ID, a workspace); never invent one |
 | `not run: choose x first (-param x=…)`, `not listed: choose x first` | A parameter is still at its `<placeholder>` default: pass `-param x=<value>` to check, or ask the user for one |
 | `${x} can have spaces: put it in quotes` | Quote it in the query: `'${x}'` |
+| `${x} can hold several values, which this query can't take; add a format` | Write `${x:csv}` (or another format) there, or use it where the connection takes a list |
 | `${x}` param: `lists no choices`, `the query returned no text column …`, `column "v" isn't text`, `rg-x isn't in the list` | Fix the parameter's `query`, or its `value-column`/`label-column`; a missing value may be fine if the user expects it |
 
 ## The file
@@ -79,7 +80,7 @@ panes:
 - Panes fill rows left to right in file order; `full` takes a row of its own; a row that isn't full stretches its panes.
 - Status colors (2xx green, 4xx amber, 5xx red) and threshold colors are fixed, and series take the next palette color; `theme` changes only the look. The one color a file sets is a field's `color` (`blue`, `teal`, `violet`, `pink`, `lime`, `sky`, `purple`, `sand`, `ok`, `info`, `warn`, `error`), for a stat pane's filled tiles or a gauge's arc.
 - `cache: false` on a connection (any type) keeps its results off disk; suggest it when the user says a source is sensitive. `true` is the default, and only `true` or `false` is allowed.
-- `parameters:` make one file serve several environments: `${env}` in queries, connection settings and titles, or as a query's `connection` to switch between whole connections. A `type: query` parameter lists its choices with a query on any connection. See [references/azure.md](references/azure.md#parameters), and each source's reference for how to list choices with it.
+- `parameters:` make one file serve several environments: `${env}` in queries, connection settings and titles, or as a query's `connection` to switch between whole connections. A `type: query` parameter lists its choices with a query on any connection. `multi: true` lets a choice or query parameter hold several values and `all: true` adds `All` (every listed value, or `all-value:` such as `.*`); `${x}` then writes them as the query's language takes a list (Prometheus `a|b` for `=~"${x}"`; KQL and SQL `'a','b'` for `in (${x})`), `${x:csv}`, `:pipe`, `:regex`, `:quoted`, `:doublequoted` or `:raw` overrides it, and GitHub and Azure `metrics` need one. A list element that is exactly `"${x}"` becomes one element per value. A multi parameter can't pick a connection. See [references/azure.md](references/azure.md#parameters), and each source's reference for how to list choices with it.
 
 ## Choosing a pane
 

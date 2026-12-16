@@ -15,7 +15,7 @@ Opening a dashboard or the demo takes these flags, before or after the name (`te
 | Flag | Default | Meaning |
 |---|---|---|
 | `-range` | the file's, else `4h` | `15m`, `1h`, `4h`, `1d`, `7d` or `30d` |
-| `-param` | the file's defaults | Set a [parameter](parameters.md), as `name=value`. Repeat it for several |
+| `-param` | the file's defaults | Set a [parameter](parameters.md), as `name=value`. Repeat it for several parameters; give several values as `name=a,b`, and All as `name=All` |
 | `-pixels` | `auto` | [Chart images](how-it-works/drawing.md#images-or-text): `auto`, `on` or `off` |
 
 ## Write a dashboard

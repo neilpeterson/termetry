@@ -71,6 +71,7 @@ panes:
       legend: "{{pod}}"
 ```
 
+- With `multi: true`, use the parameter in a regex matcher, `namespace=~"${ns}"`: it writes `web|api`, escaping `.` `(` `)`. `all: true` with `all-value: .*` makes All match every namespace without listing them in the query.
 - The values are the first text column and the labels the second, but an instant query's label columns are sorted by name, so with two labels name them: `value-column` and `label-column` (keys of the parameter, not its `query`). Don't add a `legend`: it replaces the label columns with one `series` column.
 - Narrow a list by an earlier parameter in the selector (`{cluster="${cluster}"}`); it's fetched again when that one changes. Without a `default`, the first listed value is used.
 

@@ -19,6 +19,9 @@ import (
 
 // Dashboard is one dashboard file.
 type Dashboard struct {
+	// cat is the catalog it was loaded with: Resolve asks it each
+	// connector's default value format (#249). Nil: none.
+	cat Catalog
 	// Version is the file format's version (see Version): written on
 	// every save, optional when read.
 	Version int    `yaml:"version,omitempty" json:"version,omitempty"`
@@ -283,6 +286,10 @@ type Catalog interface {
 	CheckQuery(c Connection, q Query) error
 	// MinHeight is the fewest rows a pane type draws in (0 = unknown).
 	MinHeight(paneType string) int
+	// ValueFormat is how ${name} of a multi parameter is written into q on
+	// c by default (#249): one of Formats, or "" when c's connector can't
+	// take several values in q.
+	ValueFormat(c Connection, q Query) string
 }
 
 // mustCatalog panics when an entry point that validates is given no
@@ -487,7 +494,13 @@ func Validate(d *Dashboard, cat Catalog) []error {
 // validateAll is Validate; a nil cat skips the catalog's checks (config's
 // own tests).
 func validateAll(d *Dashboard, cat Catalog) []error {
+	if cat != nil {
+		d.cat = cat
+	}
 	if errs := checkParameters(d.Parameters); len(errs) > 0 {
+		return errs
+	}
+	if errs := d.formatErrors(); len(errs) > 0 {
 		return errs
 	}
 	r, err := d.Resolve(nil)

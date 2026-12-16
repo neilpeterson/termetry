@@ -48,6 +48,18 @@ func (Connector) CheckConfig(cfg json.RawMessage) error {
 	return nil
 }
 
+// ValueFormat is the first of Accepts' default formats for kind (#249).
+func (k Connector) ValueFormat(kind string) string {
+	for _, a := range k.Accepts {
+		if f, ok := a.(connect.ValueFormatter); ok {
+			if v := f.ValueFormat(kind); v != "" {
+				return v
+			}
+		}
+	}
+	return ""
+}
+
 // CheckQuery accepts a query one of Accepts would.
 func (k Connector) CheckQuery(fields json.RawMessage) error {
 	var first error

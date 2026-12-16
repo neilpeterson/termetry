@@ -103,6 +103,15 @@ func (Catalog) ConnectionTypes() []string {
 	return out
 }
 
+// ValueFormat is c's connector's default format for a multi parameter in
+// q (#249): "" when it has none.
+func (k Catalog) ValueFormat(c config.Connection, q config.Query) string {
+	if f, ok := k.connector(c.Type).(connect.ValueFormatter); ok {
+		return f.ValueFormat(q.Kind)
+	}
+	return ""
+}
+
 // MinHeight is a widget type's fewest rows (0 when there's no such type).
 func (Catalog) MinHeight(typ string) int {
 	k, _ := Type(typ)
@@ -334,7 +343,10 @@ func Schema() []byte {
 					"type":         enum(config.ParamTypes),
 					"label":        obj{"type": "string", "description": "Shown in the p panel; default the name."},
 					"choices":      obj{"type": "array", "minItems": 1, "items": obj{"type": "string"}, "description": "A choice parameter's values; the first is the default."},
-					"default":      obj{"type": "string", "description": "Required for text. A query parameter without one takes its first listed value. Values are 1-90 letters, digits, . _ ( ) or -, single spaces between words, and / between names."},
+					"default":      obj{"type": []string{"string", "array"}, "items": obj{"type": "string"}, "description": "Required for text. A query parameter without one takes its first listed value, or All with all: true. A multi parameter may give a list, and an all one All. Values are 1-90 letters, digits, . _ ( ) or -, single spaces between words, and / between names."},
+					"multi":        obj{"type": "boolean", "description": "A choice or query parameter that can hold several values (#249). ${name} writes them as its query's connector does (Prometheus a|b, KQL and SQL 'a','b'); ${name:csv}, :pipe, :regex, :quoted, :doublequoted or :raw asks for a format. A list element that is exactly ${name} becomes one element per value."},
+					"all":          obj{"type": "boolean", "description": "Adds an All choice to a choice or query parameter: every listed value, or all-value (#249)."},
+					"all-value":    obj{"type": "string", "description": "What All writes in place of every listed value, as written (such as .* for a PromQL =~). Needs all: true."},
 					"query":        withDescription(querySchema(), "A query parameter's query (#241): any query a pane could run, on any connection. The first text column of its answer is the choices, and a second their labels. It may use earlier parameters, and is listed again when they change."),
 					"value-column": obj{"type": "string", "minLength": 1, "description": "A query parameter's column of values, when it isn't the first text column (#241)."},
 					"label-column": obj{"type": "string", "minLength": 1, "description": "A query parameter's column of labels for the values, when it isn't the second text column (#241)."},

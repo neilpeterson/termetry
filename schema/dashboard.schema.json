@@ -2849,6 +2849,14 @@
       "items": {
         "additionalProperties": false,
         "properties": {
+          "all": {
+            "description": "Adds an All choice to a choice or query parameter: every listed value, or all-value (#249).",
+            "type": "boolean"
+          },
+          "all-value": {
+            "description": "What All writes in place of every listed value, as written (such as .* for a PromQL =~). Needs all: true.",
+            "type": "string"
+          },
           "choices": {
             "description": "A choice parameter's values; the first is the default.",
             "items": {
@@ -2858,8 +2866,14 @@
             "type": "array"
           },
           "default": {
-            "description": "Required for text. A query parameter without one takes its first listed value. Values are 1-90 letters, digits, . _ ( ) or -, single spaces between words, and / between names.",
-            "type": "string"
+            "description": "Required for text. A query parameter without one takes its first listed value, or All with all: true. A multi parameter may give a list, and an all one All. Values are 1-90 letters, digits, . _ ( ) or -, single spaces between words, and / between names.",
+            "items": {
+              "type": "string"
+            },
+            "type": [
+              "string",
+              "array"
+            ]
           },
           "label": {
             "description": "Shown in the p panel; default the name.",
@@ -2869,6 +2883,10 @@
             "description": "A query parameter's column of labels for the values, when it isn't the second text column (#241).",
             "minLength": 1,
             "type": "string"
+          },
+          "multi": {
+            "description": "A choice or query parameter that can hold several values (#249). ${name} writes them as its query's connector does (Prometheus a|b, KQL and SQL 'a','b'); ${name:csv}, :pipe, :regex, :quoted, :doublequoted or :raw asks for a format. A list element that is exactly ${name} becomes one element per value.",
+            "type": "boolean"
           },
           "name": {
             "pattern": "^[A-Za-z_][A-Za-z0-9_]*$",

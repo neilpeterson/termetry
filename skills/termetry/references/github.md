@@ -116,7 +116,7 @@ Use a workflow's file name from `gh workflow list` (`ci.yml`) for `workflow`. Tr
 
 ## Parameter choices
 
-A `type: query` parameter can list choices from a table query: name the column with `value-column`, since the first text column is `title` (titles have characters values can't, and are left out).
+A `type: query` parameter can list choices from a table query: name the column with `value-column`, since the first text column is `title` (titles have characters values can't, and are left out). GitHub queries take no list of values, so a `multi: true` parameter needs a format there (`${author:csv}`), or `termetry check` refuses it.
 
 ```yaml
 name: PRs and runs

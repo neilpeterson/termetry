@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"maps"
+	"slices"
 	"strings"
 	"time"
 
@@ -31,6 +32,10 @@ type paramState struct {
 	err     string // why the last value typed was refused
 	rect    render.Rect
 	page    int // choices shown at once, for pgup and pgdown
+	// ticked are a multi parameter's values ticked in the open list, and
+	// all is All ticked (#249); enter applies them.
+	ticked []string
+	all    bool
 }
 
 // choiceList is a discovered parameter's listed choices.
@@ -70,6 +75,11 @@ const choicesTimeout = 45 * time.Second
 // can't resolve (it validated, so this shouldn't happen) runs as written.
 func (m *Model) resolve(d *config.Dashboard) {
 	keep := map[string]string{}
+	for _, p := range d.Parameters { // the listed values All stands for (#249)
+		if v, ok := m.pick[config.ListedKey(p.Name)]; ok {
+			keep[config.ListedKey(p.Name)] = v
+		}
+	}
 	for _, p := range d.Parameters {
 		v, ok := m.pick[p.Name]
 		if !ok {
@@ -191,6 +201,9 @@ func (m *Model) onChoices(msg choicesMsg) tea.Cmd {
 		items = c.items // a refresh that failed keeps the cached list, marked !
 	}
 	m.choices[msg.name] = choiceList{key: msg.key, items: items, err: err, loading: msg.cached, relisted: c.relisted}
+	if cmd := m.setListed(msg.name, items); cmd != nil {
+		return cmd
+	}
 	if _, picked := m.pick[msg.name]; !picked && len(items) > 0 {
 		for _, r := range m.params {
 			if r.Name == msg.name && r.FirstListed { // no default: the first listed (#241)
@@ -202,6 +215,37 @@ func (m *Model) onChoices(msg choicesMsg) tea.Cmd {
 		return nil // not a re-list: a value typed in p stays
 	}
 	return m.resetCarried(msg.name, items)
+}
+
+// setListed keeps a query parameter's listed values, which All stands for
+// (#249), and rebuilds the panes when it is set to All and they changed.
+func (m *Model) setListed(name string, items []connect.Choice) tea.Cmd {
+	var r config.Resolved
+	for _, p := range m.params {
+		if p.Name == name {
+			r = p
+		}
+	}
+	if !r.All || len(items) == 0 {
+		return nil
+	}
+	vs := make([]string, len(items))
+	for i, it := range items {
+		vs[i] = it.Value
+	}
+	k, v := config.ListedKey(name), config.Join(vs)
+	if m.pick == nil {
+		m.pick = map[string]string{}
+	}
+	if m.pick[k] == v {
+		return nil
+	}
+	m.pick[k] = v
+	if r.Value != config.AllToken {
+		m.resolve(m.dash)
+		return nil
+	}
+	return m.setParam(name, config.AllToken)
 }
 
 // usable are the items that pass the value rule: never offer one it
@@ -220,14 +264,29 @@ func usable(items []connect.Choice) []connect.Choice {
 // to the first listed choice (#241): one picked in p before an earlier
 // parameter changed. The file's default and a -param value are kept, even
 // when not listed.
+//
+// Of several values, each the new listing lacks is dropped; with none
+// left, it takes the first listed, or All with all: true (#249).
 func (m *Model) resetCarried(name string, items []connect.Choice) tea.Cmd {
 	v, picked := m.pick[name]
-	if !picked || len(items) == 0 || v == m.o.Params[name] {
+	if !picked || len(items) == 0 || v == m.o.Params[name] || v == config.AllToken {
 		return nil
 	}
-	for _, it := range items {
-		if it.Value == v {
-			return nil
+	var keep []string
+	for _, x := range config.Picked(v) {
+		if slices.ContainsFunc(items, func(it connect.Choice) bool { return it.Value == x }) {
+			keep = append(keep, x)
+		}
+	}
+	switch {
+	case config.Join(keep) == v:
+		return nil
+	case len(keep) > 0:
+		return m.setParam(name, config.Join(keep))
+	}
+	for _, r := range m.params {
+		if r.Name == name && r.All {
+			return m.setParam(name, config.AllToken)
 		}
 	}
 	return m.setParam(name, items[0].Value)
@@ -262,7 +321,7 @@ func (m *Model) options(r config.Resolved) []connect.Choice {
 		}
 		return false
 	}
-	for _, v := range []string{r.Default, r.Value} {
+	for _, v := range append(config.Picked(string(r.Default)), config.Picked(r.Value)...) {
 		if v != "" && !has(v) && config.CheckValue(v) == nil && r.Type != config.ParamText {
 			out = append(out, connect.Choice{Value: v})
 		}
@@ -270,11 +329,17 @@ func (m *Model) options(r config.Resolved) []connect.Choice {
 	return out
 }
 
+// allChoice is the All row of a list with all: true (#249).
+var allChoice = connect.Choice{Value: config.AllToken, Label: config.AllName}
+
 // filtered are r's options matching the typed filter (case-insensitive,
 // by value or label).
 func (m *Model) filtered(r config.Resolved) []connect.Choice {
 	f := strings.ToLower(m.pp.filter)
 	var out []connect.Choice
+	if r.All && (f == "" || strings.Contains("all", f)) {
+		out = append(out, allChoice)
+	}
 	for _, c := range m.options(r) {
 		if f == "" || strings.Contains(strings.ToLower(c.Value), f) || strings.Contains(strings.ToLower(c.Label), f) {
 			out = append(out, c)
@@ -300,8 +365,13 @@ func (m *Model) pickParam(i int) {
 	r := m.params[i]
 	pp.open, pp.idx = true, i
 	pp.picking, pp.filter, pp.err, pp.cur = true, "", "", 0
+	pp.ticked, pp.all = config.Picked(r.Value), r.Value == config.AllToken
+	first := r.Value
+	if len(pp.ticked) > 0 {
+		first = pp.ticked[0]
+	}
 	for j, c := range m.filtered(r) {
-		if c.Value == r.Value {
+		if c.Value == first {
 			pp.cur = j
 		}
 	}
@@ -372,7 +442,19 @@ func (m *Model) paramKey(msg tea.KeyMsg) tea.Cmd {
 			pp.filter = string(rs[:len(rs)-1])
 			pp.cur, pp.err = 0, ""
 		}
+	case " ":
+		if !r.Multi {
+			pp.filter += " "
+			pp.cur, pp.err = 0, ""
+			break
+		}
+		if pp.cur < len(opts) {
+			m.toggle(opts[pp.cur].Value)
+		}
 	case "enter":
+		if r.Multi {
+			return m.applyTicked(r, opts)
+		}
 		v := ""
 		switch {
 		case r.Type != config.ParamText && pp.cur < len(opts):
@@ -401,6 +483,51 @@ func (m *Model) paramKey(msg tea.KeyMsg) tea.Cmd {
 	return nil
 }
 
+// toggle ticks or unticks v in the open multi list (#249). Ticking All
+// clears the others, and ticking another clears All.
+func (m *Model) toggle(v string) {
+	pp := &m.pp
+	pp.err = ""
+	if v == config.AllToken {
+		pp.all, pp.ticked = !pp.all, nil
+		return
+	}
+	pp.all = false
+	if i := slices.Index(pp.ticked, v); i >= 0 {
+		pp.ticked = slices.Delete(pp.ticked, i, i+1)
+		return
+	}
+	pp.ticked = append(pp.ticked, v)
+}
+
+// applyTicked applies the open multi list's ticks (#249): All, or the
+// values ticked. A value typed that no row matches is ticked first.
+// Nothing ticked means All with all: true; without it, the selection
+// stays and the list says so.
+func (m *Model) applyTicked(r config.Resolved, opts []connect.Choice) tea.Cmd {
+	pp := &m.pp
+	if len(opts) == 0 && pp.filter != "" && r.Type != config.ParamChoice {
+		m.toggle(pp.filter)
+	}
+	v := config.Join(pp.ticked)
+	switch {
+	case pp.all, v == "" && r.All:
+		v = config.AllToken
+	case v == "":
+		pp.err = "pick at least one"
+		return nil
+	}
+	if err := r.Check(v); err != nil {
+		pp.err = strings.TrimPrefix(err.Error(), "parameter "+r.Name+": ")
+		return nil
+	}
+	pp.picking, pp.err = false, ""
+	if v == r.Value {
+		return nil
+	}
+	return m.setParam(r.Name, v)
+}
+
 // ---------- the parameter row ----------
 
 // paramValue is a value's color in the parameter row: a little brighter
@@ -414,14 +541,40 @@ type paramSpan struct {
 }
 
 // shownValue is what the parameter row shows for a parameter: its value's
-// label when its list gave one, else the value.
+// label when its list gave one, else the value. Several show the first and
+// a count, "web, +2"; All shows All (#249).
 func (m *Model) shownValue(r config.Resolved) string {
+	if r.Value == config.AllToken {
+		return config.AllName
+	}
+	vs := config.Picked(r.Value)
+	if len(vs) == 0 {
+		return r.Value
+	}
+	s := m.label(r, vs[0])
+	if len(vs) > 1 {
+		s += fmt.Sprintf(", +%d", len(vs)-1)
+	}
+	return s
+}
+
+// label is v's label in r's list, else v.
+func (m *Model) label(r config.Resolved, v string) string {
 	for _, it := range m.choices[r.Name].items {
-		if it.Value == r.Value && it.Label != "" {
+		if it.Value == v && it.Label != "" {
 			return it.Label
 		}
 	}
-	return r.Value
+	return v
+}
+
+// flyValue is the p fly-out's value for a parameter: as the row shows it,
+// but several as a count, "3 of 12" (#249).
+func (m *Model) flyValue(r config.Resolved) string {
+	if vs := config.Picked(r.Value); len(vs) > 1 {
+		return fmt.Sprintf("%d of %d", len(vs), len(m.options(r)))
+	}
+	return m.shownValue(r)
 }
 
 // paramRow draws every parameter on row y as dim name and bright value
@@ -584,12 +737,22 @@ func (m *Model) drawParams(c *render.Canvas, top int) render.Rect {
 				name += " !"
 			}
 			c.Text(r.X+3, y, render.Clip(name, inner/2), render.Dim, false)
-			c.RightText(r.X+r.W-3, y, render.Clip(m.shownValue(p), inner-render.Width(render.Clip(name, inner/2))-2), render.Title, true)
+			c.RightText(r.X+r.W-3, y, render.Clip(m.flyValue(p), inner-render.Width(render.Clip(name, inner/2))-2), render.Title, true)
 		}
 	} else {
 		p := m.params[m.pp.idx]
 		footer = "filter: type · enter apply · esc back"
+		if p.Multi {
+			footer = "space toggle · enter apply · esc back"
+		}
 		c.Text(r.X+3, y0, render.Clip(p.Title(), inner), g[1], true)
+		if p.Multi {
+			n := "All"
+			if !m.pp.all {
+				n = fmt.Sprintf("%d of %d", len(m.pp.ticked), len(m.options(p)))
+			}
+			c.RightText(r.X+r.W-3, y0, n, render.Dim, false)
+		}
 		fx := c.Text(r.X+3, y0+1, "› ", render.Accent, true)
 		fx = c.Text(fx, y0+1, render.Clip(m.pp.filter, inner-3), render.Text, false)
 		c.Set(fx, y0+1, '▏', render.Accent, false)
@@ -626,19 +789,26 @@ func (m *Model) drawParams(c *render.Canvas, top int) render.Rect {
 				highlight(yy)
 			}
 			mark := "  "
-			if o.Value == p.Value {
+			switch {
+			case p.Multi && (o.Value == config.AllToken && m.pp.all || slices.Contains(m.pp.ticked, o.Value)):
+				mark = "[x] "
+			case p.Multi:
+				mark = "[ ] "
+			case o.Value == p.Value:
 				mark = "● "
 			}
 			x := c.Text(r.X+3, yy, mark, g[1], true)
-			if o.Label != "" {
+			if o.Value == config.AllToken {
+				c.Text(x, yy, config.AllName, render.Title, false)
+			} else if o.Label != "" {
 				// the label is what people read: it gets the room, and
 				// the value (often an ID) shortens first, to 8 cells
-				avail := inner - 2
+				avail := inner - render.Width(mark)
 				lw := min(render.Width(o.Label), max(avail/2, avail-2-min(8, render.Width(o.Value))))
 				x = c.Text(x, yy, render.Clip(o.Label, lw), render.Title, false)
 				c.RightText(r.X+r.W-3, yy, render.Clip(o.Value, r.X+r.W-3-x-2), render.Dim, false)
 			} else {
-				c.Text(x, yy, render.Clip(o.Value, inner-2), render.Title, false)
+				c.Text(x, yy, render.Clip(o.Value, inner-render.Width(mark)), render.Title, false)
 			}
 		}
 		if len(opts) == 0 && p.Type != config.ParamText && m.pp.filter != "" {
@@ -651,6 +821,9 @@ func (m *Model) drawParams(c *render.Canvas, top int) render.Rect {
 
 // paramHints are the header hints while the fly-out is open.
 func (m *Model) paramHints() []widgets.Hint {
+	if m.pp.picking && m.pp.idx < len(m.params) && m.params[m.pp.idx].Multi {
+		return []widgets.Hint{{Key: "space", Desc: "toggle"}, {Key: "enter", Desc: "apply"}, {Key: "esc", Desc: "back"}}
+	}
 	if m.pp.picking {
 		return []widgets.Hint{{Key: "enter", Desc: "apply"}, {Key: "esc", Desc: "back"}}
 	}

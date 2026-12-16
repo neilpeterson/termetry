@@ -41,7 +41,7 @@ panes:
 - **Cross-cluster:** `cluster('<host>').database('<db>').<Table>` works; it runs on the connection's cluster with the user's identity.
 - **Only queries:** a query that starts with a control command (`.show tables`, `.set-or-append`) is refused (`.show is a control command: only queries run`), and the cluster is asked to refuse writes. Kusto Explorer lines (`:setDefaultCluster`, `:setDefaultDb`, `#connect`) aren't KQL: remove them and put the cluster and database on the connection. There is no table lookup through termetry: ask the user for table and column names, or read them from a query they already run.
 
-**Parameter choices:** a `type: query` parameter lists its choices with a `kind: kql` query that ends in `| distinct <column>` (a text column; `| distinct Service, ServiceName` adds labels). Filter on `_start`/`_end` as for any query. The same works on an azure `logs` query.
+**Parameter choices:** a `type: query` parameter lists its choices with a `kind: kql` query that ends in `| distinct <column>` (a text column; `| distinct Service, ServiceName` adds labels). Filter on `_start`/`_end` as for any query. The same works on an azure `logs` query. With `multi: true`, filter with `| where Service in (${svc})`: termetry writes `'a','b'`.
 
 ```yaml
 name: services by name
