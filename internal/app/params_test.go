@@ -523,11 +523,16 @@ func TestParamsNoValidValue(t *testing.T) {
 func TestParamsResetCarried(t *testing.T) {
 	d := parse(t, paramDash)
 	m := New(Options{Dashboard: d, Params: map[string]string{"region": "westus2"}})
-	m.choices = map[string]choiceList{"env": {key: "k", loading: true}, "region": {key: "r", loading: true}}
+	m.choices = map[string]choiceList{"env": {key: "k", loading: true}, "region": {key: "r", loading: true, relisted: true}}
 	m.pick["env"] = "staging"
 	m.onChoices(choicesMsg{name: "env", key: "k", items: []connect.Choice{{Value: "dev"}, {Value: "prod"}}})
+	if m.pick["env"] != "staging" {
+		t.Errorf("not a re-list: a value typed in p stays: %q", m.pick["env"])
+	}
+	m.choices["env"] = choiceList{key: "k2", loading: true, relisted: true}
+	m.onChoices(choicesMsg{name: "env", key: "k2", items: []connect.Choice{{Value: "dev"}, {Value: "prod"}}})
 	if m.pick["env"] != "dev" {
-		t.Errorf("a carried value no longer listed goes to the first: %q", m.pick["env"])
+		t.Errorf("a carried value a re-list no longer has goes to the first: %q", m.pick["env"])
 	}
 	m.onChoices(choicesMsg{name: "region", key: "r", items: []connect.Choice{{Value: "eastus"}}})
 	if m.pick["region"] != "westus2" {
@@ -702,5 +707,23 @@ func TestParamsListCache(t *testing.T) {
 	}
 	if m2.pick["env"] != "a" {
 		t.Errorf("the first listed value comes from the cache: %q", m2.pick["env"])
+	}
+}
+
+// TestParamsCachedKeptOnFailure (#241, review): a fresh listing that fails
+// before the cached message is handled still keeps the cached choices.
+func TestParamsCachedKeptOnFailure(t *testing.T) {
+	dir := t.TempDir()
+	calls := 0
+	f := listFake(&calls, map[string][]any{"Envs": {"a", "b"}}, nil)
+	m := New(Options{Dashboard: parse(t, listDash), Connections: map[string]connect.Connection{"azure": f, "a": f, "b": f}, Loader: data.NewLoader(dir)})
+	run(m, m.listChoices())
+	f2 := listFake(&calls, nil, map[string]bool{"Envs": true})
+	m2 := New(Options{Dashboard: parse(t, listDash), Connections: map[string]connect.Connection{"azure": f2, "a": f2, "b": f2}, Loader: data.NewLoader(dir)})
+	msgs := m2.listChoices()().(tea.BatchMsg)
+	fresh := msgs[len(msgs)-1]()
+	m2.Update(fresh) // the failure arrives first
+	if c := m2.choices["env"]; len(c.items) != 2 || c.err == nil {
+		t.Errorf("the cached choices stay, marked failed: %+v", c)
 	}
 }

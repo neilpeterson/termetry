@@ -187,8 +187,8 @@ func params(ctx context.Context, conns *opener, o Options) []Param {
 		}
 		p := Param{Name: r.Name, Status: OK}
 		q := connect.FromConfig(*r.Query)
-		if wait := waitingOn(o.Params[:i], r.Refs); wait != "" {
-			p.Status, p.Problem = Warn, "not listed: choose "+wait+" first (-param "+wait+"=…)"
+		if wait, ok := config.WaitingOn(o.Params[:i], r.Refs); ok {
+			p.Status, p.Problem = Warn, "not listed: choose "+wait.Name+" first (-param "+wait.Name+"=…)"
 			out = append(out, p)
 			continue
 		}
@@ -278,15 +278,6 @@ func unquoted(r *Report, o Options) {
 }
 
 // waitingOn is the earlier parameter whose value is still a <placeholder>
-// and appears in fields, or "".
-func waitingOn(earlier []config.Resolved, refs []string) string {
-	for _, r := range earlier {
-		if slices.Contains(refs, r.Name) && config.CheckValue(r.Value) != nil {
-			return r.Name
-		}
-	}
-	return ""
-}
 
 // FirstListed picks, for each query parameter with no default and no
 // value in sel, its first listed value, in order, so later lists and the
@@ -296,15 +287,22 @@ func FirstListed(ctx context.Context, d *config.Dashboard, sel map[string]string
 	if o.Timeout == 0 {
 		o.Timeout = Timeout
 	}
-	conns := &opener{o: o, d: d, open: map[string]connect.Connection{}}
 	for _, p := range d.Parameters {
 		rs, err := d.ResolveParams(sel)
 		if err != nil {
 			return
 		}
+		res, err := d.Resolve(sel) // its connection's settings may use an earlier pick
+		if err != nil {
+			res = d
+		}
+		conns := &opener{o: o, d: res, open: map[string]connect.Connection{}}
 		var r config.Resolved
 		i := slices.IndexFunc(rs, func(r config.Resolved) bool { return r.Name == p.Name })
-		if r = rs[i]; !r.FirstListed || r.Query == nil || sel[r.Name] != "" || waitingOn(rs[:i], r.Refs) != "" {
+		if r = rs[i]; !r.FirstListed || r.Query == nil || sel[r.Name] != "" {
+			continue
+		}
+		if _, wait := config.WaitingOn(rs[:i], r.Refs); wait {
 			continue
 		}
 		q := connect.FromConfig(*r.Query)

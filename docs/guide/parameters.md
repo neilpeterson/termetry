@@ -87,7 +87,17 @@ panes:
       legend: "{{pod}}"
 ```
 
-Azure lists subscriptions, resource groups and resource types with the `subscriptions`, `resource-groups` and `resource-types` query kinds (see [Azure](connections/azure.md#lists)). A SQL query such as `SELECT name FROM sys.databases` or a log query that ends in `distinct` works too.
+Every connection can list choices. Return the values first, then a label if you want one:
+
+| Connection | A list |
+|---|---|
+| Azure | `kind: subscriptions`, `resource-groups` or `resource-types` (see [Azure](connections/azure.md#lists)), or a `logs` query that ends in `\| distinct Computer` |
+| Prometheus | `kind: instant` with `group by (namespace) (...)`; with two labels, name them with `value-column` and `label-column` |
+| SQL Server | `SELECT Name FROM Teams ORDER BY Name`, or `SELECT CONVERT(varchar(20), TeamId) AS id, Name` for IDs labeled with names (a number column isn't text). Quote the value where you use it: `WHERE team = '${team}'` |
+| Data Explorer | A query that ends in `\| distinct Service` |
+| GitHub | `kind: prs` with `value-column: author`, or `kind: runs` with `value-column: branch` |
+
+Without a `default`, a `query` parameter opens with its first listed value. `termetry check` lists each one before the panes (`ok  ${ns}  param  12 choices`), and `check` and `export` use that first value too.
 
 ## Switch connections
 
@@ -125,7 +135,9 @@ The parameter must be a `choice`. termetry checks when it opens the file that ev
 
 ## Use them
 
-Each parameter and its value show in a row under the header (`env: prod   region: eastus2`); a list that failed puts a red `!` after its value. Press `p`, or click a parameter in that row, to pick values. The panes that use them reload.
+Each parameter and its value show in a row under the header (`env: prod   region: eastus2`), with a listed value's label when it has one (a subscription's name, not its ID). A list that failed puts a red `!` after its value. When the row doesn't fit, long values are shortened with `…`, then the last parameters are counted (`+2`).
+
+Press `p` (the header shows `p parameters`) to open the parameters, or click one in the row to open its choices; click `+2` for the ones left off. `enter` opens a parameter's choices, type to filter, `enter` picks one and `esc` backs out. The panes that use it reload.
 
 To open with a value, use `-param`, once for each:
 
@@ -150,14 +162,13 @@ Your picks last until you quit. The file never changes.
 
 ## Rules
 
-- `${name}` works in queries, connection settings and pane titles. In a query's `connection`, it must be a `choice`.
+- `${name}` works in queries, connection settings and pane titles. In a pane query's `connection`, it must be a `choice`; a `query` parameter's list can take its `connection` from any parameter above it.
 - A parameter can use the ones above it, as `rg` uses `${sub}`, but not the ones below.
 - Values can have letters, digits, `.`, `_`, `(`, `)` and `-`, single spaces between words (`SC Platform`), and `/` between names (`cli/cli`, `Microsoft.Web/sites`), up to 90 characters. Put a value that can have a space in quotes in the query (`WHERE team = '${team}'`); `termetry check` warns when it isn't. This keeps a value from ever [becoming part of a query](how-it-works/security.md#parameter-values). A listed value that breaks the rule isn't offered.
 - Write `$${` for a literal `${`.
 - If a list can't be read, the parameter shows `!`. It keeps its default, and you can type a value.
 - Lists are cached: the last list shows at once while a fresh one loads.
-- Until a parameter has a value, the panes that use it say why: `listing ns…`, `ns couldn't be listed`, `no choices for ns`, or `choose ns first`.
-- Until a value it uses is filled in (a `<placeholder>` default), a list says which parameter to choose first.
-- A pane that uses a parameter still at its `<placeholder>` default says `choose <parameter> first (press p)`, and `termetry check` says which `-param` to pass.
+- Until a parameter has a value, the panes that use it say why: `listing ns…`, `ns couldn't be listed (press p)`, `no choices for ns`, or `choose ns first (press p)` (it's still at a `<placeholder>` default). `termetry check` says which `-param` to pass.
+- A list that uses a parameter still at a `<placeholder>` waits, and says `choose <parameter> first`.
 - When you change a parameter, the lists that use it are fetched again. A value you picked that the new list doesn't have moves to its first choice. A value from the file or `-param` stays.
 - In a list, `pgup` and `pgdn` move a page, and `home` and `end` go to the first and last choice.

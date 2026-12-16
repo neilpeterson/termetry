@@ -117,7 +117,7 @@ func TestParametersPlaceholder(t *testing.T) {
 func TestParametersValueRule(t *testing.T) {
 	d, _ := parse([]byte(paramsDash), nil)
 	rs, _ := d.ResolveParams(nil)
-	for _, bad := range []string{"", "a'b", " x", "x ", "x  y", "a / b", "x\ty", "a|b", `a"`, "/a", "a/", "a//b", "a/../b", "../x", "a/.", "a;b", "${x}", "a\nb", strings.Repeat("a", 91), "<x>"} {
+	for _, bad := range []string{"", "a'b", " x", "x ", "x  y", "a / b", "x\ty", "a|b", `a"`, "/a", "a/", "a//b", "a/../b", "../x", "a/.", "..", ".", "a;b", "${x}", "a\nb", strings.Repeat("a", 91), "<x>"} {
 		if err := rs[3].Check(bad); err == nil {
 			t.Errorf("%q passed the value rule", bad)
 		}
@@ -300,5 +300,20 @@ func TestRefsAndFirstListed(t *testing.T) {
 	rs, err := d.ResolveParams(nil)
 	if err != nil || rs[0].Value != "<env>" || !rs[0].FirstListed {
 		t.Errorf("no default: %+v %v", rs, err)
+	}
+}
+
+// TestUnquotedSpaceRefused (#241, review): a value with a space is refused
+// where its ${name} isn't in quotes, and allowed where it is.
+func TestUnquotedSpaceRefused(t *testing.T) {
+	d, err := parse([]byte("name: x\nparameters:\n  - {name: team, type: text, default: web}\nconnections: {azure: {type: azure}}\npanes:\n  - {title: q, type: table, query: {connection: azure, kind: logs, workspace: 00000000-0000-0000-0000-000000000000, kql: \"T | where a == '${team}'\"}}\n  - {title: u, type: table, query: {connection: azure, kind: logs, workspace: 00000000-0000-0000-0000-000000000000, kql: \"T | where a == ${team}\"}}\n"), nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := d.Resolve(map[string]string{"team": "web"}); err != nil {
+		t.Errorf("no space: fine unquoted: %v", err)
+	}
+	if _, err := d.Resolve(map[string]string{"team": "SC Core"}); err == nil || !strings.Contains(err.Error(), "put ${team} in quotes") {
+		t.Errorf("a space where it isn't quoted: %v", err)
 	}
 }

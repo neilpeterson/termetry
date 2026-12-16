@@ -53,6 +53,36 @@ Both are required. Ask the user for them; never invent them.
 - Comments are `--` or `/* */`.
 - To see a table's columns: `SELECT TOP 0 * FROM <table>` in a `table` pane, or `SELECT TABLE_NAME, COLUMN_NAME, DATA_TYPE FROM INFORMATION_SCHEMA.COLUMNS WHERE TABLE_NAME = '<table>'`.
 
+## Parameter choices
+
+A `type: query` parameter lists its choices with a `kind: sql` query: the first text column is the values, a second text column their labels. A number column isn't text, so convert an ID: `SELECT CONVERT(varchar(20), TeamId) AS id, Name FROM Teams ORDER BY Name`.
+
+```yaml
+name: teams
+parameters:
+  - name: team
+    type: query
+    query:
+      connection: orders-db
+      kind: sql
+      sql: SELECT DISTINCT Team FROM Services ORDER BY Team
+connections:
+  orders-db:
+    type: sqlserver
+    server: <server>.database.windows.net
+    database: <database>
+panes:
+  - title: services of ${team}
+    type: table
+    query:
+      connection: orders-db
+      kind: sql
+      sql: SELECT TOP 50 Name, Owner FROM Services WHERE Team = '${team}' ORDER BY Name
+```
+
+- **Quote it:** `'${team}'`. Names such as `SC Platform` have spaces, and outside quotes their words become SQL; `check` warns `${team} can have spaces: put it in quotes`. Values can't hold a quote, so a quoted value can't end the string.
+- Values that break the value rule (more than single spaces between words, `,`, `'`, `:`) aren't offered.
+
 ## When `check` reports a problem
 
 | `check` says | What to do |

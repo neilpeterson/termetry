@@ -4,7 +4,6 @@ import (
 	"context"
 	"fmt"
 	"maps"
-	"slices"
 	"strings"
 	"time"
 
@@ -40,6 +39,9 @@ type choiceList struct {
 	items   []connect.Choice
 	err     error
 	loading bool
+	// relisted is a listing that replaced one for other earlier values: a
+	// carried value it no longer has resets (#241).
+	relisted bool
 	// waiting: not listed yet, because an earlier parameter it uses is
 	// still a <placeholder> (err says which); not a failure, so no !.
 	waiting bool
@@ -105,7 +107,13 @@ func (m *Model) setParam(name, v string) tea.Cmd {
 	m.pick[name] = v
 	m.resolve(m.dash)
 	if m.pick[name] != v {
-		m.setNote(fmt.Sprintf("%s: %s doesn't fit", name, v))
+		why := "doesn't fit"
+		try := maps.Clone(m.pick)
+		try[name] = v
+		if _, err := m.dash.Resolve(try); err != nil { // say why, e.g. a space where it isn't quoted
+			why = err.Error()
+		}
+		m.setNote(fmt.Sprintf("%s: %s", name, why))
 	}
 	m.ps = m.build(m.res, m.ps)
 	m.updated = time.Time{}
@@ -130,17 +138,25 @@ func (m *Model) listChoices() tea.Cmd {
 		if c, ok := m.choices[p.Name]; ok && c.key == key {
 			continue
 		}
-		if wait := waitingOn(m.params[:i], p.Refs); wait != "" {
+		if wait, ok := config.WaitingOn(m.params[:i], p.Refs); ok {
 			// an earlier <placeholder> still to fill in: nothing to list yet
-			m.choices[p.Name] = choiceList{key: key, err: fmt.Errorf("choose %s first", wait), waiting: true}
+			m.choices[p.Name] = choiceList{key: key, err: fmt.Errorf("choose %s first", wait.Title()), waiting: true}
 			continue
 		}
 		conn := m.connection(m.res, q.Connection)
-		m.choices[p.Name] = choiceList{key: key, loading: true}
+		key += "\x00" + connect.ID(conn) // a change to its connection's settings lists again
+		if c, ok := m.choices[p.Name]; ok && c.key == key {
+			continue
+		}
+		old, had := m.choices[p.Name]
+		relisted := had && old.key != key && !old.waiting
 		name, w, vc, lc := p.Name, m.Window(), p.ValueColumn, p.LabelColumn
 		src, cw, loader := connect.Source{Conn: conn, Q: q}, choicesWindow(w), m.o.Loader
+		m.choices[p.Name] = choiceList{key: key, loading: true, relisted: relisted}
 		if fs, ok := loader.Cached(src, cw); ok { // stale-while-revalidate (#241)
-			if items, err := connect.Choices(fs, vc, lc); err == nil {
+			if items, err := connect.Choices(fs, vc, lc); err == nil && len(items) > 0 {
+				// shown at once, and kept if the fresh listing fails
+				m.choices[p.Name] = choiceList{key: key, loading: true, relisted: relisted, items: usable(items)}
 				cmds = append(cmds, func() tea.Msg { return choicesMsg{name: name, key: key, items: items, cached: true} })
 			}
 		}
@@ -161,28 +177,12 @@ func (m *Model) listChoices() tea.Cmd {
 	return tea.Batch(cmds...)
 }
 
-// waitingOn is the earlier parameter, of those refs names, whose value
-// is still a <placeholder> (#241: a list follows its ${name}s), or "".
-func waitingOn(earlier []config.Resolved, refs []string) string {
-	for _, r := range earlier {
-		if slices.Contains(refs, r.Name) && config.CheckValue(r.Value) != nil {
-			return r.Title()
-		}
-	}
-	return ""
-}
-
 func (m *Model) onChoices(msg choicesMsg) tea.Cmd {
 	c, ok := m.choices[msg.name]
 	if !ok || c.key != msg.key || msg.cached && !c.loading {
 		return nil // a newer listing replaced it, or the fresh one came first
 	}
-	var items []connect.Choice
-	for _, it := range msg.items {
-		if config.CheckValue(it.Value) == nil { // never offer a value the rule refuses
-			items = append(items, it)
-		}
-	}
+	items := usable(msg.items)
 	err := msg.err
 	if err == nil && len(items) == 0 && len(msg.items) > 0 {
 		err = config.ErrNoValidValue // a failure, as termetry check says
@@ -190,7 +190,7 @@ func (m *Model) onChoices(msg choicesMsg) tea.Cmd {
 	if err != nil && len(c.items) > 0 && len(msg.items) == 0 {
 		items = c.items // a refresh that failed keeps the cached list, marked !
 	}
-	m.choices[msg.name] = choiceList{key: msg.key, items: items, err: err, loading: msg.cached}
+	m.choices[msg.name] = choiceList{key: msg.key, items: items, err: err, loading: msg.cached, relisted: c.relisted}
 	if _, picked := m.pick[msg.name]; !picked && len(items) > 0 {
 		for _, r := range m.params {
 			if r.Name == msg.name && r.FirstListed { // no default: the first listed (#241)
@@ -198,7 +198,22 @@ func (m *Model) onChoices(msg choicesMsg) tea.Cmd {
 			}
 		}
 	}
+	if !c.relisted {
+		return nil // not a re-list: a value typed in p stays
+	}
 	return m.resetCarried(msg.name, items)
+}
+
+// usable are the items that pass the value rule: never offer one it
+// refuses.
+func usable(items []connect.Choice) []connect.Choice {
+	var out []connect.Choice
+	for _, it := range items {
+		if config.CheckValue(it.Value) == nil {
+			out = append(out, it)
+		}
+	}
+	return out
 }
 
 // resetCarried moves a carried value that its new listing no longer has

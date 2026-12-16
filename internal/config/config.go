@@ -777,6 +777,33 @@ func Placeholders(d *Dashboard) []string {
 	return out
 }
 
+// ToChoose splits the panes Placeholders names (#241): those whose
+// <placeholder> is a parameter's value still to be chosen or listed, as the
+// parameters they wait on, and those whose placeholder is the file's own,
+// as their titles.
+func ToChoose(d *Dashboard) (params, panes []string) {
+	rs, _ := d.ResolveParams(nil)
+	if r, err := d.Resolve(nil); err == nil {
+		d = r
+	}
+	seen := map[string]bool{}
+	for _, p := range d.Panes {
+		ph := d.Placeholder(p)
+		if ph == "" {
+			continue
+		}
+		if r, ok := Unpicked(rs, ph); ok {
+			if !seen[r.Name] {
+				seen[r.Name] = true
+				params = append(params, r.Name)
+			}
+			continue
+		}
+		panes = append(panes, p.Title)
+	}
+	return params, panes
+}
+
 // ---------- where files live ----------
 
 // Name is the product's name: the binary, and the folder name under the

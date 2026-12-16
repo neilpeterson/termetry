@@ -364,11 +364,16 @@ func validate(name string, stdout, stderr io.Writer) int {
 		return 1
 	}
 	st := styleFor(stdout)
-	if ph := config.Placeholders(d); len(ph) > 0 {
+	params, ph := config.ToChoose(d)
+	if len(ph) > 0 {
 		fmt.Fprintf(stdout, "%s%s: valid; %s\n", st.mark("warn"), st.bold(filepath.Base(path)), st.dim("fill in the <placeholders> for: "+strings.Join(ph, ", ")))
 		return 0
 	}
-	fmt.Fprintf(stdout, "%s%s: valid %s\n", st.mark("ok"), st.bold(filepath.Base(path)), st.dim(fmt.Sprintf("(%d panes)", len(d.Panes))))
+	note := fmt.Sprintf("(%d panes)", len(d.Panes))
+	if len(params) > 0 { // a parameter still to choose or list: not the file's to fill in (#241)
+		note = fmt.Sprintf("(%d panes; choose %s when it runs, or pass -param)", len(d.Panes), strings.Join(params, ", "))
+	}
+	fmt.Fprintf(stdout, "%s%s: valid %s\n", st.mark("ok"), st.bold(filepath.Base(path)), st.dim(note))
 	return 0
 }
 

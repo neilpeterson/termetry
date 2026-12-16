@@ -1,11 +1,11 @@
 package config
 
 import (
-	"encoding/json"
 	"errors"
 	"fmt"
 	"maps"
 	"regexp"
+	"slices"
 	"sort"
 	"strings"
 )
@@ -47,15 +47,6 @@ var ParamTypes = []string{ParamChoice, ParamText, ParamQuery}
 // query.
 func (p Parameter) Discovered() bool { return p.Type == ParamQuery }
 
-// ConnectionName is the connection a query parameter lists its choices
-// from.
-func (p Parameter) ConnectionName() string {
-	if p.Query == nil {
-		return ""
-	}
-	return p.Query.Connection
-}
-
 // Title is what the header and the p panel call the parameter: its label,
 // else its name.
 func (p Parameter) Title() string {
@@ -82,7 +73,7 @@ var nameRE = regexp.MustCompile(`^[A-Za-z_][A-Za-z0-9_]*$`)
 // CheckValue checks a parameter value against the value rule.
 func CheckValue(v string) error {
 	bad := len(v) > 90 || !valueRE.MatchString(v)
-	if !bad && strings.Contains(v, "/") {
+	if !bad { // no part (or the whole value) is . or .., so none climbs a path
 		for _, part := range strings.Split(v, "/") {
 			bad = bad || part == "." || part == ".."
 		}
@@ -242,16 +233,26 @@ func anyStrings(v any) []string {
 	return nil
 }
 
-// InFields reports whether a query's JSON fields contain v, as written or
-// as JSON writes it (< as \u003c).
-func InFields(fields, v string) bool {
-	b, _ := json.Marshal(v)
-	return strings.Contains(fields, v) || strings.Contains(fields, string(b[1:len(b)-1]))
+// spacedUnquoted refuses a value with a space where q uses its ${name}
+// outside quotes: there its words would become part of the query (#241).
+func spacedUnquoted(q Query, vals map[string]string) error {
+	spaced := map[string]bool{}
+	for n, v := range vals {
+		spaced[n] = strings.Contains(v, " ")
+	}
+	if names := Unquoted(q, spaced); len(names) > 0 {
+		n := names[0]
+		return fmt.Errorf("${%s} is %q, which has a space: put ${%s} in quotes in the query", n, vals[n], n)
+	}
+	return nil
 }
 
 // substituteQuery returns a copy of q with vals substituted into its
 // connection and fields.
 func substituteQuery(q Query, vals map[string]string) (Query, error) {
+	if err := spacedUnquoted(q, vals); err != nil {
+		return q, err
+	}
 	c := q.Clone()
 	v, err := substitute(c.Connection, vals)
 	if err != nil {
@@ -529,6 +530,13 @@ func (d *Dashboard) ResolveParams(sel map[string]string) ([]Resolved, error) {
 		}
 		if p.Query != nil {
 			r.Refs = Refs(*p.Query)
+			if c, ok := d.Connection(p.Query.Connection); ok { // its connection's settings may use one too
+				for _, n := range Refs(Query{Params: []Param{{"settings", map[string]any(c.Settings)}}}) {
+					if !slices.Contains(r.Refs, n) {
+						r.Refs = append(r.Refs, n)
+					}
+				}
+			}
 			q, err := substituteQuery(*p.Query, vals)
 			if err != nil {
 				return nil, fmt.Errorf("parameter %s: query %w", p.Name, err)
@@ -556,12 +564,17 @@ func (d *Dashboard) ResolveParams(sel map[string]string) ([]Resolved, error) {
 	return out, nil
 }
 
-// Check checks a value chosen for the parameter (from -param, the p panel
-// or a choice list): the value rule, and for a choice parameter, that it's
-// one of the choices.
-// Unpicked is the parameter whose value is still the <placeholder> ph,
-// when a pane waits on ph: it waits on a choice, not on the file (#241).
-// False when ph is the file's own.
+// WaitingOn is the parameter, of earlier, that refs names and whose value
+// is still a <placeholder> (#241): a list waits for it to be chosen.
+func WaitingOn(earlier []Resolved, refs []string) (Resolved, bool) {
+	for _, r := range earlier {
+		if slices.Contains(refs, r.Name) && CheckValue(r.Value) != nil {
+			return r, true
+		}
+	}
+	return Resolved{}, false
+}
+
 // ErrNoValidValue is a listing whose values all fail the value rule
 // (#241): it failed, though the query worked.
 var ErrNoValidValue = errors.New("no value it listed passes the value rule (letters, digits, . _ ( ) -, single spaces between words, and / between names)")
@@ -611,6 +624,9 @@ func Unquoted(q Query, names map[string]bool) []string {
 	return out
 }
 
+// Unpicked is the parameter whose value is still the <placeholder> ph,
+// when a pane waits on ph: it waits on a choice, not on the file (#241).
+// False when ph is the file's own.
 func Unpicked(rs []Resolved, ph string) (Resolved, bool) {
 	for _, r := range rs {
 		if ph != "" && strings.Contains(r.Value, ph) {
@@ -620,6 +636,9 @@ func Unpicked(rs []Resolved, ph string) (Resolved, bool) {
 	return Resolved{}, false
 }
 
+// Check checks a value chosen for the parameter (from -param, the p panel
+// or a choice list): the value rule, and for a choice parameter, that it's
+// one of the choices.
 func (r Resolved) Check(v string) error {
 	if err := CheckValue(v); err != nil {
 		return fmt.Errorf("parameter %s: %w", r.Name, err)
@@ -703,6 +722,10 @@ func (d *Dashboard) resolveWith(vals map[string]string) (*Dashboard, error) {
 			qs = []Query{*p.Query}
 		}
 		for j := range qs {
+			if err := spacedUnquoted(qs[j], vals); err != nil {
+				errs = append(errs, fmt.Errorf("%s: %w", w, err))
+				continue
+			}
 			v, err := substitute(qs[j].Connection, vals)
 			if err != nil {
 				errs = append(errs, fmt.Errorf("%s: query connection: %w", w, err))

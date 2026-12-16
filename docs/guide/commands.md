@@ -52,12 +52,13 @@ Both exit with an error code when something is wrong, so they work in CI. `check
 | `-json` | Print the report as JSON, for scripts and AI agents |
 | `-strict` | Treat warnings as errors |
 
-Before the panes, `check` lists the connections they use: the hosts each contacts and how it signs in. Read it before opening a file someone else wrote.
+Before the panes, `check` lists the connections they use: the hosts each contacts and how it signs in. Read it before opening a file someone else wrote. Then it lists the choices of each [parameter listed by a query](parameters.md#list-choices-with-a-query), and warns when a list is empty, doesn't have the parameter's value, or waits on a parameter to choose first. A `query` parameter without a `default` takes its first listed value, in `check` and `export` as in the dashboard.
 
 ```
 web-app.yaml · 4h (Dec 15 13:20 to Dec 15 17:20, 5m grain) · 3 panes
 connections: az (azure: management.azure.com, api.loganalytics.io, *.metrics.monitor.azure.com · az login)
              prom (prometheus: prom.example.com · no sign-in)
+ok       ${ns}                        param    12 choices · 0.4s
 ok     1 requests                     line     1 query · 2 series · 96 rows · 0.8s
 ```
 

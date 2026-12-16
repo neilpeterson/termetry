@@ -114,6 +114,48 @@ gh search issues "repo:<owner>/<repo> is:open review:required" --limit 5
 
 Use a workflow's file name from `gh workflow list` (`ci.yml`) for `workflow`. Try a `search` string with `gh search issues` first; it's the same syntax.
 
+## Parameter choices
+
+A `type: query` parameter can list choices from a table query: name the column with `value-column`, since the first text column is `title` (titles have characters values can't, and are left out).
+
+```yaml
+name: PRs and runs
+parameters:
+  - name: author
+    type: query
+    value-column: author
+    query:
+      connection: app
+      kind: prs
+      state: all
+  - name: branch
+    type: query
+    value-column: branch
+    query:
+      connection: app
+      kind: runs
+      workflow: ci.yml
+connections:
+  app:
+    type: github
+    repo: <owner>/<repo>
+panes:
+  - title: PRs by ${author}
+    type: table
+    query:
+      connection: app
+      kind: prs
+      author: ${author}
+  - title: runs on ${branch}
+    type: table
+    query:
+      connection: app
+      kind: runs
+      branch: ${branch}
+```
+
+- Repeats are listed once, in the query's order. A `repo` value of `owner/name` passes the value rule, so a `choice` parameter can switch repositories (`repo: ${repo}`).
+
 ## Messages
 
 | Message | What to do |

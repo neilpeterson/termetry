@@ -498,7 +498,7 @@ Then change the `connection` in every query to the parameter:
       connection: ${env}
 ```
 
-Save, then press `p` in the dashboard to switch. [Parameters](parameters.md) can also fill in queries and titles, or list your Azure subscriptions.
+Save, then press `p` in the dashboard to switch. [Parameters](parameters.md) can also fill in queries and titles, or list their choices with a query, such as your Azure subscriptions or a cluster's namespaces.
 
 ## Multiple dashboards
 

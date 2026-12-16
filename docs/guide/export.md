@@ -17,7 +17,7 @@ Press `x`. With a pane selected (`]` or click), it exports that pane; with none 
 
 The header shows the full path of a saved file (`saved /Users/you/Downloads/web-app-requests-20261212-140730.png`).
 
-- **What's in it.** The whole dashboard's picture has the header (its name, range and parameters) and every pane, even the ones scrolled out of view. A pane's picture is the pane full screen, without the header.
+- **What's in it.** The whole dashboard's picture has the header (its name and range), the parameter row and every pane, even the ones scrolled out of view. A pane's picture is the pane full screen, without the header.
 - **Where files go.** Your Downloads folder, as a browser's downloads do (`$XDG_DOWNLOAD_DIR` on Linux if you set it). Without one, the folder you started termetry in.
 - **Names.** The dashboard, the pane and the time, as plain words: `web-app-requests-20261212-140730.png`. A save never replaces a file; a second one in the same second gets `-2`.
 - **PNG or SVG.** A PNG pastes anywhere. An SVG stays sharp at any size, and its text can be searched and copied.

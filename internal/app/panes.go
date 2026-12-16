@@ -313,6 +313,13 @@ func (m *Model) memoryOnly(d *config.Dashboard) []string {
 			names[q.ConnectionName()] = true
 		}
 	}
+	if rs, err := d.ResolveParams(m.pick); err == nil { // a list's connection too (#241)
+		for _, r := range rs {
+			if r.Query != nil {
+				names[r.Query.Connection] = true
+			}
+		}
+	}
 	var ids []string
 	for n := range names {
 		if cfg, ok := d.Connection(n); ok && cfg.MemoryOnly() {
