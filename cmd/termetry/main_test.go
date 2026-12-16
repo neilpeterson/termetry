@@ -131,7 +131,7 @@ func TestNewFrom(t *testing.T) {
 	}
 	// a CRLF checkout (Windows) keeps its line endings
 	crlf := examples.Named{Name: "cluster", File: "cluster.yaml", YAML: bytes.ReplaceAll(bytes.ReplaceAll(examples.Cluster, []byte("\r\n"), []byte("\n")), []byte("\n"), []byte("\r\n"))}
-	if _, code := newDashboard("crlf", crlf, &out, &errb); code != 0 {
+	if _, code := newDashboard("crlf", crlf, "", &out, &errb); code != 0 {
 		t.Fatal(errb.String())
 	}
 	if got, _ := os.ReadFile("crlf.yaml"); !bytes.Contains(got, []byte("\nname: crlf\r\n")) {

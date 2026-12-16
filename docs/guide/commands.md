@@ -23,6 +23,7 @@ Opening a dashboard or the demo takes these flags, before or after the name (`te
 | Command | What it does |
 |---|---|
 | `termetry new <name>` | [Start a dashboard](#start-a-dashboard): write one on sample data in this folder, open it, and start your coding agent beside it. `-no-agent` doesn't start the agent |
+| `termetry import <export.json>` | [Import a Grafana dashboard](import.md): write a dashboard in this folder for a Grafana JSON export, open it, and start your coding agent beside it to convert the export. `-o <name>` names the dashboard (default: the export's title) |
 | `termetry edit <name>` | Open a dashboard in `$VISUAL`, else `$EDITOR` (else `vi`, or `notepad` on Windows) |
 | `termetry skills install` | Install the [AI agent](agent.md) skill. `-dir` picks the folder. `termetry skills` alone shows the skill |
 

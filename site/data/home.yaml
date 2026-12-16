@@ -25,6 +25,9 @@ features:
   - title: Agents
     text: A built-in skill teaches Claude Code, Copilot or Codex to write dashboards and check that each pane has data.
     link: { path: /docs/agent, text: With an AI agent }
+  - title: Import from Grafana
+    text: Bring a Grafana dashboard over. Your agent sets up its connections with you, converts the panels, and says what didn't carry over.
+    link: { path: /docs/import, text: Import from Grafana }
   - title: Edit in the app
     text: Change a pane beside a live preview, then save just that pane. Or use any editor, and the dashboard reloads when you save.
     link: { path: /docs/keys, anchor: query-editor, text: The query editor }
@@ -43,6 +46,3 @@ features:
   - title: Checks for CI
     text: Test every pane's queries with one command. It exits with an error if something is broken.
     link: { path: /docs/commands, anchor: check-a-dashboard, text: Commands }
-  - title: Themes
-    text: Four color themes, switched with one key. Status colors mean the same in all of them.
-    link: { path: /docs/keys, anchor: view, text: Switching themes }
