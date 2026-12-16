@@ -5,8 +5,6 @@ import (
 	"path/filepath"
 	"runtime"
 	"testing"
-
-	"github.com/neilpeterson/termetry/internal/catalog"
 )
 
 // TestWriteThroughSymlink (#263): saving a symlinked dashboard changes the
@@ -22,7 +20,7 @@ func TestWriteThroughSymlink(t *testing.T) {
 	if err := os.Symlink(real, link); err != nil {
 		t.Fatal(err)
 	}
-	s := &Store{Dir: filepath.Join(dir, "state"), Catalog: catalog.Catalog{}}
+	s := &Store{Dir: filepath.Join(dir, "state"), Catalog: stubCatalog{}}
 	if err := s.WriteFile(link, []byte("new")); err != nil {
 		t.Fatal(err)
 	}
@@ -49,7 +47,7 @@ func TestTempNameNotFollowed(t *testing.T) {
 	os.WriteFile(dash, []byte("old"), 0o644)
 	os.WriteFile(victim, []byte("keep"), 0o644)
 	os.Symlink(victim, dash+".termetry.tmp")
-	s := &Store{Dir: filepath.Join(dir, "state"), Catalog: catalog.Catalog{}}
+	s := &Store{Dir: filepath.Join(dir, "state"), Catalog: stubCatalog{}}
 	if err := s.WriteFile(dash, []byte("new")); err != nil {
 		t.Fatal(err)
 	}

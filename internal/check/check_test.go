@@ -165,7 +165,6 @@ func (c reacher) Reach() connect.Reach { return c.r }
 // connection that contacts nothing has no hosts, one that doesn't say has
 // null; a text pane's isn't listed.
 func TestReach(t *testing.T) {
-	catalog.Use()
 	d, err := config.Parse([]byte(`name: reach
 connections:
   prom: {type: prometheus, url: https://prom.example.com}
@@ -174,9 +173,9 @@ panes:
   - {title: a, type: line, query: {connection: prom, kind: range, promql: up}}
   - {title: b, type: table, query: {connection: sample, kind: logs, kql: T}}
   - {title: c, type: line, query: {connection: prom, kind: range, promql: up}}
-  - {title: d, type: line, query: {kind: metrics, resource: ` + res + `, metric: RequestCount, aggregation: sum}}
+  - {title: d, type: line, query: {kind: metrics, resource: `+res+`, metric: RequestCount, aggregation: sum}}
   - {title: e, type: text, options: {content: hi}}
-`))
+`), catalog.Catalog{})
 	if err != nil {
 		t.Fatal(err)
 	}
