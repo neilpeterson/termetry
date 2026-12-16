@@ -55,13 +55,3 @@ func (f *Fake) SetFn(fn func(q Query, w data.Window) ([]frame.Frame, error)) {
 
 // Count is how many queries ran.
 func (f *Fake) Count() int { f.mu.Lock(); defer f.mu.Unlock(); return f.calls }
-
-// FakeChooser is a Fake that also lists parameter choices with ChoiceFn.
-type FakeChooser struct {
-	*Fake
-	ChoiceFn func(q ChoiceQuery) ([]Choice, error)
-}
-
-func (f FakeChooser) Choices(_ context.Context, q ChoiceQuery) ([]Choice, error) {
-	return f.ChoiceFn(q)
-}

@@ -202,6 +202,9 @@ func (m *Model) runEditor() tea.Cmd {
 		if p.placeholder != "" {
 			ed.status.Status = check.Warn
 			ed.status.Problems = []string{"not run: fill in " + p.placeholder}
+			if r, ok := config.Unpicked(m.params, p.placeholder); ok { // a choice, not the file (#241)
+				ed.status.Problems = []string{"not run: choose " + r.Title() + " first (esc, then p)"}
+			}
 		}
 		return nil
 	}
@@ -404,7 +407,7 @@ func (m *Model) drawEditor(c *render.Canvas, view render.Rect) render.Rect {
 		if !ed.started.IsZero() {
 			loading = max(time.Millisecond, m.o.Now().Sub(ed.started))
 		}
-		p.Draw(c, pr, p.context(widgets.DrawContext{
+		p.Draw(c, pr, m.paneContext(p, widgets.DrawContext{
 			Window: ed.win, Theme: th, Pixels: m.o.Pixels, OnScreen: true, Hover: -1,
 			ID: previewID, Now: m.o.Now(), Loading: loading, Selected: ed.onPreview,
 		}))

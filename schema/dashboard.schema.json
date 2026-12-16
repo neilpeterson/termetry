@@ -1,5 +1,5 @@
 {
-  "$id": "https://github.com/neilpeterson/termetry/schema/v4/dashboard.schema.json",
+  "$id": "https://github.com/neilpeterson/termetry/schema/v5/dashboard.schema.json",
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "additionalProperties": false,
   "properties": {
@@ -835,6 +835,66 @@
                     },
                     {
                       "additionalProperties": false,
+                      "properties": {
+                        "connection": {
+                          "description": "the connection it runs on: one the dashboard or settings.yaml declares (none is built in). ${name} lets a choice parameter pick it",
+                          "type": "string"
+                        },
+                        "incremental": {
+                          "description": "false: always refetch the whole range on refresh, instead of only the newest buckets (default true); not sent to the connection",
+                          "type": "boolean"
+                        },
+                        "kind": {
+                          "const": "subscriptions",
+                          "description": "the subscriptions you can read: columns id and name"
+                        },
+                        "label": {
+                          "description": "names this query's series in a chart (a split adds ' · <value>'); not sent to the connection",
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "connection",
+                        "kind"
+                      ],
+                      "type": "object"
+                    },
+                    {
+                      "additionalProperties": false,
+                      "properties": {
+                        "connection": {
+                          "description": "the connection it runs on: one the dashboard or settings.yaml declares (none is built in). ${name} lets a choice parameter pick it",
+                          "type": "string"
+                        },
+                        "incremental": {
+                          "description": "false: always refetch the whole range on refresh, instead of only the newest buckets (default true); not sent to the connection",
+                          "type": "boolean"
+                        },
+                        "kind": {
+                          "description": "a subscription's resource groups (column name) or its resources' types (column type)",
+                          "enum": [
+                            "resource-groups",
+                            "resource-types"
+                          ]
+                        },
+                        "label": {
+                          "description": "names this query's series in a chart (a split adds ' · <value>'); not sent to the connection",
+                          "type": "string"
+                        },
+                        "subscription": {
+                          "description": "a subscription ID, or ${sub}",
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "connection",
+                        "kind",
+                        "subscription"
+                      ],
+                      "type": "object"
+                    },
+                    {
+                      "additionalProperties": false,
                       "anyOf": [
                         {
                           "required": [
@@ -1465,6 +1525,66 @@
                         },
                         {
                           "additionalProperties": false,
+                          "properties": {
+                            "connection": {
+                              "description": "the connection it runs on: one the dashboard or settings.yaml declares (none is built in). ${name} lets a choice parameter pick it",
+                              "type": "string"
+                            },
+                            "incremental": {
+                              "description": "false: always refetch the whole range on refresh, instead of only the newest buckets (default true); not sent to the connection",
+                              "type": "boolean"
+                            },
+                            "kind": {
+                              "const": "subscriptions",
+                              "description": "the subscriptions you can read: columns id and name"
+                            },
+                            "label": {
+                              "description": "names this query's series in a chart (a split adds ' · <value>'); not sent to the connection",
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "connection",
+                            "kind"
+                          ],
+                          "type": "object"
+                        },
+                        {
+                          "additionalProperties": false,
+                          "properties": {
+                            "connection": {
+                              "description": "the connection it runs on: one the dashboard or settings.yaml declares (none is built in). ${name} lets a choice parameter pick it",
+                              "type": "string"
+                            },
+                            "incremental": {
+                              "description": "false: always refetch the whole range on refresh, instead of only the newest buckets (default true); not sent to the connection",
+                              "type": "boolean"
+                            },
+                            "kind": {
+                              "description": "a subscription's resource groups (column name) or its resources' types (column type)",
+                              "enum": [
+                                "resource-groups",
+                                "resource-types"
+                              ]
+                            },
+                            "label": {
+                              "description": "names this query's series in a chart (a split adds ' · <value>'); not sent to the connection",
+                              "type": "string"
+                            },
+                            "subscription": {
+                              "description": "a subscription ID, or ${sub}",
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "connection",
+                            "kind",
+                            "subscription"
+                          ],
+                          "type": "object"
+                        },
+                        {
+                          "additionalProperties": false,
                           "anyOf": [
                             {
                               "required": [
@@ -1762,6 +1882,66 @@
                       "connection",
                       "kind",
                       "kql"
+                    ],
+                    "type": "object"
+                  },
+                  {
+                    "additionalProperties": false,
+                    "properties": {
+                      "connection": {
+                        "description": "the connection it runs on: one the dashboard or settings.yaml declares (none is built in). ${name} lets a choice parameter pick it",
+                        "type": "string"
+                      },
+                      "incremental": {
+                        "description": "false: always refetch the whole range on refresh, instead of only the newest buckets (default true); not sent to the connection",
+                        "type": "boolean"
+                      },
+                      "kind": {
+                        "const": "subscriptions",
+                        "description": "the subscriptions you can read: columns id and name"
+                      },
+                      "label": {
+                        "description": "names this query's series in a chart (a split adds ' · <value>'); not sent to the connection",
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "connection",
+                      "kind"
+                    ],
+                    "type": "object"
+                  },
+                  {
+                    "additionalProperties": false,
+                    "properties": {
+                      "connection": {
+                        "description": "the connection it runs on: one the dashboard or settings.yaml declares (none is built in). ${name} lets a choice parameter pick it",
+                        "type": "string"
+                      },
+                      "incremental": {
+                        "description": "false: always refetch the whole range on refresh, instead of only the newest buckets (default true); not sent to the connection",
+                        "type": "boolean"
+                      },
+                      "kind": {
+                        "description": "a subscription's resource groups (column name) or its resources' types (column type)",
+                        "enum": [
+                          "resource-groups",
+                          "resource-types"
+                        ]
+                      },
+                      "label": {
+                        "description": "names this query's series in a chart (a split adds ' · <value>'); not sent to the connection",
+                        "type": "string"
+                      },
+                      "subscription": {
+                        "description": "a subscription ID, or ${sub}",
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "connection",
+                      "kind",
+                      "subscription"
                     ],
                     "type": "object"
                   },
@@ -2397,6 +2577,66 @@
                       },
                       {
                         "additionalProperties": false,
+                        "properties": {
+                          "connection": {
+                            "description": "the connection it runs on: one the dashboard or settings.yaml declares (none is built in). ${name} lets a choice parameter pick it",
+                            "type": "string"
+                          },
+                          "incremental": {
+                            "description": "false: always refetch the whole range on refresh, instead of only the newest buckets (default true); not sent to the connection",
+                            "type": "boolean"
+                          },
+                          "kind": {
+                            "const": "subscriptions",
+                            "description": "the subscriptions you can read: columns id and name"
+                          },
+                          "label": {
+                            "description": "names this query's series in a chart (a split adds ' · <value>'); not sent to the connection",
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "connection",
+                          "kind"
+                        ],
+                        "type": "object"
+                      },
+                      {
+                        "additionalProperties": false,
+                        "properties": {
+                          "connection": {
+                            "description": "the connection it runs on: one the dashboard or settings.yaml declares (none is built in). ${name} lets a choice parameter pick it",
+                            "type": "string"
+                          },
+                          "incremental": {
+                            "description": "false: always refetch the whole range on refresh, instead of only the newest buckets (default true); not sent to the connection",
+                            "type": "boolean"
+                          },
+                          "kind": {
+                            "description": "a subscription's resource groups (column name) or its resources' types (column type)",
+                            "enum": [
+                              "resource-groups",
+                              "resource-types"
+                            ]
+                          },
+                          "label": {
+                            "description": "names this query's series in a chart (a split adds ' · <value>'); not sent to the connection",
+                            "type": "string"
+                          },
+                          "subscription": {
+                            "description": "a subscription ID, or ${sub}",
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "connection",
+                          "kind",
+                          "subscription"
+                        ],
+                        "type": "object"
+                      },
+                      {
+                        "additionalProperties": false,
                         "anyOf": [
                           {
                             "required": [
@@ -2617,33 +2857,1084 @@
             "minItems": 1,
             "type": "array"
           },
-          "connection": {
-            "description": "The connection that lists a subscription or resource-group parameter's choices: an azure connection the dashboard or settings.yaml declares. Required for those types.",
-            "type": "string"
-          },
           "default": {
-            "description": "Required for text, subscription and resource-group. Values are 1-90 letters, digits, . _ ( ) or -.",
+            "description": "Required for text. A query parameter without one takes its first listed value. Values are 1-90 letters, digits, . _ ( ) or -, single spaces between words, and / between names.",
             "type": "string"
           },
           "label": {
             "description": "Shown in the p panel; default the name.",
             "type": "string"
           },
+          "label-column": {
+            "description": "A query parameter's column of labels for the values, when it isn't the second text column (#241).",
+            "minLength": 1,
+            "type": "string"
+          },
           "name": {
             "pattern": "^[A-Za-z_][A-Za-z0-9_]*$",
             "type": "string"
           },
-          "subscription": {
-            "description": "A resource-group parameter's subscription: an ID or ${sub}.",
-            "type": "string"
+          "query": {
+            "anyOf": [
+              {
+                "oneOf": [
+                  {
+                    "additionalProperties": false,
+                    "properties": {
+                      "aggregation": {
+                        "enum": [
+                          "sum",
+                          "avg",
+                          "min",
+                          "max",
+                          "count"
+                        ]
+                      },
+                      "connection": {
+                        "description": "the connection it runs on: one the dashboard or settings.yaml declares (none is built in). ${name} lets a choice parameter pick it",
+                        "type": "string"
+                      },
+                      "incremental": {
+                        "description": "false: always refetch the whole range on refresh, instead of only the newest buckets (default true); not sent to the connection",
+                        "type": "boolean"
+                      },
+                      "kind": {
+                        "const": "metrics"
+                      },
+                      "label": {
+                        "description": "names this query's series in a chart (a split adds ' · <value>'); not sent to the connection",
+                        "type": "string"
+                      },
+                      "metric": {
+                        "type": "string"
+                      },
+                      "resource": {
+                        "description": "Azure resource ID",
+                        "type": "string"
+                      },
+                      "split": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "connection",
+                      "kind",
+                      "resource",
+                      "metric"
+                    ],
+                    "type": "object"
+                  },
+                  {
+                    "additionalProperties": false,
+                    "not": {
+                      "required": [
+                        "resource",
+                        "workspace"
+                      ]
+                    },
+                    "properties": {
+                      "connection": {
+                        "description": "the connection it runs on: one the dashboard or settings.yaml declares (none is built in). ${name} lets a choice parameter pick it",
+                        "type": "string"
+                      },
+                      "incremental": {
+                        "description": "false: always refetch the whole range on refresh, instead of only the newest buckets (default true); not sent to the connection",
+                        "type": "boolean"
+                      },
+                      "kind": {
+                        "const": "logs"
+                      },
+                      "kql": {
+                        "type": "string"
+                      },
+                      "label": {
+                        "description": "names this query's series in a chart (a split adds ' · <value>'); not sent to the connection",
+                        "type": "string"
+                      },
+                      "resource": {
+                        "description": "Azure resource ID (a resource, or an Application Insights component)",
+                        "type": "string"
+                      },
+                      "workspace": {
+                        "description": "Log Analytics workspace: its ARM ID or its Workspace ID (GUID); an address, not a credential",
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "connection",
+                      "kind",
+                      "kql"
+                    ],
+                    "type": "object"
+                  },
+                  {
+                    "additionalProperties": false,
+                    "not": {
+                      "required": [
+                        "subscriptions",
+                        "management-group"
+                      ]
+                    },
+                    "properties": {
+                      "connection": {
+                        "description": "the connection it runs on: one the dashboard or settings.yaml declares (none is built in). ${name} lets a choice parameter pick it",
+                        "type": "string"
+                      },
+                      "incremental": {
+                        "description": "false: always refetch the whole range on refresh, instead of only the newest buckets (default true); not sent to the connection",
+                        "type": "boolean"
+                      },
+                      "kind": {
+                        "const": "resource-graph"
+                      },
+                      "kql": {
+                        "description": "a Resource Graph query (its KQL dialect)",
+                        "type": "string"
+                      },
+                      "label": {
+                        "description": "names this query's series in a chart (a split adds ' · <value>'); not sent to the connection",
+                        "type": "string"
+                      },
+                      "management-group": {
+                        "description": "a management group ID to read, instead of subscriptions",
+                        "type": "string"
+                      },
+                      "subscriptions": {
+                        "description": "subscription IDs to read; none: every subscription the sign-in can see",
+                        "items": {
+                          "type": "string"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "connection",
+                      "kind",
+                      "kql"
+                    ],
+                    "type": "object"
+                  },
+                  {
+                    "additionalProperties": false,
+                    "properties": {
+                      "connection": {
+                        "description": "the connection it runs on: one the dashboard or settings.yaml declares (none is built in). ${name} lets a choice parameter pick it",
+                        "type": "string"
+                      },
+                      "incremental": {
+                        "description": "false: always refetch the whole range on refresh, instead of only the newest buckets (default true); not sent to the connection",
+                        "type": "boolean"
+                      },
+                      "kind": {
+                        "const": "subscriptions",
+                        "description": "the subscriptions you can read: columns id and name"
+                      },
+                      "label": {
+                        "description": "names this query's series in a chart (a split adds ' · <value>'); not sent to the connection",
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "connection",
+                      "kind"
+                    ],
+                    "type": "object"
+                  },
+                  {
+                    "additionalProperties": false,
+                    "properties": {
+                      "connection": {
+                        "description": "the connection it runs on: one the dashboard or settings.yaml declares (none is built in). ${name} lets a choice parameter pick it",
+                        "type": "string"
+                      },
+                      "incremental": {
+                        "description": "false: always refetch the whole range on refresh, instead of only the newest buckets (default true); not sent to the connection",
+                        "type": "boolean"
+                      },
+                      "kind": {
+                        "description": "a subscription's resource groups (column name) or its resources' types (column type)",
+                        "enum": [
+                          "resource-groups",
+                          "resource-types"
+                        ]
+                      },
+                      "label": {
+                        "description": "names this query's series in a chart (a split adds ' · <value>'); not sent to the connection",
+                        "type": "string"
+                      },
+                      "subscription": {
+                        "description": "a subscription ID, or ${sub}",
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "connection",
+                      "kind",
+                      "subscription"
+                    ],
+                    "type": "object"
+                  },
+                  {
+                    "additionalProperties": false,
+                    "anyOf": [
+                      {
+                        "required": [
+                          "subscription"
+                        ]
+                      },
+                      {
+                        "required": [
+                          "resource"
+                        ]
+                      }
+                    ],
+                    "properties": {
+                      "caller": {
+                        "description": "who started the operation: a user, an app or a service principal",
+                        "type": "string"
+                      },
+                      "category": {
+                        "description": "Administrative, ServiceHealth, ResourceHealth, Alert, Autoscale, Recommendation, Security or Policy",
+                        "type": "string"
+                      },
+                      "columns": {
+                        "items": {
+                          "enum": [
+                            "time",
+                            "operation",
+                            "operationName",
+                            "status",
+                            "subStatus",
+                            "caller",
+                            "level",
+                            "category",
+                            "resource",
+                            "resourceGroup",
+                            "resourceType",
+                            "resourceId",
+                            "correlationId"
+                          ]
+                        },
+                        "type": "array"
+                      },
+                      "connection": {
+                        "description": "the connection it runs on: one the dashboard or settings.yaml declares (none is built in). ${name} lets a choice parameter pick it",
+                        "type": "string"
+                      },
+                      "count": {
+                        "description": "count operations per time bucket instead of listing them",
+                        "type": "boolean"
+                      },
+                      "incremental": {
+                        "description": "false: always refetch the whole range on refresh, instead of only the newest buckets (default true); not sent to the connection",
+                        "type": "boolean"
+                      },
+                      "kind": {
+                        "const": "activity-log"
+                      },
+                      "label": {
+                        "description": "names this query's series in a chart (a split adds ' · <value>'); not sent to the connection",
+                        "type": "string"
+                      },
+                      "level": {
+                        "description": "Critical, Error, Warning, Informational or Verbose",
+                        "type": "string"
+                      },
+                      "limit": {
+                        "description": "how many events to read (default 200 for a table, 2000 for a count)",
+                        "maximum": 5000,
+                        "minimum": 1,
+                        "type": "integer"
+                      },
+                      "operation": {
+                        "description": "an operation name or display name; * matches anything (Microsoft.Compute/virtualMachines/*)",
+                        "type": "string"
+                      },
+                      "resource": {
+                        "description": "only this resource's operations (an Azure resource ID; it names the subscription)",
+                        "type": "string"
+                      },
+                      "resource-group": {
+                        "description": "only this resource group's operations",
+                        "type": "string"
+                      },
+                      "resource-type": {
+                        "description": "only this resource type (Microsoft.Compute/virtualMachines) or provider (Microsoft.Compute)",
+                        "type": "string"
+                      },
+                      "split": {
+                        "enum": [
+                          "status",
+                          "operation",
+                          "caller",
+                          "level",
+                          "category",
+                          "resource",
+                          "resourceGroup",
+                          "resourceType"
+                        ]
+                      },
+                      "status": {
+                        "description": "only operations whose latest status is this: Succeeded, Failed, Started, Accepted…",
+                        "type": "string"
+                      },
+                      "subscription": {
+                        "description": "the subscription ID whose Activity Log to read",
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "connection",
+                      "kind"
+                    ],
+                    "type": "object"
+                  }
+                ]
+              },
+              {
+                "oneOf": [
+                  {
+                    "additionalProperties": false,
+                    "properties": {
+                      "assignee": {
+                        "type": "string"
+                      },
+                      "author": {
+                        "type": "string"
+                      },
+                      "columns": {
+                        "description": "a table's columns, in order",
+                        "items": {
+                          "enum": [
+                            "number",
+                            "title",
+                            "state",
+                            "author",
+                            "labels",
+                            "assignees",
+                            "comments",
+                            "createdAt",
+                            "updatedAt",
+                            "closedAt",
+                            "url"
+                          ]
+                        },
+                        "type": "array"
+                      },
+                      "connection": {
+                        "description": "the connection it runs on: one the dashboard or settings.yaml declares (none is built in). ${name} lets a choice parameter pick it",
+                        "type": "string"
+                      },
+                      "count": {
+                        "enum": [
+                          "created",
+                          "closed"
+                        ]
+                      },
+                      "incremental": {
+                        "description": "false: always refetch the whole range on refresh, instead of only the newest buckets (default true); not sent to the connection",
+                        "type": "boolean"
+                      },
+                      "kind": {
+                        "const": "issues"
+                      },
+                      "label": {
+                        "description": "names this query's series in a chart (a split adds ' · <value>'); not sent to the connection",
+                        "type": "string"
+                      },
+                      "labels": {
+                        "items": {
+                          "type": "string"
+                        },
+                        "type": "array"
+                      },
+                      "limit": {
+                        "maximum": 1000,
+                        "minimum": 1,
+                        "type": "integer"
+                      },
+                      "repo": {
+                        "description": "repository as owner/name",
+                        "type": "string"
+                      },
+                      "search": {
+                        "description": "more GitHub search qualifiers, e.g. review:required draft:false",
+                        "type": "string"
+                      },
+                      "split": {
+                        "enum": [
+                          "state",
+                          "label",
+                          "author"
+                        ]
+                      },
+                      "state": {
+                        "enum": [
+                          "open",
+                          "closed",
+                          "all"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "connection",
+                      "kind"
+                    ],
+                    "type": "object"
+                  },
+                  {
+                    "additionalProperties": false,
+                    "properties": {
+                      "assignee": {
+                        "type": "string"
+                      },
+                      "author": {
+                        "type": "string"
+                      },
+                      "columns": {
+                        "description": "a table's columns, in order",
+                        "items": {
+                          "enum": [
+                            "number",
+                            "title",
+                            "state",
+                            "draft",
+                            "author",
+                            "labels",
+                            "assignees",
+                            "comments",
+                            "createdAt",
+                            "updatedAt",
+                            "closedAt",
+                            "mergedAt",
+                            "url"
+                          ]
+                        },
+                        "type": "array"
+                      },
+                      "connection": {
+                        "description": "the connection it runs on: one the dashboard or settings.yaml declares (none is built in). ${name} lets a choice parameter pick it",
+                        "type": "string"
+                      },
+                      "count": {
+                        "enum": [
+                          "created",
+                          "closed",
+                          "merged"
+                        ]
+                      },
+                      "incremental": {
+                        "description": "false: always refetch the whole range on refresh, instead of only the newest buckets (default true); not sent to the connection",
+                        "type": "boolean"
+                      },
+                      "kind": {
+                        "const": "prs"
+                      },
+                      "label": {
+                        "description": "names this query's series in a chart (a split adds ' · <value>'); not sent to the connection",
+                        "type": "string"
+                      },
+                      "labels": {
+                        "items": {
+                          "type": "string"
+                        },
+                        "type": "array"
+                      },
+                      "limit": {
+                        "maximum": 1000,
+                        "minimum": 1,
+                        "type": "integer"
+                      },
+                      "repo": {
+                        "description": "repository as owner/name",
+                        "type": "string"
+                      },
+                      "search": {
+                        "description": "more GitHub search qualifiers, e.g. review:required draft:false",
+                        "type": "string"
+                      },
+                      "split": {
+                        "enum": [
+                          "state",
+                          "label",
+                          "author"
+                        ]
+                      },
+                      "state": {
+                        "enum": [
+                          "open",
+                          "closed",
+                          "merged",
+                          "all"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "connection",
+                      "kind"
+                    ],
+                    "type": "object"
+                  },
+                  {
+                    "additionalProperties": false,
+                    "properties": {
+                      "branch": {
+                        "type": "string"
+                      },
+                      "columns": {
+                        "description": "a table's columns, in order",
+                        "items": {
+                          "enum": [
+                            "number",
+                            "workflow",
+                            "title",
+                            "branch",
+                            "event",
+                            "status",
+                            "conclusion",
+                            "author",
+                            "createdAt",
+                            "startedAt",
+                            "updatedAt",
+                            "duration",
+                            "url"
+                          ]
+                        },
+                        "type": "array"
+                      },
+                      "connection": {
+                        "description": "the connection it runs on: one the dashboard or settings.yaml declares (none is built in). ${name} lets a choice parameter pick it",
+                        "type": "string"
+                      },
+                      "count": {
+                        "enum": [
+                          "created"
+                        ]
+                      },
+                      "event": {
+                        "type": "string"
+                      },
+                      "incremental": {
+                        "description": "false: always refetch the whole range on refresh, instead of only the newest buckets (default true); not sent to the connection",
+                        "type": "boolean"
+                      },
+                      "kind": {
+                        "const": "runs"
+                      },
+                      "label": {
+                        "description": "names this query's series in a chart (a split adds ' · <value>'); not sent to the connection",
+                        "type": "string"
+                      },
+                      "limit": {
+                        "maximum": 1000,
+                        "minimum": 1,
+                        "type": "integer"
+                      },
+                      "repo": {
+                        "description": "repository as owner/name",
+                        "type": "string"
+                      },
+                      "split": {
+                        "enum": [
+                          "conclusion",
+                          "status",
+                          "workflow",
+                          "branch",
+                          "event",
+                          "author"
+                        ]
+                      },
+                      "status": {
+                        "description": "queued, in_progress, completed, success, failure, cancelled…",
+                        "type": "string"
+                      },
+                      "workflow": {
+                        "description": "workflow file name (ci.yml) or ID",
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "connection",
+                      "kind"
+                    ],
+                    "type": "object"
+                  }
+                ]
+              },
+              {
+                "additionalProperties": false,
+                "properties": {
+                  "connection": {
+                    "description": "the connection it runs on: one the dashboard or settings.yaml declares (none is built in). ${name} lets a choice parameter pick it",
+                    "type": "string"
+                  },
+                  "incremental": {
+                    "description": "false: always refetch the whole range on refresh, instead of only the newest buckets (default true); not sent to the connection",
+                    "type": "boolean"
+                  },
+                  "kind": {
+                    "const": "sql"
+                  },
+                  "label": {
+                    "description": "names this query's series in a chart (a split adds ' · <value>'); not sent to the connection",
+                    "type": "string"
+                  },
+                  "sql": {
+                    "description": "one SELECT; the window is @_start, @_end (UTC datetime2) and @_grain (seconds)",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "connection",
+                  "kind",
+                  "sql"
+                ],
+                "type": "object"
+              },
+              {
+                "additionalProperties": false,
+                "properties": {
+                  "connection": {
+                    "description": "the connection it runs on: one the dashboard or settings.yaml declares (none is built in). ${name} lets a choice parameter pick it",
+                    "type": "string"
+                  },
+                  "incremental": {
+                    "description": "false: always refetch the whole range on refresh, instead of only the newest buckets (default true); not sent to the connection",
+                    "type": "boolean"
+                  },
+                  "kind": {
+                    "description": "range: a time series over the dashboard's range (line, heatmap, stat); instant: one row per series at the range's end (table, bar, pie, stat)",
+                    "enum": [
+                      "range",
+                      "instant"
+                    ]
+                  },
+                  "label": {
+                    "description": "names this query's series in a chart (a split adds ' · <value>'); not sent to the connection",
+                    "type": "string"
+                  },
+                  "legend": {
+                    "description": "names each series from its labels, as in Grafana: {{namespace}}/{{pod}}",
+                    "type": "string"
+                  },
+                  "promql": {
+                    "description": "the PromQL expression",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "connection",
+                  "kind",
+                  "promql"
+                ],
+                "type": "object"
+              },
+              {
+                "additionalProperties": false,
+                "properties": {
+                  "connection": {
+                    "description": "the connection it runs on: one the dashboard or settings.yaml declares (none is built in). ${name} lets a choice parameter pick it",
+                    "type": "string"
+                  },
+                  "database": {
+                    "description": "the database to read, instead of the connection's",
+                    "type": "string"
+                  },
+                  "incremental": {
+                    "description": "false: always refetch the whole range on refresh, instead of only the newest buckets (default true); not sent to the connection",
+                    "type": "boolean"
+                  },
+                  "kind": {
+                    "const": "kql",
+                    "description": "kql: a KQL query (no control commands)"
+                  },
+                  "kql": {
+                    "description": "the KQL query; _start, _end and _grain hold the window. A query that bins by _grain is a time series",
+                    "type": "string"
+                  },
+                  "label": {
+                    "description": "names this query's series in a chart (a split adds ' · <value>'); not sent to the connection",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "connection",
+                  "kind",
+                  "kql"
+                ],
+                "type": "object"
+              },
+              {
+                "anyOf": [
+                  {
+                    "oneOf": [
+                      {
+                        "additionalProperties": false,
+                        "properties": {
+                          "aggregation": {
+                            "enum": [
+                              "sum",
+                              "avg",
+                              "min",
+                              "max",
+                              "count"
+                            ]
+                          },
+                          "connection": {
+                            "description": "the connection it runs on: one the dashboard or settings.yaml declares (none is built in). ${name} lets a choice parameter pick it",
+                            "type": "string"
+                          },
+                          "incremental": {
+                            "description": "false: always refetch the whole range on refresh, instead of only the newest buckets (default true); not sent to the connection",
+                            "type": "boolean"
+                          },
+                          "kind": {
+                            "const": "metrics"
+                          },
+                          "label": {
+                            "description": "names this query's series in a chart (a split adds ' · <value>'); not sent to the connection",
+                            "type": "string"
+                          },
+                          "metric": {
+                            "type": "string"
+                          },
+                          "resource": {
+                            "description": "Azure resource ID",
+                            "type": "string"
+                          },
+                          "split": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "connection",
+                          "kind",
+                          "resource",
+                          "metric"
+                        ],
+                        "type": "object"
+                      },
+                      {
+                        "additionalProperties": false,
+                        "not": {
+                          "required": [
+                            "resource",
+                            "workspace"
+                          ]
+                        },
+                        "properties": {
+                          "connection": {
+                            "description": "the connection it runs on: one the dashboard or settings.yaml declares (none is built in). ${name} lets a choice parameter pick it",
+                            "type": "string"
+                          },
+                          "incremental": {
+                            "description": "false: always refetch the whole range on refresh, instead of only the newest buckets (default true); not sent to the connection",
+                            "type": "boolean"
+                          },
+                          "kind": {
+                            "const": "logs"
+                          },
+                          "kql": {
+                            "type": "string"
+                          },
+                          "label": {
+                            "description": "names this query's series in a chart (a split adds ' · <value>'); not sent to the connection",
+                            "type": "string"
+                          },
+                          "resource": {
+                            "description": "Azure resource ID (a resource, or an Application Insights component)",
+                            "type": "string"
+                          },
+                          "workspace": {
+                            "description": "Log Analytics workspace: its ARM ID or its Workspace ID (GUID); an address, not a credential",
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "connection",
+                          "kind",
+                          "kql"
+                        ],
+                        "type": "object"
+                      },
+                      {
+                        "additionalProperties": false,
+                        "not": {
+                          "required": [
+                            "subscriptions",
+                            "management-group"
+                          ]
+                        },
+                        "properties": {
+                          "connection": {
+                            "description": "the connection it runs on: one the dashboard or settings.yaml declares (none is built in). ${name} lets a choice parameter pick it",
+                            "type": "string"
+                          },
+                          "incremental": {
+                            "description": "false: always refetch the whole range on refresh, instead of only the newest buckets (default true); not sent to the connection",
+                            "type": "boolean"
+                          },
+                          "kind": {
+                            "const": "resource-graph"
+                          },
+                          "kql": {
+                            "description": "a Resource Graph query (its KQL dialect)",
+                            "type": "string"
+                          },
+                          "label": {
+                            "description": "names this query's series in a chart (a split adds ' · <value>'); not sent to the connection",
+                            "type": "string"
+                          },
+                          "management-group": {
+                            "description": "a management group ID to read, instead of subscriptions",
+                            "type": "string"
+                          },
+                          "subscriptions": {
+                            "description": "subscription IDs to read; none: every subscription the sign-in can see",
+                            "items": {
+                              "type": "string"
+                            },
+                            "type": "array"
+                          }
+                        },
+                        "required": [
+                          "connection",
+                          "kind",
+                          "kql"
+                        ],
+                        "type": "object"
+                      },
+                      {
+                        "additionalProperties": false,
+                        "properties": {
+                          "connection": {
+                            "description": "the connection it runs on: one the dashboard or settings.yaml declares (none is built in). ${name} lets a choice parameter pick it",
+                            "type": "string"
+                          },
+                          "incremental": {
+                            "description": "false: always refetch the whole range on refresh, instead of only the newest buckets (default true); not sent to the connection",
+                            "type": "boolean"
+                          },
+                          "kind": {
+                            "const": "subscriptions",
+                            "description": "the subscriptions you can read: columns id and name"
+                          },
+                          "label": {
+                            "description": "names this query's series in a chart (a split adds ' · <value>'); not sent to the connection",
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "connection",
+                          "kind"
+                        ],
+                        "type": "object"
+                      },
+                      {
+                        "additionalProperties": false,
+                        "properties": {
+                          "connection": {
+                            "description": "the connection it runs on: one the dashboard or settings.yaml declares (none is built in). ${name} lets a choice parameter pick it",
+                            "type": "string"
+                          },
+                          "incremental": {
+                            "description": "false: always refetch the whole range on refresh, instead of only the newest buckets (default true); not sent to the connection",
+                            "type": "boolean"
+                          },
+                          "kind": {
+                            "description": "a subscription's resource groups (column name) or its resources' types (column type)",
+                            "enum": [
+                              "resource-groups",
+                              "resource-types"
+                            ]
+                          },
+                          "label": {
+                            "description": "names this query's series in a chart (a split adds ' · <value>'); not sent to the connection",
+                            "type": "string"
+                          },
+                          "subscription": {
+                            "description": "a subscription ID, or ${sub}",
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "connection",
+                          "kind",
+                          "subscription"
+                        ],
+                        "type": "object"
+                      },
+                      {
+                        "additionalProperties": false,
+                        "anyOf": [
+                          {
+                            "required": [
+                              "subscription"
+                            ]
+                          },
+                          {
+                            "required": [
+                              "resource"
+                            ]
+                          }
+                        ],
+                        "properties": {
+                          "caller": {
+                            "description": "who started the operation: a user, an app or a service principal",
+                            "type": "string"
+                          },
+                          "category": {
+                            "description": "Administrative, ServiceHealth, ResourceHealth, Alert, Autoscale, Recommendation, Security or Policy",
+                            "type": "string"
+                          },
+                          "columns": {
+                            "items": {
+                              "enum": [
+                                "time",
+                                "operation",
+                                "operationName",
+                                "status",
+                                "subStatus",
+                                "caller",
+                                "level",
+                                "category",
+                                "resource",
+                                "resourceGroup",
+                                "resourceType",
+                                "resourceId",
+                                "correlationId"
+                              ]
+                            },
+                            "type": "array"
+                          },
+                          "connection": {
+                            "description": "the connection it runs on: one the dashboard or settings.yaml declares (none is built in). ${name} lets a choice parameter pick it",
+                            "type": "string"
+                          },
+                          "count": {
+                            "description": "count operations per time bucket instead of listing them",
+                            "type": "boolean"
+                          },
+                          "incremental": {
+                            "description": "false: always refetch the whole range on refresh, instead of only the newest buckets (default true); not sent to the connection",
+                            "type": "boolean"
+                          },
+                          "kind": {
+                            "const": "activity-log"
+                          },
+                          "label": {
+                            "description": "names this query's series in a chart (a split adds ' · <value>'); not sent to the connection",
+                            "type": "string"
+                          },
+                          "level": {
+                            "description": "Critical, Error, Warning, Informational or Verbose",
+                            "type": "string"
+                          },
+                          "limit": {
+                            "description": "how many events to read (default 200 for a table, 2000 for a count)",
+                            "maximum": 5000,
+                            "minimum": 1,
+                            "type": "integer"
+                          },
+                          "operation": {
+                            "description": "an operation name or display name; * matches anything (Microsoft.Compute/virtualMachines/*)",
+                            "type": "string"
+                          },
+                          "resource": {
+                            "description": "only this resource's operations (an Azure resource ID; it names the subscription)",
+                            "type": "string"
+                          },
+                          "resource-group": {
+                            "description": "only this resource group's operations",
+                            "type": "string"
+                          },
+                          "resource-type": {
+                            "description": "only this resource type (Microsoft.Compute/virtualMachines) or provider (Microsoft.Compute)",
+                            "type": "string"
+                          },
+                          "split": {
+                            "enum": [
+                              "status",
+                              "operation",
+                              "caller",
+                              "level",
+                              "category",
+                              "resource",
+                              "resourceGroup",
+                              "resourceType"
+                            ]
+                          },
+                          "status": {
+                            "description": "only operations whose latest status is this: Succeeded, Failed, Started, Accepted…",
+                            "type": "string"
+                          },
+                          "subscription": {
+                            "description": "the subscription ID whose Activity Log to read",
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "connection",
+                          "kind"
+                        ],
+                        "type": "object"
+                      }
+                    ]
+                  },
+                  {
+                    "additionalProperties": false,
+                    "properties": {
+                      "connection": {
+                        "description": "the connection it runs on: one the dashboard or settings.yaml declares (none is built in). ${name} lets a choice parameter pick it",
+                        "type": "string"
+                      },
+                      "incremental": {
+                        "description": "false: always refetch the whole range on refresh, instead of only the newest buckets (default true); not sent to the connection",
+                        "type": "boolean"
+                      },
+                      "kind": {
+                        "description": "range: a time series over the dashboard's range (line, heatmap, stat); instant: one row per series at the range's end (table, bar, pie, stat)",
+                        "enum": [
+                          "range",
+                          "instant"
+                        ]
+                      },
+                      "label": {
+                        "description": "names this query's series in a chart (a split adds ' · <value>'); not sent to the connection",
+                        "type": "string"
+                      },
+                      "legend": {
+                        "description": "names each series from its labels, as in Grafana: {{namespace}}/{{pod}}",
+                        "type": "string"
+                      },
+                      "promql": {
+                        "description": "the PromQL expression",
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "connection",
+                      "kind",
+                      "promql"
+                    ],
+                    "type": "object"
+                  }
+                ]
+              }
+            ],
+            "description": "A query parameter's query (#241): any query a pane could run, on any connection. The first text column of its answer is the choices, and a second their labels. It may use earlier parameters, and is listed again when they change."
           },
           "type": {
             "enum": [
               "choice",
               "text",
-              "subscription",
-              "resource-group"
+              "query"
             ]
+          },
+          "value-column": {
+            "description": "A query parameter's column of values, when it isn't the first text column (#241).",
+            "minLength": 1,
+            "type": "string"
           }
         },
         "required": [
@@ -2675,7 +3966,7 @@
       ]
     },
     "version": {
-      "const": 4,
+      "const": 5,
       "description": "The file format's version. Optional: a file without it is read by its shape, and an older format is migrated in memory; termetry always writes it. A file newer than termetry reads is refused."
     }
   },

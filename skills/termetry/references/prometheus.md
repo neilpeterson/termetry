@@ -34,6 +34,46 @@ query:
 - A query keeps at most 1,000 series (rows, for an instant query): past that, the first 1,000 by metric name and labels, and the caption ends `(truncated)`. Aggregate (`sum by (...)`, `topk()`) to stay under it.
 - `${param}` works in `promql` and `legend`, like any query.
 
+## Parameter choices
+
+A `type: query` parameter lists its choices with an instant query. `group by (label) (...)` returns one row per value, with that label as a text column:
+
+```yaml
+name: cluster
+parameters:
+  - name: cluster
+    type: query
+    query:
+      connection: prom
+      kind: instant
+      promql: group by (cluster) (kube_node_info)
+  - name: node
+    type: query
+    value-column: node
+    label-column: internal_ip
+    query:
+      connection: prom
+      kind: instant
+      promql: group by (node, internal_ip) (kube_node_info{cluster="${cluster}"})
+connections:
+  prom:
+    type: prometheus
+    url: https://<workspace>.<region>.prometheus.monitor.azure.com
+    auth:
+      type: azure
+panes:
+  - title: CPU on ${node} (cores)
+    type: line
+    query:
+      connection: prom
+      kind: range
+      promql: sum by (pod) (rate(container_cpu_usage_seconds_total{cluster="${cluster}",node="${node}",container!=""}[$__rate_interval]))
+      legend: "{{pod}}"
+```
+
+- The values are the first text column and the labels the second, but an instant query's label columns are sorted by name, so with two labels name them: `value-column` and `label-column` (keys of the parameter, not its `query`). Don't add a `legend`: it replaces the label columns with one `series` column.
+- Narrow a list by an earlier parameter in the selector (`{cluster="${cluster}"}`); it's fetched again when that one changes. Without a `default`, the first listed value is used.
+
 ## Messages
 
 | `check` says | What to do |

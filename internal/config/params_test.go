@@ -45,7 +45,7 @@ func TestParametersParse(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(d.Parameters) != 4 || d.Parameters[2].Subscription != "${sub}" {
+	if len(d.Parameters) != 4 || d.Parameters[2].Query == nil || d.Parameters[2].Query.String("subscription") != "${sub}" {
 		t.Fatalf("parameters %+v", d.Parameters)
 	}
 	// the file form is kept: ${…} is still there to save
@@ -89,7 +89,7 @@ func TestParametersSubstitute(t *testing.T) {
 		t.Fatal(err)
 	}
 	vals := Values(rs)
-	if vals["env"] != "prod" || vals["rg"] != "app-prod" || vals["sub"] != "<subscription-id>" || rs[2].Subscription != "<subscription-id>" {
+	if vals["env"] != "prod" || vals["rg"] != "app-prod" || vals["sub"] != "<subscription-id>" || rs[2].Query.String("subscription") != "<subscription-id>" {
 		t.Errorf("defaults %v", vals)
 	}
 }
@@ -117,12 +117,12 @@ func TestParametersPlaceholder(t *testing.T) {
 func TestParametersValueRule(t *testing.T) {
 	d, _ := parse([]byte(paramsDash), nil)
 	rs, _ := d.ResolveParams(nil)
-	for _, bad := range []string{"", "a'b", "x y", "a|b", `a"`, "a/b", "a;b", "${x}", "a\nb", strings.Repeat("a", 91), "<x>"} {
+	for _, bad := range []string{"", "a'b", " x", "x ", "x  y", "a / b", "x\ty", "a|b", `a"`, "/a", "a/", "a//b", "a/../b", "../x", "a/.", "..", ".", "a;b", "${x}", "a\nb", strings.Repeat("a", 91), "<x>"} {
 		if err := rs[3].Check(bad); err == nil {
 			t.Errorf("%q passed the value rule", bad)
 		}
 	}
-	for _, good := range []string{"westus2", "00000000-0000-0000-0000-000000000000", "rg.name_(1)", strings.Repeat("a", 90)} {
+	for _, good := range []string{"westus2", "00000000-0000-0000-0000-000000000000", "rg.name_(1)", strings.Repeat("a", 90), "cli/cli", "Microsoft.Web/sites", "a..b", "SC Platform", "x y z", "SC Platform/web app"} {
 		if err := rs[3].Check(good); err != nil {
 			t.Errorf("%q: %v", good, err)
 		}
@@ -140,19 +140,24 @@ func TestParametersErrors(t *testing.T) {
 	cases := []struct{ params, want string }{
 		{"  - {name: a, type: choice}", "choices is required"},
 		{"  - {name: a, type: text}", "default is required for type text"},
-		{"  - {name: a, type: subscription}", "default is required for type subscription"},
-		{"  - {name: a, type: resource-group, default: g}", "subscription is required"},
+		{"  - {name: a, type: text}", "default is required for type text"},
 		{"  - {name: a, type: nope, default: x}", `type "nope"`},
 		{"  - {type: text, default: x}", "name is required"},
 		{"  - {name: 1a, type: text, default: x}", `name "1a"`},
 		{"  - {name: a, type: text, default: x}\n  - {name: a, type: text, default: y}", "used twice"},
 		{"  - {name: a, type: text, default: \"x'y\"}", "value \"x'y\""},
-		{"  - {name: a, type: choice, choices: [x, \"a b\"]}", `value "a b"`},
+		{"  - {name: a, type: choice, choices: [x, \"a  b\"]}", `value "a  b"`},
 		{"  - {name: a, type: choice, choices: [x, y], default: z}", "not one of the choices"},
 		{"  - {name: a, type: choice, choices: [x, x]}", "listed twice"},
 		{"  - {name: a, type: text, default: x, choices: [y]}", "choices is only for type choice"},
-		{"  - {name: a, type: text, default: x, subscription: s}", "subscription is only for type resource-group"},
-		{"  - {name: a, type: text, default: x, connection: azure}", "connection is only for"},
+		{"  - {name: a, type: text, default: x, query: {connection: azure, kind: subscriptions}}", "query is only for type query"},
+		{"  - {name: a, type: text, default: x, value-column: node}", "value-column is only for type query"},
+		{"  - {name: a, type: choice, choices: [x], label-column: ip}", "label-column is only for type query"},
+		{"  - {name: a, type: query, default: x}", "query is required for type query"},
+		{"  - {name: a, type: query, default: x, query: {kind: subscriptions}}", "query: connection is required"},
+		{"  - {name: a, type: query, default: x, query: {connection: azure}}", "query: kind is required"},
+		{"  - {name: a, type: query, default: x, query: {connection: azure, kind: resource-groups, subscription: \"${b}\"}}\n  - {name: b, type: text, default: x}", "query: subscription: ${b} refers to a later parameter"},
+		{"  - {name: a, type: text, default: x, connection: azure}", "field connection not found"},
 		{"  - {name: a, type: text, default: \"${b}\"}\n  - {name: b, type: text, default: x}", "refers to a later parameter"},
 		{"  - {name: a, type: text, default: \"${zz}\"}", "no parameter named zz"},
 		{"  - {name: a, type: text, default: x, colour: red}", "colour"},
@@ -247,5 +252,68 @@ panes:
 	}
 	if err == nil || !strings.Contains(err.Error(), "displayName") || !strings.Contains(err.Error(), "nope") {
 		t.Errorf("unknown parameter: %v", err)
+	}
+}
+
+func TestUnpicked(t *testing.T) {
+	rs := []Resolved{{Parameter: Parameter{Name: "env"}, Value: "prod"}, {Parameter: Parameter{Name: "sub"}, Value: "<subscription-id>"}}
+	if r, ok := Unpicked(rs, "<subscription-id>"); !ok || r.Name != "sub" {
+		t.Errorf("sub's placeholder: %v %v", r.Name, ok)
+	}
+	if _, ok := Unpicked(rs, "<workspace>"); ok {
+		t.Error("the file's own placeholder is no parameter's")
+	}
+	if _, ok := Unpicked(rs, ""); ok {
+		t.Error("no placeholder")
+	}
+}
+
+// TestUnquoted (#241): a ${name} that may have a space is flagged unless
+// quotes are right around it; its connection doesn't count.
+func TestUnquoted(t *testing.T) {
+	q := Query{Connection: "${env}", Params: []Param{
+		{"sql", "WHERE a = '${team}' AND b = ${svc} AND c = \"${kpi}\" AND d = '${svc}' AND e = $${svc}"},
+		{"tags", []any{"${zone}", map[string]any{"k": "'${team}'"}}},
+	}}
+	names := map[string]bool{"env": true, "team": true, "svc": true, "kpi": true, "zone": true}
+	got := strings.Join(Unquoted(q, names), ",")
+	if got != "svc,zone" {
+		t.Errorf("unquoted: %s, want svc,zone", got)
+	}
+	if got := Unquoted(q, map[string]bool{"team": true}); len(got) != 0 {
+		t.Errorf("only spaced names count: %v", got)
+	}
+}
+
+// TestRefsAndFirstListed (#241): a query parameter's list follows the
+// ${name}s it uses (connection included, $${ not), and one with no default
+// is <name> until listed.
+func TestRefsAndFirstListed(t *testing.T) {
+	q := Query{Connection: "${env}", Params: []Param{{"kql", "T | where a == '${region}' and b == '$${x}' | ${region}"}}}
+	if got := strings.Join(Refs(q), ","); got != "env,region" {
+		t.Errorf("refs: %s", got)
+	}
+	d, err := parse([]byte("name: x\nparameters:\n  - {name: env, type: query, query: {connection: azure, kind: subscriptions}}\nconnections: {azure: {type: azure}}\npanes:\n  - {title: t, type: text, options: {content: hi}}\n"), nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	rs, err := d.ResolveParams(nil)
+	if err != nil || rs[0].Value != "<env>" || !rs[0].FirstListed {
+		t.Errorf("no default: %+v %v", rs, err)
+	}
+}
+
+// TestUnquotedSpaceRefused (#241, review): a value with a space is refused
+// where its ${name} isn't in quotes, and allowed where it is.
+func TestUnquotedSpaceRefused(t *testing.T) {
+	d, err := parse([]byte("name: x\nparameters:\n  - {name: team, type: text, default: web}\nconnections: {azure: {type: azure}}\npanes:\n  - {title: q, type: table, query: {connection: azure, kind: logs, workspace: 00000000-0000-0000-0000-000000000000, kql: \"T | where a == '${team}'\"}}\n  - {title: u, type: table, query: {connection: azure, kind: logs, workspace: 00000000-0000-0000-0000-000000000000, kql: \"T | where a == ${team}\"}}\n"), nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := d.Resolve(map[string]string{"team": "web"}); err != nil {
+		t.Errorf("no space: fine unquoted: %v", err)
+	}
+	if _, err := d.Resolve(map[string]string{"team": "SC Core"}); err == nil || !strings.Contains(err.Error(), "put ${team} in quotes") {
+		t.Errorf("a space where it isn't quoted: %v", err)
 	}
 }

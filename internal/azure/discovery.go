@@ -13,6 +13,7 @@ import (
 type DiscoveryAPI interface {
 	Subscriptions(ctx context.Context) ([]Named, error)
 	ResourceGroups(ctx context.Context, subscription string) ([]Named, error)
+	ResourceTypes(ctx context.Context, subscription string) ([]Named, error)
 }
 
 func newDiscovery(cred azcore.TokenCredential, transport policy.Transporter) (DiscoveryAPI, error) {

@@ -1,0 +1,29 @@
+# version 4: subscription and resource-group parameters, which version 5
+# writes as query parameters (#241).
+version: 4
+name: params
+parameters:
+  - name: sub
+    connection: azure
+    type: subscription
+    label: subscription
+    default: <subscription-id>
+  - name: rg
+    connection: azure
+    type: resource-group
+    subscription: ${sub}
+    default: rg-web
+  - name: env
+    type: choice
+    choices: [prod, test]
+connections:
+  azure:
+    type: azure
+panes:
+  - title: requests
+    type: line
+    query:
+      connection: azure
+      kind: metrics
+      resource: /subscriptions/${sub}/resourceGroups/${rg}/providers/Microsoft.Web/sites/<app>
+      metric: Requests

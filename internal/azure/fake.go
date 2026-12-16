@@ -67,6 +67,7 @@ type FakeDiscovery struct {
 	// Subs and Groups (by subscription) are what the parameter lists return.
 	Subs   []Named
 	Groups map[string][]Named
+	Types  map[string][]Named // by subscription
 }
 
 func (f *FakeDiscovery) Subscriptions(context.Context) ([]Named, error) {
@@ -85,6 +86,15 @@ func (f *FakeDiscovery) ResourceGroups(_ context.Context, sub string) ([]Named, 
 		return nil, f.Err
 	}
 	return append([]Named(nil), f.Groups[sub]...), nil
+}
+
+func (f *FakeDiscovery) ResourceTypes(_ context.Context, sub string) ([]Named, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if f.Err != nil {
+		return nil, f.Err
+	}
+	return append([]Named(nil), f.Types[sub]...), nil
 }
 
 // FakeBatch is a BatchAPI for tests. Fn answers each call (nil = every

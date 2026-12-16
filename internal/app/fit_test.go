@@ -22,7 +22,7 @@ func noFrame(t *testing.T, m *Model) {
 // and the scroll moves back with it.
 func TestFitOnResize(t *testing.T) {
 	m := newModel(t, 120, MinH, 10)
-	vh := m.h - paneTop
+	vh := m.h - m.paneTop()
 	_, total := m.layout(m.w, vh)
 	if m.maxScroll != total-vh || m.maxScroll == 0 {
 		t.Fatalf("maxScroll %d after the first resize, want %d", m.maxScroll, total-vh)
@@ -32,7 +32,7 @@ func TestFitOnResize(t *testing.T) {
 		t.Fatalf("G scrolled to %d of %d", m.scroll, m.maxScroll)
 	}
 	m.Update(tea.WindowSizeMsg{Width: 120, Height: MinH + 4})
-	vh = m.h - paneTop
+	vh = m.h - m.paneTop()
 	_, total = m.layout(m.w, vh)
 	if want := max(0, total-vh); m.maxScroll != want {
 		t.Errorf("maxScroll %d after a taller screen, want %d", m.maxScroll, want)
@@ -60,7 +60,7 @@ func TestFitOnFewerPanes(t *testing.T) {
 	if m.sel.pos != 0 {
 		t.Errorf("selection on pane %d of %d", m.sel.pos, len(m.ps))
 	}
-	if _, total := m.layout(m.w, m.h-paneTop); m.maxScroll != max(0, total-(m.h-paneTop)) || m.scroll > m.maxScroll {
+	if _, total := m.layout(m.w, m.h-m.paneTop()); m.maxScroll != max(0, total-(m.h-m.paneTop())) || m.scroll > m.maxScroll {
 		t.Errorf("scroll %d of %d with one pane", m.scroll, m.maxScroll)
 	}
 	noFrame(t, m)
@@ -70,12 +70,12 @@ func TestFitOnFewerPanes(t *testing.T) {
 func TestFitHelp(t *testing.T) {
 	m := newModel(t, MinW, MinH, 10)
 	key(m, "?")
-	if m.help.max != len(helpRows)-helpShown(m.h-paneTop) {
+	if m.help.max != len(helpRows)-helpShown(m.h-m.paneTop()) {
 		t.Fatalf("help max %d before any frame", m.help.max)
 	}
 	key(m, "G")
 	m.Update(tea.WindowSizeMsg{Width: MinW, Height: MinH + 10})
-	if m.help.max != max(0, len(helpRows)-helpShown(m.h-paneTop)) || m.help.scroll != m.help.max {
+	if m.help.max != max(0, len(helpRows)-helpShown(m.h-m.paneTop())) || m.help.scroll != m.help.max {
 		t.Errorf("help scroll %d of %d after a resize", m.help.scroll, m.help.max)
 	}
 	noFrame(t, m)

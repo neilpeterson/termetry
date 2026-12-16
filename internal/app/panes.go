@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"reflect"
+	"slices"
 	"time"
 
 	tea "github.com/charmbracelet/bubbletea"
@@ -34,7 +35,10 @@ type pane struct {
 	// placeholder is a <placeholder> left in the pane's queries or their
 	// connections: nothing is fetched until it's filled in.
 	placeholder string
-	got         map[string][]outcome // window key -> one per source
+	// choose is the parameter whose value the placeholder is, to choose
+	// before the pane runs (#241); "" when the file has it.
+	choose string
+	got    map[string][]outcome // window key -> one per source
 	// fetchTook is each source's last full fetch duration, per window key.
 	fetchTook map[string][]time.Duration
 	rejected  map[string]error // window key -> why the widget can't show it
@@ -70,6 +74,9 @@ func (m *Model) newPane(d *config.Dashboard, spec config.Pane) *pane {
 	}
 	p := &pane{Widget: w, spec: spec, accepts: accepts, want: want, compare: compare, got: map[string][]outcome{}, fetchTook: map[string][]time.Duration{}, rejected: map[string]error{}}
 	p.placeholder = m.placeholder(d, spec)
+	if r, ok := config.Unpicked(m.params, p.placeholder); ok {
+		p.choose = r.Name
+	}
 	snapshot := true
 	for _, q := range spec.AllQueries() {
 		conn := m.connection(d, q.ConnectionName())
@@ -306,6 +313,13 @@ func (m *Model) memoryOnly(d *config.Dashboard) []string {
 			names[q.ConnectionName()] = true
 		}
 	}
+	if rs, err := d.ResolveParams(m.pick); err == nil { // a list's connection too (#241)
+		for _, r := range rs {
+			if r.Query != nil {
+				names[r.Query.Connection] = true
+			}
+		}
+	}
 	var ids []string
 	for n := range names {
 		if cfg, ok := d.Connection(n); ok && cfg.MemoryOnly() {
@@ -313,4 +327,43 @@ func (m *Model) memoryOnly(d *config.Dashboard) []string {
 		}
 	}
 	return ids
+}
+
+// paneContext is p's DrawContext, with what the pane says while a
+// parameter it uses has no value (#241).
+func (m *Model) paneContext(p *pane, ctx widgets.DrawContext) widgets.DrawContext {
+	ctx = p.context(ctx)
+	if p.choose != "" {
+		ctx.Choose = m.chooseNote(p.choose)
+	}
+	return ctx
+}
+
+// chooseNote says why parameter name has no value: its list is running,
+// failed or empty, or it waits to be chosen (#241).
+func (m *Model) chooseNote(name string) string {
+	for _, r := range m.params {
+		if r.Name != name {
+			continue
+		}
+		cl, listed := m.choices[name]
+		if !listed || cl.waiting { // its list waits on an earlier one: say why that has none
+			for _, e := range m.params {
+				if e.Name != name && slices.Contains(r.Refs, e.Name) && config.CheckValue(e.Value) != nil {
+					return m.chooseNote(e.Name)
+				}
+			}
+		}
+		switch {
+		case !r.Discovered() || !listed || cl.waiting:
+		case cl.loading && len(cl.items) == 0:
+			return "listing " + r.Title() + "…"
+		case cl.err != nil:
+			return r.Title() + " couldn't be listed (press p)"
+		case len(cl.items) == 0:
+			return "no choices for " + r.Title()
+		}
+		return "choose " + r.Title() + " first (press p)"
+	}
+	return ""
 }

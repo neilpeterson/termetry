@@ -22,11 +22,11 @@ internal/config/version.go  the file format's version and the migration chain
 internal/config/watch.go    hot reload (file watching)
 internal/history/           saved versions of a dashboard: undo, redo, history list
 internal/guard/             read-only allowlists (List: rules per connector), the azcore policy and HTTP transport that apply them, audit log
-internal/azure/             credential, the azure allowlist and guarded Azure clients (metrics and metrics:getBatch, logs, Resource Graph, the Activity Log, subscriptions and resource groups)
+internal/azure/             credential, the azure allowlist and guarded Azure clients (metrics and metrics:getBatch, logs, Resource Graph, the Activity Log, subscriptions, resource groups and resource types)
 internal/frame/             Frame, Field, FieldConfig, Meta: the one data shape; the disk cache encoding
-internal/connect/           Connector, Connection, Query, Source, the optional interfaces (see Widgets and data connections), the Table and Count helpers for record sources, Fake for tests
+internal/connect/           Connector, Connection, Query, Source, the optional interfaces (see Widgets and data connections), the Table and Count helpers for record sources, Choices (a parameter's listing read from frames, #241), Fake for tests
 internal/connect/connecttest/ the conformance test every connector runs, and the guard check every HTTP connector runs (docs/connectors.md)
-internal/connect/azure/     the azure connector: metrics, logs, resource-graph and activity-log queries, parameter choices; its demo data (demo*.go: metrics shaped by name, a toy KQL reader for logs and resource-graph, activity-log operations)
+internal/connect/azure/     the azure connector: metrics, logs, resource-graph and activity-log queries, the subscriptions, resource-groups and resource-types list kinds; its demo data (demo*.go: metrics shaped by name, a toy KQL reader for logs and resource-graph, activity-log operations)
 internal/connect/github/    the github connector (#96): issues, PRs and Actions runs over the REST API, token from gh auth token, its own allowlist; its demo data (made-up items)
 internal/connect/sqlserver/ the sqlserver connector: read-only SQL on Azure SQL, signed in with Entra ID; no demo data yet
 internal/connect/prometheus/ the prometheus connector (#217): PromQL range and instant queries; its demo data (a made-up Kubernetes cluster)
@@ -51,7 +51,7 @@ internal/widgets/{stat,gauge,bar,pie,heatmap,text}/ the other widgets, one packa
 internal/catalog/           the lists of widgets and connectors; validation and the file's JSON Schema built from them
 internal/check/             termetry check (#167): runs each pane's queries through its connections and the widget's prepare and check, and reports what it would show; no cache, no UI
 internal/handoff/           starts the user's own coding agent in a terminal split beside the dashboard (#337): installs the skill, writes the prompt; termetry has no agent of its own
-internal/app/               Bubble Tea model: panes (sources, connections, data), layout, header, keys, selection, full screen, scroll, zoom, help, the query editor (#181), export (#286), the demo's welcome card, the disco ball
+internal/app/               Bubble Tea model: panes (sources, connections, data), layout, header, the parameter row and `p` fly-out with query parameters' listings (#241), keys, selection, full screen, scroll, zoom, help, the query editor (#181), export (#286), the demo's welcome card, the disco ball
 examples/                   the one example dashboard (cluster.yaml), embedded for termetry new and termetry demo
 schema/dashboard.schema.json
 skills/                     the Agent Skill (#168): termetry/SKILL.md and references/, embedded by package skills for `termetry skills install`
@@ -164,7 +164,7 @@ type BatchAPI     interface { QueryBatch(ctx, b Batch) (map[string]BatchResult, 
 type LogsAPI      interface { QueryResource(…); QueryWorkspace(ctx, workspaceID, kql string, start, end time.Time) (LogResponse, error) }
 type GraphAPI     interface { Resources(ctx, q GraphQuery) (GraphResponse, error) }        // Resource Graph
 type ActivityAPI  interface { Events(ctx, q ActivityQuery) ([]Event, bool, error) }       // the Activity Log; true: more matched than q.Max
-type DiscoveryAPI interface { Subscriptions(ctx) ([]Named, error); ResourceGroups(ctx, subscription string) ([]Named, error) }
+type DiscoveryAPI interface { Subscriptions(ctx) ([]Named, error); ResourceGroups(ctx, subscription string) ([]Named, error); ResourceTypes(ctx, subscription string) ([]Named, error) }
 ```
 
 Only the azure connector (`internal/connect/azure`) and `cmd/termetry` use these; everything else reads through a connection.
@@ -268,9 +268,6 @@ type Incremental interface { // which queries a live refresh may fetch only the 
 }
 type Batcher interface {     // several queries in one call, a result per query in order (#80); the loader groups by connection and window
     QueryMany(ctx context.Context, qs []Query, w data.Window) []data.Result
-}
-type Chooser interface {     // a parameter's choices (#39); every listing is a read
-    Choices(ctx context.Context, q ChoiceQuery) ([]Choice, error)
 }
 type Reacher interface {     // the hosts it contacts and how it signs in, for termetry check (#365); every connection has it
     Reach() Reach

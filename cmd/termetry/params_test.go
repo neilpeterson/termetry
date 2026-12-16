@@ -9,7 +9,7 @@ import (
 	"github.com/neilpeterson/termetry/examples"
 	"github.com/neilpeterson/termetry/internal/app"
 	"github.com/neilpeterson/termetry/internal/config"
-	"github.com/neilpeterson/termetry/internal/connect/demo"
+	connazure "github.com/neilpeterson/termetry/internal/connect/azure"
 )
 
 // parameterized turns a sample's <subscription-id> and <resource-group>
@@ -25,8 +25,8 @@ func parameterized(t *testing.T, raw []byte) []byte {
 	}
 	j := i + 1 + bytes.IndexByte(raw[i+1:], '\n') + 1
 	params := "parameters:\n" +
-		"  - {name: sub, type: subscription, default: " + demo.Subscriptions[0].Value + "}\n" +
-		"  - {name: rg, type: resource-group, subscription: \"${sub}\", default: " + demo.ResourceGroups[0] + "}\n"
+		"  - {name: sub, type: subscription, default: " + connazure.DemoSubscriptions[0].Value + "}\n" +
+		"  - {name: rg, type: resource-group, subscription: \"${sub}\", default: " + connazure.DemoResourceGroups[0] + "}\n"
 	return append(append(append([]byte{}, raw[:j]...), params...), raw[j:]...)
 }
 
@@ -68,7 +68,7 @@ func TestParamsInDemo(t *testing.T) {
 			keyIn(m, tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("p")})
 			keyIn(m, tea.KeyMsg{Type: tea.KeyEnter})
 			out := screen(m)
-			if !strings.Contains(out, demo.Subscriptions[1].Label) {
+			if !strings.Contains(out, connazure.DemoSubscriptions[1].Label) {
 				t.Fatalf("the demo subscriptions aren't listed:\n%s", out)
 			}
 			keyIn(m, tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("staging")})
@@ -80,12 +80,16 @@ func TestParamsInDemo(t *testing.T) {
 			keyIn(m, tea.KeyMsg{Type: tea.KeyEnter})
 			keyIn(m, tea.KeyMsg{Type: tea.KeyEsc})
 			v := config.Values(m.Params())
-			if v["sub"] != demo.Subscriptions[1].Value || v["rg"] != "rg-data" {
+			if v["sub"] != connazure.DemoSubscriptions[1].Value || v["rg"] != "rg-data" {
 				t.Fatalf("picked %v", v)
 			}
 			out = screen(m)
-			if head := strings.SplitN(out, "\n", 2)[0]; !strings.Contains(head, "sub "+demo.Subscriptions[1].Value) || !(strings.Contains(head, "rg rg-data") || strings.Contains(head, "…")) {
-				t.Errorf("chip:\n%s", strings.SplitN(out, "\n", 2)[0])
+			sub := connazure.DemoSubscriptions[1]
+			if sub.Label != "" {
+				sub.Value = sub.Label // the row shows a listed value's label
+			}
+			if row := strings.Split(out, "\n")[2]; !strings.Contains(row, "sub: "+sub.Value) || !(strings.Contains(row, "rg: rg-data") || strings.Contains(row, "+")) {
+				t.Errorf("parameter row:\n%s", row)
 			}
 			checkSampleScreen(t, s.Name, dm, out)
 
@@ -94,7 +98,7 @@ func TestParamsInDemo(t *testing.T) {
 			if err != nil || got["rg"] != "rg-web" {
 				t.Errorf("-param: %v %v", got, err)
 			}
-			if _, err := startParams(dm.dash, paramFlag{"rg=a/b"}); err == nil {
+			if _, err := startParams(dm.dash, paramFlag{"rg=a/../b"}); err == nil {
 				t.Error("-param with a path accepted")
 			}
 		})

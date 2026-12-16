@@ -393,6 +393,10 @@ func (d *Dashboard) Clone() *Dashboard {
 		c.Parameters = make([]Parameter, len(d.Parameters))
 		for i, p := range d.Parameters {
 			p.Choices = append([]string(nil), p.Choices...)
+			if p.Query != nil {
+				q := p.Query.Clone()
+				p.Query = &q
+			}
 			c.Parameters[i] = p
 		}
 	}
@@ -494,6 +498,9 @@ func validateAll(d *Dashboard, cat Catalog) []error {
 		return []error{err}
 	}
 	if errs := validate(r, cat); len(errs) > 0 {
+		return errs
+	}
+	if errs := d.queryParamErrors(cat); len(errs) > 0 {
 		return errs
 	}
 	return checkConnectionChoices(d, cat)
@@ -768,6 +775,33 @@ func Placeholders(d *Dashboard) []string {
 		}
 	}
 	return out
+}
+
+// ToChoose splits the panes Placeholders names (#241): those whose
+// <placeholder> is a parameter's value still to be chosen or listed, as the
+// parameters they wait on, and those whose placeholder is the file's own,
+// as their titles.
+func ToChoose(d *Dashboard) (params, panes []string) {
+	rs, _ := d.ResolveParams(nil)
+	if r, err := d.Resolve(nil); err == nil {
+		d = r
+	}
+	seen := map[string]bool{}
+	for _, p := range d.Panes {
+		ph := d.Placeholder(p)
+		if ph == "" {
+			continue
+		}
+		if r, ok := Unpicked(rs, ph); ok {
+			if !seen[r.Name] {
+				seen[r.Name] = true
+				params = append(params, r.Name)
+			}
+			continue
+		}
+		panes = append(panes, p.Title)
+	}
+	return params, panes
 }
 
 // ---------- where files live ----------

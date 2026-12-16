@@ -20,7 +20,7 @@ import (
 const edRes = "/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/rg/providers/Microsoft.Web/sites/app"
 
 const edFile = `# ops dashboard
-version: 4
+version: 5
 name: ed
 range: 1h
 connections:

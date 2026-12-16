@@ -1,16 +1,20 @@
-version: 4
+version: 5
 name: implicit azure
 parameters:
   - name: sub
-    type: subscription
+    type: query
     default: <subscription-id>
-    connection: azure
+    query:
+      connection: azure
+      kind: subscriptions
   - name: rg
-    type: resource-group
+    type: query
     label: resource group
     default: <resource-group>
-    subscription: ${sub}
-    connection: azure
+    query:
+      connection: azure
+      kind: resource-groups
+      subscription: ${sub}
 connections:
   azure:
     type: azure

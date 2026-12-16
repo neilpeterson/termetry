@@ -51,24 +51,34 @@ func TestDescribe(t *testing.T) {
 	}
 }
 
-// TestChoices (#39): demo mode lists subscription and resource-group
-// parameters' choices from built-in fakes.
-func TestChoices(t *testing.T) {
+// TestLists (#241): demo mode answers the azure list kinds from made-up
+// subscriptions, groups and types, each a value the rule allows.
+func TestLists(t *testing.T) {
 	c := catalog.Demo()
-	subs, err := c.Choices(context.Background(), connect.ChoiceQuery{Type: "subscription"})
-	if err != nil || len(subs) != len(demo.Subscriptions) || subs[0].Label == "" {
-		t.Fatalf("%+v %v", subs, err)
+	run := func(fields string) []connect.Choice {
+		t.Helper()
+		fs, err := c.Query(context.Background(), connect.Query{Fields: json.RawMessage(fields)}, data.Window{})
+		if err != nil {
+			t.Fatal(err)
+		}
+		cs, err := connect.Choices(fs, "", "")
+		if err != nil {
+			t.Fatal(err)
+		}
+		return cs
 	}
-	gs, err := c.Choices(context.Background(), connect.ChoiceQuery{Type: "resource-group", Within: subs[0].Value})
-	if err != nil || len(gs) != len(demo.ResourceGroups) || gs[0].Value != demo.ResourceGroups[0] {
-		t.Fatalf("%+v %v", gs, err)
+	subs := run(`{"kind":"subscriptions"}`)
+	if len(subs) < 2 || subs[0].Label == "" {
+		t.Fatalf("%+v", subs)
 	}
-	for _, ch := range append(subs, gs...) {
+	gs := run(`{"kind":"resource-groups","subscription":"` + subs[0].Value + `"}`)
+	if len(gs) < 2 || gs[0].Label != "" {
+		t.Fatalf("%+v", gs)
+	}
+	ts := run(`{"kind":"resource-types","subscription":"` + subs[0].Value + `"}`)
+	for _, ch := range append(append(subs, gs...), ts...) {
 		if err := config.CheckValue(ch.Value); err != nil {
 			t.Error(err)
 		}
-	}
-	if _, err := c.Choices(context.Background(), connect.ChoiceQuery{Type: "text"}); err == nil {
-		t.Error("only discovered types")
 	}
 }

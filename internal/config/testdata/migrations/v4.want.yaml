@@ -1,0 +1,33 @@
+version: 5
+name: params
+parameters:
+  - name: sub
+    type: query
+    label: subscription
+    default: <subscription-id>
+    query:
+      connection: azure
+      kind: subscriptions
+  - name: rg
+    type: query
+    default: rg-web
+    query:
+      connection: azure
+      kind: resource-groups
+      subscription: ${sub}
+  - name: env
+    type: choice
+    choices:
+      - prod
+      - test
+connections:
+  azure:
+    type: azure
+panes:
+  - title: requests
+    type: line
+    query:
+      connection: azure
+      kind: metrics
+      resource: /subscriptions/${sub}/resourceGroups/${rg}/providers/Microsoft.Web/sites/<app>
+      metric: Requests

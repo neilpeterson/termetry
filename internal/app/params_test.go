@@ -1,7 +1,9 @@
 package app
 
 import (
+	"encoding/json"
 	"errors"
+	"strconv"
 	"strings"
 	"sync"
 	"testing"
@@ -157,8 +159,8 @@ func TestParamsSurviveApply(t *testing.T) {
 func TestParamsFlyout(t *testing.T) {
 	m := open(t, Options{Dashboard: parse(t, paramDash), Connections: conns(conn(5))})
 	out := plain(m)
-	if !strings.Contains(out, "env prod") || !strings.Contains(out, "region westus2") {
-		t.Fatalf("header chips:\n%s", firstLines(out, 1))
+	if !strings.Contains(out, "env: prod") || !strings.Contains(out, "region: westus2") {
+		t.Fatalf("parameter row:\n%s", firstLines(out, 1))
 	}
 	key(m, "p")
 	if !m.pp.open || !strings.Contains(plain(m), "p parameters") {
@@ -179,7 +181,7 @@ func TestParamsFlyout(t *testing.T) {
 	if m.pp.picking || config.Values(m.Params())["env"] != "staging" {
 		t.Fatalf("enter applies: %v", config.Values(m.Params()))
 	}
-	if out := plain(m); !strings.Contains(out, "env staging") || !strings.Contains(out, "staging requests") {
+	if out := plain(m); !strings.Contains(out, "env: staging") || !strings.Contains(out, "staging requests") {
 		t.Errorf("after applying:\n%s", out)
 	}
 	// keys typed into the filter don't act on the dashboard
@@ -235,74 +237,88 @@ func firstLines(s string, n int) string {
 	return strings.Join(ls[:min(n, len(ls))], "\n")
 }
 
-// TestParamsChipsClip: chips sit left of the range tabs and are clipped
-// first; the tabs and "? commands" stay whole.
-func TestParamsChipsClip(t *testing.T) {
+// TestParamsRowWidths (#241): the parameters sit in their own row, so the
+// header keeps its name and tabs at any width; the row lists what fits
+// and counts the rest.
+func TestParamsRowWidths(t *testing.T) {
 	src := "name: clip\nparameters:\n"
 	for _, n := range []string{"alpha", "bravo", "charlie", "delta", "echo", "foxtrot", "golf", "hotel"} {
 		src += "  - {name: " + n + ", type: text, default: value-" + n + "}\n"
 	}
 	src += "panes:\n  - {title: a, type: line, query: {kind: metrics, resource: " + res + ", metric: M}}\n"
 	m := open(t, Options{Dashboard: parse(t, src), Connections: conns(conn(5))})
-	m.Update(tea.WindowSizeMsg{Width: 100, Height: 30})
-	head := firstLines(plain(m), 1)
-	if !strings.Contains(head, "…") || strings.Contains(head, "alpha") || !strings.HasSuffix(strings.TrimSpace(head), "30d") {
-		t.Errorf("at 100 columns, chips give way first:\n%s", head)
+	for _, w := range []int{MinW, 100, 140} {
+		m.Update(tea.WindowSizeMsg{Width: w, Height: 30})
+		head := strings.Split(plain(m), "\n")[0]
+		if !strings.Contains(head, "termetry  ›  clip") || !strings.HasSuffix(strings.TrimSpace(head), "30d") || (w >= 100 && !strings.Contains(head, "? commands")) {
+			t.Errorf("at %d columns the name and tabs stay whole:\n%s", w, head)
+		}
+		if row := strings.Split(plain(m), "\n")[paramRowY]; strings.Contains(head, "alpha") || !strings.Contains(row, "alpha: value-alpha") || strings.Contains(row, "hotel") || !strings.Contains(row, "+") {
+			t.Errorf("at %d columns the row clips from the end with +n:\n%s", w, row)
+		}
 	}
-	m.Update(tea.WindowSizeMsg{Width: MinW, Height: 30})
-	head = firstLines(plain(m), 1)
-	if strings.Contains(head, "alpha") || !strings.Contains(head, "termetry  ›  clip") || !strings.HasSuffix(strings.TrimSpace(head), "30d") {
-		t.Errorf("at the minimum width, chips give way and the tabs stay:\n%s", head)
-	}
-	m.Update(tea.WindowSizeMsg{Width: 140, Height: 30})
-	head = firstLines(plain(m), 1)
-	if !strings.Contains(head, "15m") || !strings.HasSuffix(strings.TrimSpace(head), "30d") {
-		t.Errorf("range tabs clipped:\n%s", head)
-	}
-	if !strings.Contains(head, "? commands") {
-		t.Errorf("? commands clipped:\n%s", head)
-	}
-	if !strings.Contains(head, "alpha value-alpha") || strings.Contains(head, "hotel") || !strings.Contains(head, "…") {
-		t.Errorf("chips should clip from the end:\n%s", head)
+	m.Update(tea.WindowSizeMsg{Width: 120, Height: 30})
+	if head := strings.Split(plain(m), "\n")[0]; !strings.Contains(head, "p parameters") {
+		t.Errorf("at 120 columns the p hint shows, ahead of the status:\n%s", head)
 	}
 	m.Update(tea.WindowSizeMsg{Width: 400, Height: 30})
-	if head := firstLines(plain(m), 1); !strings.Contains(head, "hotel value-hotel") {
-		t.Errorf("wide: every chip shows:\n%s", head)
+	if row := strings.Split(plain(m), "\n")[paramRowY]; !strings.Contains(row, "hotel: value-hotel") || strings.Contains(row, "+") {
+		t.Errorf("wide: every parameter shows:\n%s", row)
 	}
 }
 
-// TestParamsDiscovered: subscription and resource-group choices come from
-// the connection; a group list follows the chosen subscription; a failed
-// list marks the parameter with ! and keeps the default. IDs are
-// placeholders.
+// TestParamsDiscovered (#241): a query parameter's choices come from its
+// query, run on its connection like a pane's (the first text column, the
+// second as labels); a list that uses an earlier parameter follows its
+// choice; a failed list marks the parameter with ! and keeps the default.
+// IDs are placeholders.
 func TestParamsDiscovered(t *testing.T) {
 	const subA, subB = "00000000-0000-0000-0000-00000000000a", "00000000-0000-0000-0000-00000000000b"
 	var mu sync.Mutex
 	var lists []string
 	fail := false
-	ch := connect.FakeChooser{Fake: conn(5), ChoiceFn: func(q connect.ChoiceQuery) ([]connect.Choice, error) {
+	text := func(name string, vs ...string) frame.Field {
+		out := make([]any, len(vs))
+		for i, v := range vs {
+			out[i] = v
+		}
+		return frame.Field{Name: name, Type: frame.String, Values: out}
+	}
+	ch := conn(5)
+	panes := ch.Fn
+	ch.Fn = func(q connect.Query, w data.Window) ([]frame.Frame, error) {
+		var v struct{ Kind, Subscription string }
+		json.Unmarshal(q.Fields, &v)
+		if v.Kind != "subscriptions" && v.Kind != "resource-groups" {
+			return panes(q, w)
+		}
 		mu.Lock()
 		defer mu.Unlock()
-		lists = append(lists, q.Type+":"+q.Within)
+		lists = append(lists, v.Kind+":"+v.Subscription)
 		if fail {
 			return nil, errors.New("denied")
 		}
-		if q.Type == "subscription" {
-			return []connect.Choice{{Value: subA, Label: "alpha"}, {Value: subB, Label: "bravo"}, {Value: "bad value'", Label: "x"}}, nil
+		f := frame.Frame{Meta: frame.Meta{Type: frame.Table}}
+		if v.Kind == "subscriptions" {
+			f.Fields = []frame.Field{text("id", subA, subB, "bad value'", subA), text("name", "alpha", "bravo", "x", "again")}
+		} else {
+			f.Fields = []frame.Field{text("name", "rg-"+v.Subscription[len(v.Subscription)-1:])}
 		}
-		return []connect.Choice{{Value: "rg-" + q.Within[len(q.Within)-1:]}}, nil
-	}}
+		return []frame.Frame{f}, nil
+	}
 	d := parse(t, `name: disc
 parameters:
-  - {name: sub, type: subscription, default: `+subA+`}
-  - {name: rg, type: resource-group, subscription: "${sub}", default: rg-a}
+  - {name: sub, type: query, default: `+subA+`, query: {connection: azure, kind: subscriptions}}
+  - {name: rg, type: query, default: rg-a, query: {connection: azure, kind: resource-groups, subscription: "${sub}"}}
+connections:
+  azure: {type: azure}
 panes:
-  - {title: a, type: line, query: {kind: metrics, resource: "/subscriptions/${sub}/resourceGroups/${rg}/providers/Microsoft.Web/sites/w", metric: M}}
+  - {title: a, type: line, query: {connection: azure, kind: metrics, resource: "/subscriptions/${sub}/resourceGroups/${rg}/providers/Microsoft.Web/sites/w", metric: M}}
 `)
 	m := New(Options{Dashboard: d, Connections: map[string]connect.Connection{"azure": ch}})
 	m.Update(tea.WindowSizeMsg{Width: 160, Height: 50})
 	run2(m, m.listChoices())
-	if got := strings.Join(lists, ","); got != "subscription:,resource-group:"+subA {
+	if got := strings.Join(lists, ","); got != "subscriptions:,resource-groups:"+subA {
 		t.Errorf("listed %s", got)
 	}
 	if opts := m.options(m.params[0]); len(opts) != 2 || opts[1].Label != "bravo" {
@@ -316,7 +332,7 @@ panes:
 		t.Fatalf("chose %v", v)
 	}
 	run2(m, m.listChoices())
-	if !strings.Contains(strings.Join(lists, ","), "resource-group:"+subB) {
+	if !strings.Contains(strings.Join(lists, ","), "resource-groups:"+subB) {
 		t.Errorf("the group list follows the subscription: %v", lists)
 	}
 	// rg-a isn't in subB's list, but a default missing from the list stays
@@ -331,8 +347,8 @@ panes:
 	if !m2.failed("sub") || config.Values(m2.Params())["sub"] != subA {
 		t.Error("a failed list keeps the default and marks the parameter")
 	}
-	if head := firstLines(plain(m2), 1); !strings.Contains(head, "sub "+subA+" !") {
-		t.Errorf("chip:\n%s", head)
+	if row := strings.Split(plain(m2), "\n")[paramRowY]; !strings.Contains(row, "sub: "+subA+"!") {
+		t.Errorf("row:\n%s", row)
 	}
 }
 
@@ -382,5 +398,332 @@ panes:
 		if len(p.srcs) != 1 || p.srcs[0].Conn != connect.Connection(prod) {
 			t.Errorf("pane %d isn't on prod", i+1)
 		}
+	}
+}
+
+// TestParamsChipClick (#241): clicking a header chip opens that
+// parameter's choices; a list waiting on an earlier <placeholder> says so
+// without the failure mark.
+func TestParamsRowClick(t *testing.T) {
+	ch := conn(5)
+	d := parse(t, `name: chips
+parameters:
+  - {name: sub, type: query, default: "<subscription-id>", query: {connection: azure, kind: subscriptions}}
+  - {name: rg, type: query, default: rg-a, query: {connection: azure, kind: resource-groups, subscription: "${sub}"}}
+connections:
+  azure: {type: azure}
+panes:
+  - {title: a, type: text, options: {content: hi}}
+`)
+	m := New(Options{Dashboard: d, Connections: map[string]connect.Connection{"azure": ch}})
+	m.Update(tea.WindowSizeMsg{Width: 160, Height: 50})
+	run2(m, m.listChoices())
+	if m.failed("rg") || m.choices["rg"].err == nil || m.choices["rg"].err.Error() != "choose sub first" {
+		t.Errorf("rg waits on sub, and isn't marked failed: %+v", m.choices["rg"])
+	}
+	lines := strings.Split(plain(m), "\n")
+	if !strings.Contains(lines[0], "p parameters") || strings.Contains(lines[0], "rg-a") {
+		t.Errorf("the header has the p hint and no parameters:\n%s", lines[0])
+	}
+	if strings.TrimSpace(lines[1]) != "" || strings.TrimSpace(lines[paramRowY+1]) != "" {
+		t.Errorf("blank rows above and below the parameter row:\n%q\n%q", lines[1], lines[paramRowY+1])
+	}
+	row := lines[paramRowY]
+	if strings.Contains(row, "rg-a!") {
+		t.Errorf("a waiting list shows !:\n%s", row)
+	}
+	x := strings.Index(row, "rg: rg-a")
+	if x < 0 {
+		t.Fatalf("no rg in the parameter row:\n%s", row)
+	}
+	x = len([]rune(row[:x])) + 1
+	m.Update(tea.MouseMsg{X: x, Y: paramRowY, Action: tea.MouseActionPress, Button: tea.MouseButtonLeft})
+	if !m.pp.open || !m.pp.picking || m.pp.idx != 1 {
+		t.Errorf("a click on rg in the row opens its choices: %+v", m.pp)
+	}
+	if out := plain(m); !strings.Contains(out, "choose sub first") || !strings.Contains(out, "or type a value") {
+		t.Errorf("the waiting list says why:\n%s", out)
+	}
+}
+
+func TestParamsRowClips(t *testing.T) {
+	d := parse(t, `name: many
+parameters:
+  - {name: cluster, type: choice, choices: [aks-prometheus-lab-001-msft]}
+  - {name: ns, type: choice, choices: [gatekeeper-system]}
+  - {name: env, type: choice, choices: [prod]}
+  - {name: region, type: choice, choices: [eastus2]}
+  - {name: tier, type: choice, choices: [gold]}
+panes:
+  - {title: a, type: text, options: {content: hi}}
+`)
+	m := New(Options{Dashboard: d})
+	m.Update(tea.WindowSizeMsg{Width: 160, Height: 40})
+	row := strings.Split(plain(m), "\n")[paramRowY]
+	if !strings.Contains(row, "cluster: aks-prometheus-lab-001-msft   ns: gatekeeper-system") || !strings.Contains(row, "tier: gold") || strings.Contains(row, "+") {
+		t.Errorf("all five fit at 160 columns:\n%s", row)
+	}
+	if m.paneArea().Y != paramRowY+2 {
+		t.Errorf("panes start after a blank row under the parameters: %d", m.paneArea().Y)
+	}
+	m.Update(tea.WindowSizeMsg{Width: 70, Height: 40})
+	row = strings.Split(plain(m), "\n")[paramRowY]
+	if !strings.Contains(row, "…") || !strings.Contains(row, "+") || strings.Contains(row, "tier") {
+		t.Errorf("at 70 columns long values shorten, then the rest are counted:\n%s", row)
+	}
+	last := m.paramSpans[len(m.paramSpans)-1]
+	m.Update(tea.MouseMsg{X: last.from, Y: paramRowY, Action: tea.MouseActionPress, Button: tea.MouseButtonLeft})
+	if !last.more || !m.pp.open || m.pp.picking || m.pp.idx != last.idx {
+		t.Errorf("a click on +n opens p at the first hidden one: %+v %+v", last, m.pp)
+	}
+}
+
+// TestParamsChooseFirst (#241): a pane whose placeholder is an unpicked
+// parameter's value says to choose it; one whose placeholder is the
+// file's own still says to fill it in.
+func TestParamsChooseFirst(t *testing.T) {
+	d := parse(t, `name: choose
+parameters:
+  - {name: sub, label: Subscription, type: text, default: "<subscription-id>"}
+panes:
+  - {title: picked, type: line, query: {kind: metrics, resource: "/subscriptions/${sub}/resourceGroups/rg/providers/Microsoft.Web/sites/x", metric: M}}
+  - {title: filed, type: line, query: {kind: metrics, resource: "/subscriptions/<sub-id>/resourceGroups/rg/providers/Microsoft.Web/sites/x", metric: M}}
+`)
+	m := open(t, Options{Dashboard: d, Connections: conns(conn(5))})
+	out := plain(m)
+	if !strings.Contains(out, "choose Subscription first (press p)") {
+		t.Errorf("a parameter's placeholder says to choose it:\n%s", out)
+	}
+	if !strings.Contains(out, "fill in this pane's <sub-id> in the dashboard") {
+		t.Errorf("the file's own placeholder still says to fill it in:\n%s", out)
+	}
+}
+
+// TestParamsNoValidValue (#241): a list whose values all fail the value
+// rule failed, as termetry check says, so its parameter is marked.
+func TestParamsNoValidValue(t *testing.T) {
+	m := open(t, Options{Dashboard: parse(t, paramDash), Connections: conns(conn(5))})
+	if m.choices == nil {
+		m.choices = map[string]choiceList{}
+	}
+	m.choices["env"] = choiceList{key: "k", loading: true}
+	m.onChoices(choicesMsg{name: "env", key: "k", items: []connect.Choice{{Value: "repo:tag"}, {Value: "a;b"}}})
+	if !m.failed("env") || m.choices["env"].err != config.ErrNoValidValue {
+		t.Errorf("all refused: failed with the value rule: %+v", m.choices["env"])
+	}
+	m.choices["env"] = choiceList{key: "k2", loading: true}
+	m.onChoices(choicesMsg{name: "env", key: "k2", items: []connect.Choice{{Value: "repo:tag"}, {Value: "ok"}}})
+	if m.failed("env") || len(m.choices["env"].items) != 1 {
+		t.Errorf("some pass: the rest are left out quietly: %+v", m.choices["env"])
+	}
+}
+
+// TestParamsResetCarried (#241): a value picked in p that a new listing
+// no longer has moves to the first choice; a -param value is kept.
+func TestParamsResetCarried(t *testing.T) {
+	d := parse(t, paramDash)
+	m := New(Options{Dashboard: d, Params: map[string]string{"region": "westus2"}})
+	m.choices = map[string]choiceList{"env": {key: "k", loading: true}, "region": {key: "r", loading: true, relisted: true}}
+	m.pick["env"] = "staging"
+	m.onChoices(choicesMsg{name: "env", key: "k", items: []connect.Choice{{Value: "dev"}, {Value: "prod"}}})
+	if m.pick["env"] != "staging" {
+		t.Errorf("not a re-list: a value typed in p stays: %q", m.pick["env"])
+	}
+	m.choices["env"] = choiceList{key: "k2", loading: true, relisted: true}
+	m.onChoices(choicesMsg{name: "env", key: "k2", items: []connect.Choice{{Value: "dev"}, {Value: "prod"}}})
+	if m.pick["env"] != "dev" {
+		t.Errorf("a carried value a re-list no longer has goes to the first: %q", m.pick["env"])
+	}
+	m.onChoices(choicesMsg{name: "region", key: "r", items: []connect.Choice{{Value: "eastus"}}})
+	if m.pick["region"] != "westus2" {
+		t.Errorf("a -param value is kept: %q", m.pick["region"])
+	}
+}
+
+// TestParamsChoicePaging (#241): pgdown, pgup, home and end move through
+// a long list.
+func TestParamsChoicePaging(t *testing.T) {
+	m := New(Options{Dashboard: parse(t, `name: long
+parameters:
+  - {name: sub, type: query, default: v000, query: {connection: azure, kind: subscriptions}}
+connections: {azure: {type: azure}}
+panes:
+  - {title: a, type: text, options: {content: hi}}
+`)})
+	m.Update(tea.WindowSizeMsg{Width: 120, Height: 30})
+	var items []connect.Choice
+	for i := range 100 {
+		items = append(items, connect.Choice{Value: "v" + strconv.Itoa(1000+i)})
+	}
+	m.choices = map[string]choiceList{"sub": {items: items}}
+	m.pp = paramState{open: true, picking: true}
+	plain(m)
+	page := m.pp.page
+	for _, c := range []struct {
+		k    tea.KeyType
+		want int
+	}{{tea.KeyPgDown, page}, {tea.KeyPgDown, 2 * page}, {tea.KeyPgUp, page}, {tea.KeyEnd, 100}, {tea.KeyHome, 0}} {
+		m.Update(tea.KeyMsg{Type: c.k})
+		if m.pp.cur != c.want {
+			t.Errorf("%v: cursor %d, want %d (page %d)", c.k, m.pp.cur, c.want, page)
+		}
+	}
+}
+
+// TestParamsLabelRoom (#241): a long label gets the room and a long value
+// (an ID) shortens first.
+func TestParamsLabelRoom(t *testing.T) {
+	m := New(Options{Dashboard: parse(t, `name: long
+parameters:
+  - {name: sub, type: query, default: x, query: {connection: azure, kind: subscriptions}}
+connections: {azure: {type: azure}}
+panes:
+  - {title: a, type: text, options: {content: hi}}
+`)})
+	m.Update(tea.WindowSizeMsg{Width: 120, Height: 30})
+	m.choices = map[string]choiceList{"sub": {items: []connect.Choice{{Value: "492dc1f7-1312-4507-8e35-164340c64228", Label: "SC Customer Care Services"}}}}
+	m.pp = paramState{open: true, picking: true}
+	if out := plain(m); !strings.Contains(out, "SC Customer Care Services") || !strings.Contains(out, "492dc1") {
+		t.Errorf("the whole label, and the start of the ID:\n%s", out)
+	}
+}
+
+// TestHeaderBarNeedsKeys: at a width with no room for a key, the header
+// draws no bar after the dashboard's name.
+func TestHeaderBarNeedsKeys(t *testing.T) {
+	m := New(Options{Dashboard: parse(t, paramDash)})
+	m.Update(tea.WindowSizeMsg{Width: 70, Height: 30})
+	head := strings.Split(plain(m), "\n")[0]
+	if strings.Contains(head, "│") && !strings.Contains(head, "commands") {
+		t.Errorf("a bar with no key after it:\n%s", head)
+	}
+}
+
+// listDash has a query parameter with no default, a second that uses it
+// only through its connection, and a pane that uses the second.
+const listDash = `name: lists
+parameters:
+  - {name: env, type: query, query: {connection: azure, kind: logs, kql: Envs}}
+  - {name: ns, type: query, query: {connection: "${env}", kind: logs, kql: Namespaces}}
+connections:
+  azure: {type: azure, workspace: 00000000-0000-0000-0000-000000000000}
+  a: {type: azure, workspace: 00000000-0000-0000-0000-000000000000}
+  b: {type: azure, workspace: 00000000-0000-0000-0000-000000000000}
+panes:
+  - {title: "pods in ${ns}", type: table, query: {connection: azure, kind: logs, kql: "Pods | where ns == '${ns}'"}}
+`
+
+// listFake answers each list query with its rows, counting the calls.
+func listFake(calls *int, rows map[string][]any, fail map[string]bool) *connect.Fake {
+	return &connect.Fake{Fn: func(q connect.Query, w data.Window) ([]frame.Frame, error) {
+		var v struct{ KQL string }
+		json.Unmarshal(q.Fields, &v)
+		*calls++
+		if fail[v.KQL] {
+			return nil, errors.New("denied")
+		}
+		vals, ok := rows[v.KQL]
+		if !ok {
+			return logRows(1), nil
+		}
+		return []frame.Frame{{Meta: frame.Meta{Type: frame.Table}, Fields: []frame.Field{{Name: "name", Type: frame.String, Values: vals}}}}, nil
+	}}
+}
+
+// TestParamsFirstListed (#241): a query parameter with no default takes
+// its first listed value, and a list that uses it only in its connection
+// waits for it (it follows ${env}, not the value's text).
+func TestParamsFirstListed(t *testing.T) {
+	calls := 0
+	f := listFake(&calls, map[string][]any{"Envs": {"a", "b"}, "Namespaces": {"kube-system", "default"}}, nil)
+	m := New(Options{Dashboard: parse(t, listDash), Connections: map[string]connect.Connection{"azure": f, "a": f, "b": f}})
+	m.Update(tea.WindowSizeMsg{Width: 120, Height: 30})
+	if m.params[0].Value != "<env>" || m.params[1].Value != "<ns>" {
+		t.Fatalf("before listing: %q %q", m.params[0].Value, m.params[1].Value)
+	}
+	cmd := m.listChoices()
+	if c := m.choices["ns"]; !c.waiting {
+		t.Errorf("ns waits on env through its connection: %+v", c)
+	}
+	run(m, cmd)
+	if m.pick["env"] != "a" || m.pick["ns"] != "kube-system" {
+		t.Errorf("first listed: env %q ns %q", m.pick["env"], m.pick["ns"])
+	}
+}
+
+// TestParamsChooseNote (#241): a pane whose parameter has no value says
+// why: listing, couldn't be listed, or no choices.
+func TestParamsChooseNote(t *testing.T) {
+	m := New(Options{Dashboard: parse(t, listDash), Connections: conns(conn(1))})
+	m.Update(tea.WindowSizeMsg{Width: 120, Height: 30})
+	for _, c := range []struct {
+		cl   choiceList
+		want string
+	}{
+		{choiceList{loading: true}, "listing env…"},
+		{choiceList{err: errors.New("denied")}, "env couldn't be listed (press p)"},
+		{choiceList{}, "no choices for env"},
+		{choiceList{items: []connect.Choice{{Value: "a"}}}, "choose env first (press p)"},
+	} {
+		m.choices = map[string]choiceList{"env": c.cl}
+		if got := m.chooseNote("env"); got != c.want {
+			t.Errorf("%+v: %q, want %q", c.cl, got, c.want)
+		}
+	}
+	m.choices = map[string]choiceList{"env": {loading: true}}
+	if out := plain(m); !strings.Contains(out, "listing env…") {
+		t.Errorf("the pane says why:\n%s", out)
+	}
+	m.choices = map[string]choiceList{"env": {}}
+	m.pp = paramState{open: true, picking: true}
+	if out := plain(m); !strings.Contains(out, "no choices listed; type a value") {
+		t.Errorf("p says the list is empty:\n%s", out)
+	}
+}
+
+// TestParamsListCache (#241): a list is cached; the next run shows the
+// cached choices at once while it lists again, and a failed refresh keeps
+// them, marked failed.
+func TestParamsListCache(t *testing.T) {
+	dir := t.TempDir()
+	calls := 0
+	rows := map[string][]any{"Envs": {"a", "b"}}
+	f := listFake(&calls, rows, nil)
+	m := New(Options{Dashboard: parse(t, listDash), Connections: map[string]connect.Connection{"azure": f, "a": f, "b": f}, Loader: data.NewLoader(dir)})
+	run(m, m.listChoices())
+
+	fail := map[string]bool{"Envs": true}
+	f2 := listFake(&calls, rows, fail)
+	m2 := New(Options{Dashboard: parse(t, listDash), Connections: map[string]connect.Connection{"azure": f2, "a": f2, "b": f2}, Loader: data.NewLoader(dir)})
+	cmd := m2.listChoices()
+	msgs := cmd().(tea.BatchMsg)
+	first := msgs[0]()
+	if cm, ok := first.(choicesMsg); !ok || !cm.cached || len(cm.items) != 2 {
+		t.Fatalf("the cached list comes first: %+v", first)
+	}
+	run(m2, cmd)
+	if c := m2.choices["env"]; len(c.items) != 2 || c.err == nil {
+		t.Errorf("a failed refresh keeps the cached list, marked failed: %+v", c)
+	}
+	if m2.pick["env"] != "a" {
+		t.Errorf("the first listed value comes from the cache: %q", m2.pick["env"])
+	}
+}
+
+// TestParamsCachedKeptOnFailure (#241, review): a fresh listing that fails
+// before the cached message is handled still keeps the cached choices.
+func TestParamsCachedKeptOnFailure(t *testing.T) {
+	dir := t.TempDir()
+	calls := 0
+	f := listFake(&calls, map[string][]any{"Envs": {"a", "b"}}, nil)
+	m := New(Options{Dashboard: parse(t, listDash), Connections: map[string]connect.Connection{"azure": f, "a": f, "b": f}, Loader: data.NewLoader(dir)})
+	run(m, m.listChoices())
+	f2 := listFake(&calls, nil, map[string]bool{"Envs": true})
+	m2 := New(Options{Dashboard: parse(t, listDash), Connections: map[string]connect.Connection{"azure": f2, "a": f2, "b": f2}, Loader: data.NewLoader(dir)})
+	msgs := m2.listChoices()().(tea.BatchMsg)
+	fresh := msgs[len(msgs)-1]()
+	m2.Update(fresh) // the failure arrives first
+	if c := m2.choices["env"]; len(c.items) != 2 || c.err == nil {
+		t.Errorf("the cached choices stay, marked failed: %+v", c)
 	}
 }

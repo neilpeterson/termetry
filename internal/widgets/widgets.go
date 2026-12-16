@@ -179,6 +179,10 @@ type DrawContext struct {
 	// Placeholder is a <placeholder> left in the pane's queries: nothing is
 	// fetched and the pane says what to fill in.
 	Placeholder string
+	// Choose is what the pane says instead when Placeholder is a
+	// parameter's value, not the file's (#241): to choose it, or why it has
+	// no value yet (listing, failed, no choices).
+	Choose string
 	// Rejected is why the widget can't show the data it got (Type.Accepts).
 	Rejected error
 
@@ -270,6 +274,8 @@ func Title(parts ...string) string {
 // whether it drew one (the widget then draws nothing else).
 func Waiting(c *render.Canvas, in render.Rect, ctx DrawContext, have bool, err error) bool {
 	switch {
+	case ctx.Placeholder != "" && ctx.Choose != "":
+		Center(c, in, ctx.Choose, render.Dim)
 	case ctx.Placeholder != "":
 		Center(c, in, "fill in this pane's "+ctx.Placeholder+" in the dashboard file", render.Dim)
 	case ctx.Rejected != nil:

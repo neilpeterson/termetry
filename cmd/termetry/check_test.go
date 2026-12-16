@@ -57,6 +57,8 @@ func TestCheck(t *testing.T) {
 	os.WriteFile("quiet.yaml", []byte("name: quiet\npanes:\n"+checkPane("requests", "RequestCount")+checkPane("quiet", "Empty")), 0o644)
 	os.WriteFile("bad.yaml", []byte("name: bad\npanes:\n"+checkPane("broken", "Nope")), 0o644)
 	os.WriteFile("sample.yaml", []byte("name: sample\nconnections:\n  sample: {type: demo}\npanes:\n  - {title: t, type: table, query: {connection: sample, kind: logs, kql: T}}\n"), 0o644)
+	os.WriteFile("spaced.yaml", []byte("name: spaced\nparameters:\n  - {name: team, type: choice, choices: [web, SC Platform]}\nconnections:\n  sample: {type: demo}\npanes:\n  - {title: bare, type: table, query: {connection: sample, kind: logs, kql: \"T | where team == ${team}\"}}\n  - {title: quoted, type: table, query: {connection: sample, kind: logs, kql: \"T | where team == '${team}'\"}}\n"), 0o644)
+	os.WriteFile("first.yaml", []byte("name: first\nparameters:\n  - {name: sub, type: query, query: {connection: sample, kind: subscriptions}}\nconnections:\n  sample: {type: demo}\npanes:\n  - {title: \"in ${sub}\", type: table, query: {connection: sample, kind: resource-graph, subscriptions: [\"${sub}\"], kql: Resources}}\n"), 0o644)
 	os.WriteFile("param.yaml", []byte("name: param\nparameters:\n  - {name: metric, type: text, default: RequestCount}\npanes:\n"+checkPane("chosen", "${metric}")), 0o644)
 
 	for _, c := range []struct {
@@ -65,6 +67,9 @@ func TestCheck(t *testing.T) {
 		out  string
 	}{
 		{[]string{"check", "good"}, 0, "ok     1 requests"},
+		{[]string{"check", "spaced"}, 0, "${team} can have spaces: put it in quotes"},
+		{[]string{"check", "first"}, 0, "ok     1 in 00000000-0000"},
+		{[]string{"check", "spaced"}, 0, "ok     2 quoted"},
 		{[]string{"check", "good"}, 0, "1 ok, 0 warnings, 0 errors"},
 		{[]string{"check", "quiet"}, 0, "no data"},
 		{[]string{"check", "-strict", "quiet"}, 1, "1 warning"},

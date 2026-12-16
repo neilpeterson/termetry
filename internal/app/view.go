@@ -27,13 +27,23 @@ func (m *Model) layout(dw, vh int) ([]render.Rect, int) {
 	return layoutPanes(m.dash.Panes, catalog.Type, dw, vh)
 }
 
+// paramRowY is the screen row the parameter row is on (#241): under the
+// header and a blank row.
+const paramRowY = 2
+
 // paneTop is the screen row the pane area starts on: the header row, then
-// a blank row.
-const paneTop = 2
+// a blank row; with parameters, their row and another blank row (#241).
+func (m *Model) paneTop() int {
+	if len(m.params) > 0 {
+		return paramRowY + 2
+	}
+	return 2
+}
 
 // paneArea is the pane area on screen at the current size.
 func (m *Model) paneArea() render.Rect {
-	return render.Rect{X: 0, Y: paneTop, W: m.w, H: m.h - paneTop}
+	t := m.paneTop()
+	return render.Rect{X: 0, Y: t, W: m.w, H: m.h - t}
 }
 
 // View draws the frame. It changes no state the keys act on: Update keeps
@@ -58,7 +68,7 @@ func (m *Model) View() string {
 		m.o.Pixels.Place(c, 0, render.Rect{}, nil)
 		return c.String()
 	}
-	top := paneTop
+	top := m.paneTop()
 	m.top = top
 	vh := h - top
 	dw := w
@@ -105,7 +115,7 @@ func (m *Model) View() string {
 		if sp, ok := p.Widget.(widgets.Spreader); ok {
 			th := m.themeFor(i)
 			spread[i].At = tiles[th.Name]
-			tiles[th.Name] += sp.SpreadTiles(p.context(widgets.DrawContext{Window: w0, Parent: m.parent(), Theme: th}), rects[i].W)
+			tiles[th.Name] += sp.SpreadTiles(m.paneContext(p, widgets.DrawContext{Window: w0, Parent: m.parent(), Theme: th}), rects[i].W)
 		}
 	}
 	for i := range spread {
@@ -131,7 +141,7 @@ func (m *Model) View() string {
 				flash = 1 - float64(e)/float64(flashFor)
 			}
 		}
-		p.Draw(tall, r, p.context(widgets.DrawContext{
+		p.Draw(tall, r, m.paneContext(p, widgets.DrawContext{
 			Window:   w0,
 			Parent:   m.parent(),
 			Theme:    m.themeFor(i),
@@ -184,6 +194,7 @@ func (m *Model) View() string {
 		}
 	}
 	m.header(c, dw)
+	m.paramRow(c, paramRowY, 2, w-2)
 	if hr := m.drawHelp(c, top); !hr.Empty() {
 		occluders = append(occluders, hr)
 	}
@@ -236,6 +247,14 @@ func (m *Model) header(c *render.Canvas, dw int) {
 	}
 	leftW := m.headerLeftWidth()
 	fits := func() bool { return 2+leftW+2 <= w-1-right() }
+	if len(m.params) > 0 && m.fileErr == nil {
+		// the p hint is the only sign of the parameters' key (#241): the
+		// status gives way before it does (the tabs don't)
+		hint := 5 + render.Width("? commands") + 3 + render.Width("p parameters")
+		if 2+leftW+hint+2 > w-1-right() {
+			status = ""
+		}
+	}
 	if !fits() {
 		status = ""
 	}
@@ -293,13 +312,12 @@ func (m *Model) header(c *render.Canvas, dw int) {
 	}
 	c.RightText(w-1-tabsW-1, 0, status, render.Dim, false)
 
+	// a dim bar between what the dashboard is and the keys, drawn only
+	// when a key follows it
+	bar := func() { c.Set(x+2, 0, '│', render.Lerp(c.UI.Border, render.Dim, 0.6), false) }
 	kx := x + 5
-	// parameter chips sit left of the status and range tabs, and are
-	// clipped first: the hints keep room for "? commands"
-	if cx := m.chips(c, kx+render.Width("? commands")+3, limit); cx < limit {
-		limit = cx - 2
-	}
 	if m.fileErr != nil {
+		bar()
 		kx = c.Text(kx, 0, "?", render.Accent, true)
 		kx = c.Text(kx+1, 0, "commands", render.Dim, false) + 3
 		c.Text(kx, 0, render.Clip("file error, showing the last good version: "+m.fileErr.Error(), max(0, limit-kx)), render.Accent, true)
@@ -308,6 +326,9 @@ func (m *Model) header(c *render.Canvas, dw int) {
 	for _, k := range m.hints() {
 		if kx+render.Width(k.Key)+render.Width(k.Desc)+1 > limit {
 			break
+		}
+		if kx == x+5 {
+			bar()
 		}
 		kx = c.Text(kx, 0, k.Key, render.Accent, true)
 		kx = c.Text(kx+1, 0, k.Desc, render.Dim, false) + 3
@@ -444,6 +465,9 @@ func (m *Model) hints() []widgets.Hint {
 	}
 	if m.pp.open {
 		return append(hs, m.paramHints()...)
+	}
+	if len(m.params) > 0 { // only a dashboard with parameters (#241)
+		hs = append(hs, widgets.Hint{Key: "p", Desc: "parameters"})
 	}
 	if !m.showHints {
 		return hs

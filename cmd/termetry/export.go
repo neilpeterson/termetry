@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"errors"
 	"flag"
 	"fmt"
@@ -15,6 +16,7 @@ import (
 	"github.com/neilpeterson/termetry/examples"
 	"github.com/neilpeterson/termetry/internal/app"
 	"github.com/neilpeterson/termetry/internal/catalog"
+	"github.com/neilpeterson/termetry/internal/check"
 	"github.com/neilpeterson/termetry/internal/config"
 	"github.com/neilpeterson/termetry/internal/data"
 	"github.com/neilpeterson/termetry/internal/render"
@@ -116,6 +118,15 @@ func exportCommand(args []string, stdout, stderr io.Writer) int {
 		fail(stderr, err)
 		return 2
 	}
+	if o.Params == nil {
+		o.Params = map[string]string{}
+	}
+	r := o.Range
+	if r == "" {
+		r = o.Dashboard.Range
+	}
+	// a query parameter with no default takes its first listed value (#241)
+	check.FirstListed(context.Background(), o.Dashboard, o.Params, check.Options{Window: data.PresetWindow(data.Presets[data.PresetIndex(r)].Label, checkNow()), Connectors: o.Connectors, Connections: o.Connections})
 	idx := -1
 	if *pane != "" {
 		var titles []string

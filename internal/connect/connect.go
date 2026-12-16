@@ -13,6 +13,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"strings"
 	"time"
 
 	"github.com/neilpeterson/termetry/internal/config"
@@ -294,19 +295,86 @@ type Choice struct {
 	Label string `json:"label,omitempty"` // "" = the value
 }
 
-// ChoiceQuery asks a connection for a discovered parameter's choices: its
-// type, and the value the listing is within, if the type has one (azure:
-// a resource-group lists within a subscription). The connector gives both
-// their meaning (#268).
-type ChoiceQuery struct {
-	Type   string
-	Within string
+// Choices reads a query parameter's choices from a query's frames (#241):
+// the first text field holds the values, and a second text field, if any,
+// their labels. Rows without a value, and repeats, are skipped; the order
+// is the query's.
+func Choices(frames []frame.Frame, value, label string) ([]Choice, error) {
+	for _, f := range frames {
+		var vals, labels *frame.Field
+		if value == "" { // the first text column, and the second as labels
+			var text []*frame.Field
+			for i := range f.Fields {
+				if f.Fields[i].Type == frame.String {
+					text = append(text, &f.Fields[i])
+				}
+			}
+			if len(text) == 0 {
+				continue
+			}
+			vals = text[0]
+			if len(text) > 1 && label == "" {
+				labels = text[1]
+			}
+		} else {
+			var err error
+			if vals, err = column(f, value); err != nil {
+				return nil, err
+			}
+		}
+		if label != "" {
+			var err error
+			if labels, err = column(f, label); err != nil {
+				return nil, err
+			}
+		}
+		seen := map[string]bool{}
+		var out []Choice
+		for i, v := range vals.Values {
+			s, _ := v.(string)
+			if s == "" || seen[s] {
+				continue
+			}
+			seen[s] = true
+			c := Choice{Value: s}
+			if labels != nil && i < len(labels.Values) {
+				if l, _ := labels.Values[i].(string); l != s {
+					c.Label = l
+				}
+			}
+			out = append(out, c)
+		}
+		return out, nil
+	}
+	rows := 0
+	for _, f := range frames {
+		for _, fl := range f.Fields {
+			rows = max(rows, len(fl.Values))
+		}
+	}
+	if rows == 0 {
+		return nil, nil // nothing came back: no choices, not a missing column
+	}
+	if value != "" {
+		return nil, fmt.Errorf("the query returned no column %q to list choices from", value)
+	}
+	return nil, errors.New("the query returned no text column to list choices from")
 }
 
-// Chooser is a connection that lists a parameter's choices (#39). Every
-// listing is a read.
-type Chooser interface {
-	Choices(ctx context.Context, q ChoiceQuery) ([]Choice, error)
+// column is f's text field called name, for a listing's value-column or
+// label-column (#241).
+func column(f frame.Frame, name string) (*frame.Field, error) {
+	var names []string
+	for i := range f.Fields {
+		if f.Fields[i].Name == name {
+			if f.Fields[i].Type != frame.String {
+				return nil, fmt.Errorf("column %q isn't text", name)
+			}
+			return &f.Fields[i], nil
+		}
+		names = append(names, f.Fields[i].Name)
+	}
+	return nil, fmt.Errorf("the query returned no column %q (it has %s)", name, strings.Join(names, ", "))
 }
 
 // Open opens d's connection name with the connector of its type. One that

@@ -71,7 +71,7 @@ Smooth line charts with a gradient fill that fades into the background, a hairli
 - **Hot reload:** edit the file in any editor (`termetry edit <name>`), and the open dashboard reloads on save. A save that leaves the file invalid keeps the last good dashboard on screen and shows the error.
 - **History:** every change is a version. `u` `U` undo and redo, `h` goes back to any earlier one, up to 200 per dashboard.
 - **Dashboard picker:** `l` switches dashboards (type to filter); plain `termetry` starts there.
-- **Parameters:** `p` picks a dashboard's environment, subscription or resource group while it's open; `-param` sets one from the command line.
+- **Parameters:** `p` picks a dashboard's environment, subscription or namespace while it's open, from a list you write or one a query fetches from any connection; `-param` sets one from the command line.
 - **AI agent:** ask any agent that edits files (Claude Code, GitHub Copilot, Codex) to add or change panes. `termetry skills install` gives it the termetry skill, which teaches it the file format, KQL that charts well and to run `termetry check` after each edit. The open dashboard reloads as it saves (see [With an AI agent](docs/guide/agent.md)).
 
 ### Check and automate

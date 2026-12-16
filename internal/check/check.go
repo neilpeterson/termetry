@@ -10,6 +10,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -47,7 +48,9 @@ type Report struct {
 	// first uses them, and where their requests go (#365).
 	Connections []Connection `json:"connections"`
 	Panes       []Pane       `json:"panes"`
-	Status      Status       `json:"status"` // the worst pane's
+	// Params are the query parameters' listings (#241), in file order.
+	Params []Param `json:"parameters,omitempty"`
+	Status Status  `json:"status"` // the worst pane's or listing's
 	// Counts per status.
 	OK, Warnings, Errors int `json:"-"`
 }
@@ -62,6 +65,19 @@ type Connection struct {
 	// one that doesn't say.
 	Hosts  []string `json:"hosts"`
 	SignIn string   `json:"sign_in,omitempty"` // "" = no sign-in
+}
+
+// Param is one query parameter's listing (#241): what the p panel would
+// offer.
+type Param struct {
+	Name    string        `json:"name"`
+	Status  Status        `json:"status"`
+	Choices int           `json:"choices"`
+	Problem string        `json:"problem,omitempty"`
+	Took    time.Duration `json:"-"`
+	Ms      int64         `json:"took_ms"`
+	// spaced is a listing with a value that has a space (#241).
+	spaced bool
 }
 
 // Pane is one pane's outcome.
@@ -103,6 +119,12 @@ type Options struct {
 	// Connections are already open, by name (the default connection).
 	Connections map[string]connect.Connection
 	Timeout     time.Duration // per query; 0 = Timeout
+	// Params are the resolved parameters (their values and queries); each
+	// query parameter's listing is run and reported (#241).
+	Params []config.Resolved
+	// Raw is the dashboard before substitution, to find a ${name} used
+	// outside quotes (#241); nil skips that check.
+	Raw *config.Dashboard
 }
 
 // Run runs every pane's queries in d (parameters already substituted),
@@ -123,7 +145,17 @@ func Run(ctx context.Context, d *config.Dashboard, o Options) Report {
 			r.Panes[i] = pane(ctx, d, i, spec, conns, o)
 		}()
 	}
+	r.Params = params(ctx, conns, o)
 	wg.Wait()
+	unquoted(&r, o)
+	for _, p := range r.Params {
+		switch p.Status {
+		case Warn:
+			r.Warnings++
+		case Error:
+			r.Errors++
+		}
+	}
 	for _, p := range r.Panes {
 		switch p.Status {
 		case OK:
@@ -144,6 +176,152 @@ func Run(ctx context.Context, d *config.Dashboard, o Options) Report {
 	return r
 }
 
+// params runs each query parameter's listing as the p panel would, one
+// after another (a listing is small), and judges it: an error if it fails
+// or lists nothing usable, a warning if its value isn't in the list.
+func params(ctx context.Context, conns *opener, o Options) []Param {
+	var out []Param
+	for i, r := range o.Params {
+		if r.Query == nil {
+			continue
+		}
+		p := Param{Name: r.Name, Status: OK}
+		q := connect.FromConfig(*r.Query)
+		if wait, ok := config.WaitingOn(o.Params[:i], r.Refs); ok {
+			p.Status, p.Problem = Warn, "not listed: choose "+wait.Name+" first (-param "+wait.Name+"=…)"
+			out = append(out, p)
+			continue
+		}
+		qctx, cancel := context.WithTimeout(ctx, o.Timeout)
+		start := time.Now()
+		fs, err := query(qctx, conns.get(q.Connection), q, o.Window)
+		cancel()
+		p.Took = time.Since(start)
+		p.Ms = p.Took.Milliseconds()
+		var cs []connect.Choice
+		if err == nil {
+			cs, err = connect.Choices(fs, r.ValueColumn, r.LabelColumn)
+		}
+		if err != nil {
+			p.Status, p.Problem = Error, Describe(Query{}, nil, err, 0).Error
+			out = append(out, p)
+			continue
+		}
+		in := false
+		for _, c := range cs {
+			if config.CheckValue(c.Value) == nil {
+				p.spaced = p.spaced || strings.Contains(c.Value, " ")
+				p.Choices++
+				in = in || c.Value == r.Value
+			}
+		}
+		switch {
+		case p.Choices == 0 && len(cs) > 0:
+			p.Status, p.Problem = Error, config.ErrNoValidValue.Error()
+		case p.Choices == 0:
+			p.Status, p.Problem = Warn, "lists no choices"
+		case !in && config.CheckValue(r.Value) == nil:
+			p.Status, p.Problem = Warn, fmt.Sprintf("%s isn't in the list", r.Value)
+		}
+		out = append(out, p)
+	}
+	return out
+}
+
+// unquoted warns where a parameter that may have a space (its value, a
+// choice, or a listed value has one) is used outside quotes in a pane's
+// or a listing's query (#241).
+func unquoted(r *Report, o Options) {
+	if o.Raw == nil {
+		return
+	}
+	spaced := map[string]bool{}
+	for _, p := range o.Raw.Parameters {
+		for _, c := range p.Choices {
+			spaced[p.Name] = spaced[p.Name] || strings.Contains(c, " ")
+		}
+	}
+	for _, p := range o.Params {
+		spaced[p.Name] = spaced[p.Name] || strings.Contains(p.Value, " ")
+	}
+	for _, p := range r.Params {
+		spaced[p.Name] = spaced[p.Name] || p.spaced
+	}
+	msg := func(names []string) string {
+		for i, n := range names {
+			names[i] = "${" + n + "}"
+		}
+		return strings.Join(names, ", ") + " can have spaces: put it in quotes"
+	}
+	for i := range r.Panes {
+		if i >= len(o.Raw.Panes) {
+			break
+		}
+		var names []string
+		for _, q := range o.Raw.Panes[i].AllQueries() {
+			names = append(names, config.Unquoted(q, spaced)...)
+		}
+		if len(names) > 0 {
+			r.Panes[i].problem(Warn, msg(names))
+		}
+	}
+	for i := range r.Params {
+		for _, p := range o.Raw.Parameters {
+			if p.Name != r.Params[i].Name || p.Query == nil {
+				continue
+			}
+			if names := config.Unquoted(*p.Query, spaced); len(names) > 0 && r.Params[i].Status == OK {
+				r.Params[i].Status, r.Params[i].Problem = Warn, msg(names)
+			}
+		}
+	}
+}
+
+// waitingOn is the earlier parameter whose value is still a <placeholder>
+
+// FirstListed picks, for each query parameter with no default and no
+// value in sel, its first listed value, in order, so later lists and the
+// panes use it (#241); sel gains them. A list that can't run or lists
+// nothing usable leaves its parameter unset: params reports why.
+func FirstListed(ctx context.Context, d *config.Dashboard, sel map[string]string, o Options) {
+	if o.Timeout == 0 {
+		o.Timeout = Timeout
+	}
+	for _, p := range d.Parameters {
+		rs, err := d.ResolveParams(sel)
+		if err != nil {
+			return
+		}
+		res, err := d.Resolve(sel) // its connection's settings may use an earlier pick
+		if err != nil {
+			res = d
+		}
+		conns := &opener{o: o, d: res, open: map[string]connect.Connection{}}
+		var r config.Resolved
+		i := slices.IndexFunc(rs, func(r config.Resolved) bool { return r.Name == p.Name })
+		if r = rs[i]; !r.FirstListed || r.Query == nil || sel[r.Name] != "" {
+			continue
+		}
+		if _, wait := config.WaitingOn(rs[:i], r.Refs); wait {
+			continue
+		}
+		q := connect.FromConfig(*r.Query)
+		qctx, cancel := context.WithTimeout(ctx, o.Timeout)
+		fs, err := query(qctx, conns.get(q.Connection), q, o.Window)
+		cancel()
+		if err != nil {
+			continue
+		}
+		cs, _ := connect.Choices(fs, r.ValueColumn, r.LabelColumn)
+		for _, c := range cs {
+			if config.CheckValue(c.Value) == nil {
+				sel[r.Name] = c.Value
+				break
+			}
+		}
+	}
+}
+
 // pane runs one pane's queries and judges the result as the pane would.
 func pane(ctx context.Context, d *config.Dashboard, i int, spec config.Pane, conns *opener, o Options) Pane {
 	p := Pane{Index: i + 1, Title: spec.Title, Type: spec.Type, Status: OK}
@@ -159,6 +337,9 @@ func pane(ctx context.Context, d *config.Dashboard, i int, spec config.Pane, con
 		return p // text: nothing to fetch
 	}
 	if ph := d.Placeholder(spec); ph != "" {
+		if r, ok := config.Unpicked(o.Params, ph); ok { // a choice, not the file (#241)
+			return p.fail(Warn, fmt.Sprintf("not run: choose %s first (-param %s=…)", r.Name, r.Name))
+		}
 		return p.fail(Warn, fmt.Sprintf("not run: fill in %s", ph))
 	}
 	p.Queries = make([]Query, len(qs))

@@ -12,14 +12,18 @@ parameters:
       - prod
       - staging
   - name: sub
-    type: subscription
-    connection: azure
+    type: query
     default: <subscription-id>
+    query:
+      connection: azure
+      kind: subscriptions
   - name: rg
-    type: resource-group
-    connection: azure
-    subscription: ${sub}
+    type: query
     default: rg-web-${env}
+    query:
+      connection: azure
+      kind: resource-groups
+      subscription: ${sub}
 connections:
   azure:
     type: azure
@@ -42,6 +46,58 @@ panes:
         | where Success == false and AppRoleName == "web-${env}"
         | project TimeGenerated, Name, ResultCode, DurationMs
 ```
+
+## List choices with a query
+
+A `query` parameter gets its choices by running a query, on any connection, the way a pane does. The first text column of the answer is the list. A second text column, if there is one, is shown next to each value, as a subscription's name is. To use other columns, name them with `value-column` and `label-column`. Prometheus sorts a query's labels by name, so `group by (node, internal_ip)` would list the IPs; `value-column: node` and `label-column: internal_ip` list the nodes, each with its IP.
+
+A parameter can use the ones above it, and its list is fetched again when you change them. This Kubernetes dashboard picks a cluster, then one of that cluster's namespaces:
+
+```yaml
+name: cluster and namespace
+range: 1h
+parameters:
+  - name: cluster
+    type: query
+    default: <cluster>
+    query:
+      connection: prom
+      kind: instant
+      promql: group by (cluster) (kube_node_info)
+  - name: ns
+    type: query
+    default: kube-system
+    query:
+      connection: prom
+      kind: instant
+      promql: group by (namespace) (kube_namespace_status_phase{cluster="${cluster}"})
+connections:
+  prom:
+    type: prometheus
+    url: https://<workspace>.<region>.prometheus.monitor.azure.com
+    auth:
+      type: azure
+panes:
+  - title: CPU by pod in ${ns} (cores)
+    type: line
+    query:
+      connection: prom
+      kind: range
+      promql: sum by (pod) (rate(container_cpu_usage_seconds_total{cluster="${cluster}",namespace="${ns}",container!=""}[5m]))
+      legend: "{{pod}}"
+```
+
+Every connection can list choices. Return the values first, then a label if you want one:
+
+| Connection | A list |
+|---|---|
+| Azure | `kind: subscriptions`, `resource-groups` or `resource-types` (see [Azure](connections/azure.md#lists)), or a `logs` query that ends in `\| distinct Computer` |
+| Prometheus | `kind: instant` with `group by (namespace) (...)`; with two labels, name them with `value-column` and `label-column` |
+| SQL Server | `SELECT Name FROM Teams ORDER BY Name`, or `SELECT CONVERT(varchar(20), TeamId) AS id, Name` for IDs labeled with names (a number column isn't text). Quote the value where you use it: `WHERE team = '${team}'` |
+| Data Explorer | A query that ends in `\| distinct Service` |
+| GitHub | `kind: prs` with `value-column: author`, or `kind: runs` with `value-column: branch` |
+
+Without a `default`, a `query` parameter opens with its first listed value. `termetry check` lists each one before the panes (`ok  ${ns}  param  12 choices`), and `check` and `export` use that first value too.
 
 ## Switch connections
 
@@ -79,7 +135,9 @@ The parameter must be a `choice`. termetry checks when it opens the file that ev
 
 ## Use them
 
-Press `p` to pick values. The panes that use them reload.
+Each parameter and its value show in a row under the header (`env: prod   region: eastus2`), with a listed value's label when it has one (a subscription's name, not its ID). A list that failed puts a red `!` after its value. When the row doesn't fit, long values are shortened with `…`, then the last parameters are counted (`+2`).
+
+Press `p` (the header shows `p parameters`) to open the parameters, or click one in the row to open its choices; click `+2` for the ones left off. `enter` opens a parameter's choices, type to filter, `enter` picks one and `esc` backs out. The panes that use it reload.
 
 To open with a value, use `-param`, once for each:
 
@@ -94,17 +152,23 @@ Your picks last until you quit. The file never changes.
 | Key | Meaning |
 |---|---|
 | `name` | Used as `${name}`. Letters, digits and `_`. Required. |
-| `type` | `choice` (a list you write), `text` (anything you type), or `subscription` or `resource-group` (listed from Azure). Required. |
+| `type` | `choice` (a list you write), `text` (anything you type), or `query` (listed by a query). Required. |
 | `choices` | A `choice`'s values. The first is the default. |
-| `default` | The value it opens with. Required, except for a `choice`. |
+| `query` | A `query`'s query: `connection`, `kind` and the connection's own keys, as in a pane. Required for a `query`. |
+| `value-column` | A `query`'s column of values, by name, when it isn't the first text column. |
+| `label-column` | A `query`'s column of labels, by name, when it isn't the second text column. |
+| `default` | The value it opens with. Required for a `text`. A `choice` without one opens with its first choice, and a `query` with its first listed value. |
 | `label` | The name to show. |
-| `subscription` | For a `resource-group`: the subscription to list from, such as `${sub}`. Required. |
-| `connection` | The connection to list from, if not `azure`. |
 
 ## Rules
 
-- `${name}` works in queries, connection settings and pane titles. In a query's `connection`, it must be a `choice`.
+- `${name}` works in queries, connection settings and pane titles. In a pane query's `connection`, it must be a `choice`; a `query` parameter's list can take its `connection` from any parameter above it.
 - A parameter can use the ones above it, as `rg` uses `${sub}`, but not the ones below.
-- Values can have letters, digits, `.`, `_`, `(`, `)` and `-`, up to 90 characters. This keeps a value from ever [becoming part of a query](how-it-works/security.md#parameter-values).
+- Values can have letters, digits, `.`, `_`, `(`, `)` and `-`, single spaces between words (`SC Platform`), and `/` between names (`cli/cli`, `Microsoft.Web/sites`), up to 90 characters. Put a value that can have a space in quotes in the query (`WHERE team = '${team}'`); `termetry check` warns when it isn't. This keeps a value from ever [becoming part of a query](how-it-works/security.md#parameter-values). A listed value that breaks the rule isn't offered.
 - Write `$${` for a literal `${`.
-- If Azure's list can't be read, the parameter shows `!`. It keeps its default, and you can type a value.
+- If a list can't be read, the parameter shows `!`. It keeps its default, and you can type a value.
+- Lists are cached: the last list shows at once while a fresh one loads.
+- Until a parameter has a value, the panes that use it say why: `listing ns…`, `ns couldn't be listed (press p)`, `no choices for ns`, or `choose ns first (press p)` (it's still at a `<placeholder>` default). `termetry check` says which `-param` to pass.
+- A list that uses a parameter still at a `<placeholder>` waits, and says `choose <parameter> first`.
+- When you change a parameter, the lists that use it are fetched again. A value you picked that the new list doesn't have moves to its first choice. A value from the file or `-param` stays.
+- In a list, `pgup` and `pgdn` move a page, and `home` and `end` go to the first and last choice.
