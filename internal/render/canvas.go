@@ -73,26 +73,22 @@ type Canvas struct {
 // command line can't make an enormous or overflowing allocation.
 const MaxSide = 4096
 
-// side clamps a canvas side to 0..MaxSide.
-func side(v int) int {
-	if v < 0 {
-		return 0
-	}
-	if v > MaxSide {
-		return MaxSide
-	}
-	return v
-}
-
 // NewCanvas returns a canvas filled with ui's background color; a side
 // below 0 is 0 and one above MaxSide is MaxSide.
 func NewCanvas(w, h int, ui UI) *Canvas {
-	w, h = side(w), side(h)
-	n := 0
-	if w > 0 && h > 0 && w <= MaxSide && h <= MaxSide {
-		n = w * h
+	if w < 0 {
+		w = 0
 	}
-	c := &Canvas{W: w, H: h, Cells: make([]Cell, n), UI: ui}
+	if h < 0 {
+		h = 0
+	}
+	if w > MaxSide {
+		w = MaxSide
+	}
+	if h > MaxSide {
+		h = MaxSide
+	}
+	c := &Canvas{W: w, H: h, Cells: make([]Cell, w*h), UI: ui}
 	for i := range c.Cells {
 		c.Cells[i] = Cell{Ch: ' ', FG: Text, BG: ui.Bg}
 	}
