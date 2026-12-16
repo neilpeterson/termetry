@@ -77,10 +77,10 @@ func ev(op, name, status string, at time.Duration, mods ...func(*az.Event)) az.E
 	return e
 }
 
-// TestOperations: an operation's events become one row with its latest
+// TestActivityOperations: an operation's events become one row with its latest
 // status, level and time, newest first; the caller survives an end event
 // without one.
-func TestOperations(t *testing.T) {
+func TestActivityOperations(t *testing.T) {
 	events := []az.Event{
 		ev("b", "Microsoft.Web/sites/write", "Succeeded", 20*time.Minute),
 		ev("a", "Microsoft.Compute/virtualMachines/write", "Failed", 12*time.Minute, func(e *az.Event) { e.Level = "Error" }),
@@ -88,7 +88,7 @@ func TestOperations(t *testing.T) {
 		ev("a", "Microsoft.Compute/virtualMachines/write", "Started", 10*time.Minute, func(e *az.Event) { e.Caller = "ben@contoso.com" }),
 		ev("a", "Microsoft.Authorization/policies/audit/action", "Succeeded", 10*time.Minute, func(e *az.Event) { e.Category = "Policy" }),
 	}
-	ops := Operations(events)
+	ops := operations(events)
 	if len(ops) != 3 {
 		t.Fatalf("want 3 operations, got %d: %+v", len(ops), ops)
 	}
@@ -141,7 +141,7 @@ func TestActivityTable(t *testing.T) {
 	for _, fl := range tb.Fields {
 		names = append(names, fl.Name)
 	}
-	if !reflect.DeepEqual(names, ActivityDefaultColumns) {
+	if !reflect.DeepEqual(names, activityDefaultColumns) {
 		t.Errorf("columns: %v", names)
 	}
 	if n := len(tb.Fields[0].Values); n != 1 {
@@ -188,29 +188,25 @@ func TestActivityCount(t *testing.T) {
 	if c.Fields[2].Config.Aggregation != "count" || c.Fields[2].Config.Unit != "count" {
 		t.Errorf("count field config: %+v", c.Fields[2].Config)
 	}
-	if f.Calls[0].Max != ActivityCountLimit {
-		t.Errorf("a count reads %d events by default, got %d", ActivityCountLimit, f.Calls[0].Max)
+	if f.Calls[0].Max != activityCountLimit {
+		t.Errorf("a count reads %d events by default, got %d", activityCountLimit, f.Calls[0].Max)
 	}
 }
 
 func fmtF(n float64) string { b, _ := json.Marshal(n); return string(b) }
 
-// TestActivityRead: the server filter takes a resource, else a resource
-// group, else the provider of resource-type; the start never reaches back
-// past Azure's 90 days.
+// TestActivityRead: the read takes a resource, else a resource group,
+// else the provider of resource-type; the start never reaches back past
+// Azure's 90 days. (The $filter it becomes: TestActivityFilter in
+// internal/azure.)
 func TestActivityRead(t *testing.T) {
 	w := data.Window{Start: t0.Add(-120 * 24 * time.Hour), End: t0}
 	q := activityQuery(query{Subscription: subID, ResourceType: "Microsoft.Web/sites"}, w)
-	if q.Provider != "Microsoft.Web" || !q.Start.Equal(t0.Add(-ActivityRetention)) {
+	if q.Provider != "Microsoft.Web" || !q.Start.Equal(t0.Add(-activityRetention)) {
 		t.Errorf("provider and start: %+v", q)
 	}
 	if q := activityQuery(query{Subscription: subID, ResourceGroup: "rg", ResourceType: "Microsoft.Web/sites"}, w); q.Provider != "" || q.ResourceGroup != "rg" {
 		t.Errorf("a resource group wins over the provider: %+v", q)
-	}
-	got := az.ActivityFilter(az.ActivityQuery{Start: t0, End: t0.Add(time.Hour), ResourceGroup: "o'neil"})
-	want := "eventTimestamp ge '2026-12-15T10:00:00Z' and eventTimestamp le '2026-12-15T11:00:00Z' and resourceGroupName eq 'o''neil'"
-	if got != want {
-		t.Errorf("filter:\n got %s\nwant %s", got, want)
 	}
 }
 

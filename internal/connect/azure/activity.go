@@ -21,55 +21,38 @@ import (
 // The activity-log kind (#352): a subscription's Activity Log, one row per
 // operation, as a table or as counts per bucket.
 
-// ActivityKeys are an activity-log query's keys.
-var ActivityKeys = []string{"kind", "subscription", "resource-group", "resource", "resource-type", "status", "level", "category", "operation", "caller", "count", "split", "columns", "limit"}
+// activityKeys are an activity-log query's keys.
+var activityKeys = []string{"kind", "subscription", "resource-group", "resource", "resource-type", "status", "level", "category", "operation", "caller", "count", "split", "columns", "limit"}
 
-// ActivityLevels and ActivityCategories are the values Azure gives an
+// activityLevels and activityCategories are the values Azure gives an
 // event's level and category.
 var (
-	ActivityLevels     = []string{"Critical", "Error", "Warning", "Informational", "Verbose"}
-	ActivityCategories = []string{"Administrative", "ServiceHealth", "ResourceHealth", "Alert", "Autoscale", "Recommendation", "Security", "Policy"}
+	activityLevels     = []string{"Critical", "Error", "Warning", "Informational", "Verbose"}
+	activityCategories = []string{"Administrative", "ServiceHealth", "ResourceHealth", "Alert", "Autoscale", "Recommendation", "Security", "Policy"}
 )
 
-// ActivityRetention is how far back Azure keeps the Activity Log.
-const ActivityRetention = 90 * 24 * time.Hour
+// activityRetention is how far back Azure keeps the Activity Log.
+const activityRetention = 90 * 24 * time.Hour
 
 // Activity limits: events read, by default for a table and for a count,
 // and at most.
 const (
-	ActivityTableLimit = 200
-	ActivityCountLimit = 2000
-	ActivityMaxLimit   = 5000
+	activityTableLimit = 200
+	activityCountLimit = 2000
+	activityMaxLimit   = 5000
 )
 
-// Operation is one Activity Log operation: its events grouped, with the
-// latest event's time, status and level.
-type Operation struct {
-	Time          time.Time
-	Operation     string
-	OperationName string
-	Status        string
-	SubStatus     string
-	Caller        string
-	Level         string
-	Category      string
-	ResourceGroup string
-	ResourceType  string
-	ResourceID    string
-	CorrelationID string
-}
+// operation is one Activity Log operation: its events grouped, with the
+// latest event's time, status, sub-status and level.
+type operation struct{ az.Event }
 
-// Operations groups events into operations (by operation ID and name; an
+// operations groups events into operations (by operation ID and name; an
 // event without an operation ID is its own), newest first. The latest
 // event gives the time, status, sub-status and level; the caller is the
 // latest event's that names one.
-func Operations(events []az.Event) []Operation {
-	type acc struct {
-		op     Operation
-		latest time.Time
-	}
+func operations(events []az.Event) []operation {
 	idx := map[string]int{}
-	var accs []acc
+	var out []operation
 	for _, e := range events {
 		k := strings.ToLower(e.OperationID + "|" + e.OperationName)
 		if e.OperationID == "" {
@@ -77,36 +60,26 @@ func Operations(events []az.Event) []Operation {
 		}
 		i, ok := idx[k]
 		if !ok {
-			i = len(accs)
-			idx[k] = i
-			accs = append(accs, acc{op: Operation{Operation: e.Operation, OperationName: e.OperationName, Category: e.Category,
-				ResourceGroup: e.ResourceGroup, ResourceType: e.ResourceType, ResourceID: e.ResourceID, CorrelationID: e.CorrelationID}})
+			idx[k] = len(out)
+			out = append(out, operation{e})
+			continue
 		}
-		a := &accs[i]
-		if a.latest.IsZero() || e.Time.After(a.latest) {
-			a.latest = e.Time
-			a.op.Time, a.op.Status, a.op.SubStatus, a.op.Level = e.Time, e.Status, e.SubStatus, e.Level
+		o := &out[i]
+		if e.Time.After(o.Time) {
+			o.Time, o.Status, o.SubStatus, o.Level = e.Time, e.Status, e.SubStatus, e.Level
 			if e.Caller != "" {
-				a.op.Caller = e.Caller
+				o.Caller = e.Caller
 			}
-		} else if a.op.Caller == "" {
-			a.op.Caller = e.Caller
+		} else if o.Caller == "" {
+			o.Caller = e.Caller
 		}
-	}
-	out := make([]Operation, len(accs))
-	for i, a := range accs {
-		out[i] = a.op
 	}
 	sort.SliceStable(out, func(i, j int) bool { return out[i].Time.After(out[j].Time) })
 	return out
 }
 
 // activityColumn is one table column of an activity-log query.
-type activityColumn struct {
-	name string
-	typ  frame.FieldType
-	get  func(Operation) any
-}
+type activityColumn = connect.Column[operation]
 
 func text(s string) any {
 	if s == "" {
@@ -116,35 +89,29 @@ func text(s string) any {
 }
 
 var activityColumns = []activityColumn{
-	{"time", frame.Time, func(o Operation) any { return o.Time }},
-	{"operation", frame.String, func(o Operation) any { return text(o.Operation) }},
-	{"operationName", frame.String, func(o Operation) any { return text(o.OperationName) }},
-	{"status", frame.String, func(o Operation) any { return text(o.Status) }},
-	{"subStatus", frame.String, func(o Operation) any { return text(o.SubStatus) }},
-	{"caller", frame.String, func(o Operation) any { return text(o.Caller) }},
-	{"level", frame.String, func(o Operation) any { return text(o.Level) }},
-	{"category", frame.String, func(o Operation) any { return text(o.Category) }},
-	{"resource", frame.String, func(o Operation) any { return text(resourceNameOf(o.ResourceID)) }},
-	{"resourceGroup", frame.String, func(o Operation) any { return text(o.ResourceGroup) }},
-	{"resourceType", frame.String, func(o Operation) any { return text(o.ResourceType) }},
-	{"resourceId", frame.String, func(o Operation) any { return text(o.ResourceID) }},
-	{"correlationId", frame.String, func(o Operation) any { return text(o.CorrelationID) }},
+	connect.Col("time", frame.Time, func(o operation) any { return o.Time }),
+	connect.Col("operation", frame.String, func(o operation) any { return text(o.Operation) }),
+	connect.Col("operationName", frame.String, func(o operation) any { return text(o.OperationName) }),
+	connect.Col("status", frame.String, func(o operation) any { return text(o.Status) }),
+	connect.Col("subStatus", frame.String, func(o operation) any { return text(o.SubStatus) }),
+	connect.Col("caller", frame.String, func(o operation) any { return text(o.Caller) }),
+	connect.Col("level", frame.String, func(o operation) any { return text(o.Level) }),
+	connect.Col("category", frame.String, func(o operation) any { return text(o.Category) }),
+	connect.Col("resource", frame.String, func(o operation) any { return text(resourceNameOf(o.ResourceID)) }),
+	connect.Col("resourceGroup", frame.String, func(o operation) any { return text(o.ResourceGroup) }),
+	connect.Col("resourceType", frame.String, func(o operation) any { return text(o.ResourceType) }),
+	connect.Col("resourceId", frame.String, func(o operation) any { return text(o.ResourceID) }),
+	connect.Col("correlationId", frame.String, func(o operation) any { return text(o.CorrelationID) }),
 }
 
-// ActivityDefaultColumns are what a table shows when its query names none.
-var ActivityDefaultColumns = []string{"time", "operation", "status", "resource", "caller"}
+// activityDefaultColumns are what a table shows when its query names none.
+var activityDefaultColumns = []string{"time", "operation", "status", "resource", "caller"}
 
-// ActivityColumns are every column an activity-log table has, in order.
-func ActivityColumns() []string {
-	out := make([]string, len(activityColumns))
-	for i, c := range activityColumns {
-		out[i] = c.name
-	}
-	return out
-}
+// activityColumnNames are every column an activity-log table has, in order.
+var activityColumnNames = connect.ColumnNames(activityColumns)
 
-// ActivitySplits are what a count can split by.
-var ActivitySplits = []string{"status", "operation", "caller", "level", "category", "resource", "resourceGroup", "resourceType"}
+// activitySplits are what a count can split by.
+var activitySplits = []string{"status", "operation", "caller", "level", "category", "resource", "resourceGroup", "resourceType"}
 
 func resourceNameOf(id string) string {
 	if id == "" {
@@ -154,12 +121,12 @@ func resourceNameOf(id string) string {
 }
 
 // splitValue is the value an operation counts under for split.
-func splitValue(split string, o Operation) string {
-	i := slices.IndexFunc(activityColumns, func(c activityColumn) bool { return c.name == split })
+func splitValue(split string, o operation) string {
+	i := slices.IndexFunc(activityColumns, func(c activityColumn) bool { return c.Name == split })
 	if i < 0 {
 		return "none"
 	}
-	if s, ok := activityColumns[i].get(o).(string); ok && s != "" {
+	if s, ok := activityColumns[i].Get(o).(string); ok && s != "" {
 		return s
 	}
 	return "none"
@@ -171,9 +138,9 @@ func (v query) activityLimit() int {
 	case v.Limit > 0:
 		return v.Limit
 	case v.Count:
-		return ActivityCountLimit
+		return activityCountLimit
 	}
-	return ActivityTableLimit
+	return activityTableLimit
 }
 
 // checkActivity checks an activity-log query's values (its keys are
@@ -203,10 +170,10 @@ func checkActivity(raw map[string]json.RawMessage, v query) error {
 		}
 		return fmt.Errorf("%s %q: use one of %s", key, val, strings.Join(vals, ", "))
 	}
-	if err := oneOf("level", v.Level, ActivityLevels); err != nil {
+	if err := oneOf("level", v.Level, activityLevels); err != nil {
 		return err
 	}
-	if err := oneOf("category", v.Category, ActivityCategories); err != nil {
+	if err := oneOf("category", v.Category, activityCategories); err != nil {
 		return err
 	}
 	switch {
@@ -214,16 +181,16 @@ func checkActivity(raw map[string]json.RawMessage, v query) error {
 		return errors.New("split needs count: true (a table shows every column)")
 	case len(v.Columns) > 0 && v.Count:
 		return errors.New("columns are for a table: drop count, or drop columns")
-	case v.Split != "" && !slices.Contains(ActivitySplits, v.Split):
-		return fmt.Errorf("split %q: use one of %s", v.Split, strings.Join(ActivitySplits, ", "))
+	case v.Split != "" && !slices.Contains(activitySplits, v.Split):
+		return fmt.Errorf("split %q: use one of %s", v.Split, strings.Join(activitySplits, ", "))
 	}
 	for _, c := range v.Columns {
-		if !slices.Contains(ActivityColumns(), c) {
-			return fmt.Errorf("columns: %q isn't an activity-log column: use %s", c, strings.Join(ActivityColumns(), ", "))
+		if !slices.Contains(activityColumnNames, c) {
+			return fmt.Errorf("columns: %q isn't an activity-log column: use %s", c, strings.Join(activityColumnNames, ", "))
 		}
 	}
-	if _, ok := raw["limit"]; ok && (v.Limit < 1 || v.Limit > ActivityMaxLimit) {
-		return fmt.Errorf("limit must be 1 to %d (events read)", ActivityMaxLimit)
+	if _, ok := raw["limit"]; ok && (v.Limit < 1 || v.Limit > activityMaxLimit) {
+		return fmt.Errorf("limit must be 1 to %d (events read)", activityMaxLimit)
 	}
 	return nil
 }
@@ -231,7 +198,7 @@ func checkActivity(raw map[string]json.RawMessage, v query) error {
 // checkActivityTypes checks each key's type: count is true or false, limit
 // a number, columns a list, the rest text.
 func checkActivityTypes(raw map[string]json.RawMessage) error {
-	for _, k := range ActivityKeys {
+	for _, k := range activityKeys {
 		r, ok := raw[k]
 		if !ok {
 			continue
@@ -271,7 +238,7 @@ func checkActivityTypes(raw map[string]json.RawMessage) error {
 func activityQuery(v query, w data.Window) az.ActivityQuery {
 	q := az.ActivityQuery{Subscription: v.Subscription, ResourceGroup: v.ResourceGroup, Resource: v.Resource,
 		Start: w.Start, End: w.End, Max: v.activityLimit()}
-	if oldest := w.End.Add(-ActivityRetention); q.Start.Before(oldest) {
+	if oldest := w.End.Add(-activityRetention); q.Start.Before(oldest) {
 		q.Start = oldest
 	}
 	if v.ResourceType != "" && v.Resource == "" && v.ResourceGroup == "" {
@@ -305,8 +272,8 @@ func ActivityFrames(fields json.RawMessage, events []az.Event, w data.Window, no
 }
 
 func activityFrames(v query, events []az.Event, w data.Window, now time.Time, capped int) []frame.Frame {
-	var ops []Operation
-	for _, o := range Operations(events) {
+	var ops []operation
+	for _, o := range operations(events) {
 		if o.Time.Before(w.Start) || !o.Time.Before(w.End) || !v.keeps(o) {
 			continue
 		}
@@ -346,7 +313,7 @@ func activityFrames(v query, events []az.Event, w data.Window, now time.Time, ca
 
 // keeps reports whether an operation passes the query's filters (matched
 // without regard to case; operation may use * as a wildcard).
-func (v query) keeps(o Operation) bool {
+func (v query) keeps(o operation) bool {
 	eq := func(want, got string) bool { return want == "" || strings.EqualFold(want, got) }
 	if !eq(v.Status, o.Status) || !eq(v.Level, o.Level) || !eq(v.Category, o.Category) || !eq(v.Caller, o.Caller) {
 		return false
@@ -376,76 +343,24 @@ func wildcard(p string) *regexp.Regexp {
 
 // activityTable is operations as a table of the named columns (the
 // defaults when none are named), newest first.
-func activityTable(names []string, ops []Operation) frame.Frame {
+func activityTable(names []string, ops []operation) frame.Frame {
 	if len(names) == 0 {
-		names = ActivityDefaultColumns
+		names = activityDefaultColumns
 	}
-	f := frame.Frame{Meta: frame.Meta{Type: frame.Table}}
-	seen := map[string]bool{}
-	for _, name := range names {
-		i := slices.IndexFunc(activityColumns, func(c activityColumn) bool { return c.name == name })
-		if i < 0 || seen[name] {
-			continue
-		}
-		seen[name] = true
-		c := activityColumns[i]
-		vals := make([]any, len(ops))
-		for r, o := range ops {
-			vals[r] = c.get(o)
-		}
-		f.Fields = append(f.Fields, frame.Field{Name: c.name, Type: c.typ, Values: vals})
-	}
-	return f
+	return connect.Table(activityColumns, names, ops)
 }
 
 // activityCount counts operations per bucket of the window's grain,
 // split when asked: a series-long frame of time, the split and count.
-func activityCount(v query, ops []Operation, w data.Window) frame.Frame {
-	g := w.Grain
-	if g <= 0 {
-		g = time.Minute
-	}
-	type key struct {
-		t     time.Time
-		split string
-	}
-	n := map[key]float64{}
-	label := map[string]string{} // Azure varies the case (RG-WEB, rg-web): one split value, first spelling seen
-	for _, o := range ops {
-		k := key{t: o.Time.Truncate(g)}
-		if v.Split != "" {
-			s := splitValue(v.Split, o)
-			if l, ok := label[strings.ToLower(s)]; ok {
-				s = l
-			} else {
-				label[strings.ToLower(s)] = s
-			}
-			k.split = s
-		}
-		n[k]++
-	}
-	ks := make([]key, 0, len(n))
-	for k := range n {
-		ks = append(ks, k)
-	}
-	sort.Slice(ks, func(a, b int) bool {
-		if !ks[a].t.Equal(ks[b].t) {
-			return ks[a].t.Before(ks[b].t)
-		}
-		return ks[a].split < ks[b].split
-	})
-	times, splits, vals := make([]any, len(ks)), make([]any, len(ks)), make([]any, len(ks))
-	for i, k := range ks {
-		times[i], splits[i], vals[i] = k.t, k.split, n[k]
-	}
-	f := frame.Frame{Meta: frame.Meta{Type: frame.SeriesLong, Grain: g}}
-	f.Fields = append(f.Fields, frame.Field{Name: "time", Type: frame.Time, Values: times})
-	if v.Split != "" {
-		f.Fields = append(f.Fields, frame.Field{Name: v.Split, Type: frame.String, Values: splits})
-	}
-	f.Fields = append(f.Fields, frame.Field{Name: "count", Type: frame.Number, Values: vals,
-		Config: frame.FieldConfig{Unit: "count", Aggregation: "count"}})
-	return f
+// Azure varies the case of a value (RG-WEB, rg-web): it's one split value,
+// spelled as the newest operation spells it.
+func activityCount(v query, ops []operation, w data.Window) frame.Frame {
+	return connect.Count[operation]{
+		At:       func(o operation) time.Time { return o.Time },
+		Split:    v.Split,
+		Values:   func(o operation) []string { return []string{splitValue(v.Split, o)} },
+		FoldCase: true,
+	}.Frame(ops, w)
 }
 
 // ActivityDescription describes an activity-log query: named for its
@@ -457,7 +372,7 @@ func ActivityDescription(fields json.RawMessage) connect.Description {
 }
 
 func activityDescription(v query) connect.Description {
-	d := connect.Description{Caption: ActivityCaption(v.Status, v.Level, v.Category, v.Operation, v.ResourceType, v.Caller, v.Split),
+	d := connect.Description{Caption: activityCaption(v),
 		From: "the Activity Log", Empty: "no activity in this range"}
 	switch {
 	case v.Resource != "":
@@ -472,19 +387,18 @@ func activityDescription(v query) connect.Description {
 	return d
 }
 
-// ActivityCaption is an activity-log query's caption: activity log, then
+// activityCaption is an activity-log query's caption: activity log, then
 // its filters, then by its split (activity log · Failed by operation).
-func ActivityCaption(filters ...string) string {
-	split := filters[len(filters)-1]
+func activityCaption(v query) string {
 	parts := []string{"activity log"}
-	for _, f := range filters[:len(filters)-1] {
+	for _, f := range []string{v.Status, v.Level, v.Category, v.Operation, v.ResourceType, v.Caller} {
 		if f != "" {
 			parts = append(parts, f)
 		}
 	}
 	c := strings.Join(parts, " · ")
-	if split != "" {
-		c += " by " + split
+	if v.Split != "" {
+		c += " by " + v.Split
 	}
 	return c
 }
@@ -521,7 +435,7 @@ func DemoEvents(fields json.RawMessage, w data.Window) []az.Event {
 	}
 	var out []az.Event
 	n := 0
-	for b := w.Start.Truncate(g); b.Before(w.End) && len(out) < ActivityMaxLimit; b = b.Add(g) {
+	for b := w.Start.Truncate(g); b.Before(w.End) && len(out) < activityMaxLimit; b = b.Add(g) {
 		h := noise.Seed(fmt.Sprint(seed), fmt.Sprint(b.Unix()))
 		for j := range int(h % 3) {
 			hj := noise.Seed(fmt.Sprint(h), fmt.Sprint(j))

@@ -37,7 +37,7 @@ SQL doesn't go over the web, so termetry checks each query's text instead. It ru
 - A second statement.
 - Anything that changes data or permissions: `INSERT`, `UPDATE`, `DELETE`, `MERGE`, `TRUNCATE`, `CREATE`, `ALTER`, `DROP`, `EXEC`, `GRANT`, `SELECT … INTO`, and `NEXT VALUE FOR`, which advances a sequence.
 - Anything that reaches another server: `OPENQUERY`, `OPENROWSET`, `OPENDATASOURCE`.
-- Words that start another statement, such as `DECLARE`, `SET`, `USE` and `WAITFOR`.
+- Words that start another statement, such as `DECLARE`, `SET`, `USE`, `WAITFOR`, `DISABLE TRIGGER`, and `RECEIVE` and `SEND`, which take and send Service Broker messages.
 
 These words are fine inside strings, comments and `[brackets]`, so write a column named Update as `[Update]`.
 

@@ -199,7 +199,7 @@ func (*Connector) CheckQuery(fields json.RawMessage) error {
 		"metrics":        {"kind", "resource", "metric", "aggregation", "split"},
 		"logs":           {"kind", "resource", "workspace", "kql"},
 		"resource-graph": {"kind", "kql", "subscriptions", "management-group"},
-		"activity-log":   ActivityKeys,
+		"activity-log":   activityKeys,
 	}[kind]
 	if allowed == nil {
 		return fmt.Errorf("kind %q: use metrics, logs, resource-graph or activity-log", kind)

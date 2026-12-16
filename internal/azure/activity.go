@@ -61,9 +61,9 @@ func newActivity(cred azcore.TokenCredential, transport policy.Transporter) (*ac
 	return &activityClient{c: c}, nil
 }
 
-// ActivityFilter is the API's $filter for q: the time range and at most
+// activityFilter is the API's $filter for q: the time range and at most
 // one of resource, resource group or provider.
-func ActivityFilter(q ActivityQuery) string {
+func activityFilter(q ActivityQuery) string {
 	f := func(t time.Time) string { return t.UTC().Format("2006-01-02T15:04:05Z") }
 	lit := func(s string) string { return "'" + strings.ReplaceAll(s, "'", "''") + "'" }
 	out := "eventTimestamp ge " + lit(f(q.Start)) + " and eventTimestamp le " + lit(f(q.End))
@@ -126,7 +126,7 @@ func (a *activityClient) Events(ctx context.Context, q ActivityQuery) ([]Event, 
 	if sub == "" {
 		sub = Subscription(q.Resource)
 	}
-	params := url.Values{"api-version": {activityAPI}, "$filter": {ActivityFilter(q)}, "$select": {activitySelect}}
+	params := url.Values{"api-version": {activityAPI}, "$filter": {activityFilter(q)}, "$select": {activitySelect}}
 	next := runtime.JoinPaths(a.c.Endpoint(), "/subscriptions/"+url.PathEscape(sub)+"/providers/Microsoft.Insights/eventtypes/management/values") +
 		"?" + strings.ReplaceAll(params.Encode(), "+", "%20")
 	var out []Event
