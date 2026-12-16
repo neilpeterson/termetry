@@ -66,7 +66,7 @@ Read through GitHub's search API.
 | `count` | Count per time bucket instead of listing: `created`, `closed`; `prs` also `merged` |
 | `split` | With `count`: `state`, `label` or `author` |
 | `columns` | A table's columns, in order |
-| `limit` | Items to read: 100 for a table by default, at most 1000 |
+| `limit` | Items to read, 1–1000: 100 for a table by default. Over 1000 is a load error (`limit must be a whole number from 1 to 1000`) |
 
 ## kind: runs
 

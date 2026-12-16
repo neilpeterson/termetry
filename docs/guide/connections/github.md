@@ -72,7 +72,7 @@ Every query has a `kind`: `issues`, `prs` or `runs`. It lists items in a table, 
 |---|---|
 | `repo` | A different repository from the connection's. |
 | `columns` | A table's columns, in order (below). |
-| `limit` | How many items a query reads, 1000 at most: a table shows 100 by default, and a count reads up to 1000 unless you set a lower limit. |
+| `limit` | How many items a query reads, from 1 to 1000: a table shows 100 by default, and a count reads up to 1000 unless you set a lower limit. A value over 1000 is an error when the dashboard loads. |
 
 A table of issues or pull requests shows what matches now, whatever the time range. A table of runs, and any count, covers the time range. Counts stop at 1000 items, and cover every state unless you set one.
 
