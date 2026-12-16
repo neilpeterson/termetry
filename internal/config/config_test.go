@@ -5,6 +5,7 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -264,5 +265,29 @@ func TestIsOld(t *testing.T) {
 		if got := config.IsOld([]byte(c.src)); got != c.old {
 			t.Errorf("IsOld(%q) = %v", c.src, got)
 		}
+	}
+}
+
+// TestFileLimits (#392): a file over MaxFileSize, or one whose aliases
+// expand past maxValues, is refused before it's decoded.
+func TestFileLimits(t *testing.T) {
+	big := "name: x\n# " + strings.Repeat("a", config.MaxFileSize) + "\npanes: []\n"
+	if _, err := config.Parse([]byte(big), catalog.Catalog{}); err == nil || !strings.Contains(err.Error(), "at most 1 MiB") {
+		t.Errorf("big file: %v", err)
+	}
+	path := filepath.Join(t.TempDir(), "big.yaml")
+	os.WriteFile(path, []byte(big), 0o644)
+	if _, err := config.ReadFile(path); err == nil || !strings.Contains(err.Error(), "at most 1 MiB") {
+		t.Errorf("big file read: %v", err)
+	}
+	// each level doubles: 2^20 values from a few hundred bytes
+	var b strings.Builder
+	b.WriteString("name: x\nx0: &a0 [1, 1]\n")
+	for i := 1; i <= 20; i++ {
+		b.WriteString("x" + strconv.Itoa(i) + ": &a" + strconv.Itoa(i) + " [*a" + strconv.Itoa(i-1) + ", *a" + strconv.Itoa(i-1) + "]\n")
+	}
+	b.WriteString("panes: []\n")
+	if _, err := config.Parse([]byte(b.String()), catalog.Catalog{}); err == nil || !strings.Contains(err.Error(), "expands to more than") {
+		t.Errorf("alias bomb: %v", err)
 	}
 }

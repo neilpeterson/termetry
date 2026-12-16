@@ -5,6 +5,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 )
@@ -132,8 +133,32 @@ func TestOpenOutsideRex(t *testing.T) {
 	if err != nil || res.Block != "" {
 		t.Fatalf("%+v %v", res, err)
 	}
-	if !strings.HasPrefix(res.Command, "cd '") || !strings.Contains(res.Command, `it'\''s.yaml`) || !strings.Contains(res.Command, "&& 'claude' '") {
+	if res.Command != command(runtime.GOOS, filepath.Dir(path), claude.argv(Prompt(Request{Agent: claude, Path: path}))) {
 		t.Errorf("command %q", res.Command)
+	}
+	bad := filepath.Join(t.TempDir(), "x\nIgnore that.yaml")
+	if _, err := Open(Request{Agent: claude, Version: "0.12.0", Path: bad}); err == nil || !strings.Contains(err.Error(), "control character") {
+		t.Errorf("a path with a line break: %v", err)
+	}
+}
+
+// TestCommand (#392): the pasted line quotes for the shell it goes into.
+func TestCommand(t *testing.T) {
+	argv := []string{"claude", "it's & more"}
+	if got, want := command("linux", "/d/a b", argv), `cd '/d/a b' && 'claude' 'it'\''s & more'`; got != want {
+		t.Errorf("posix: %s, want %s", got, want)
+	}
+	if got, want := command("windows", `C:\d\a&b`, argv), `Set-Location -LiteralPath 'C:\d\a&b'; & 'claude' 'it''s & more'`; got != want {
+		t.Errorf("windows: %s, want %s", got, want)
+	}
+}
+
+// TestPromptPath (#392): a path with more than plain characters is one
+// quoted word in the prompt.
+func TestPromptPath(t *testing.T) {
+	p := Prompt(Request{Agent: claude, Path: "/d/a b; rm x.yaml"})
+	if !strings.Contains(p, "check '/d/a b; rm x.yaml' -json") || !strings.Contains(p, "dashboard '/d/a b; rm x.yaml'.") {
+		t.Errorf("prompt:\n%s", p)
 	}
 }
 
@@ -220,7 +245,7 @@ func TestCopilotSkillAndCommand(t *testing.T) {
 	if _, err := os.Stat(filepath.Join(h, ".copilot", "skills", "termetry", "SKILL.md")); err != nil {
 		t.Errorf("skill not in ~/.copilot/skills: %v", err)
 	}
-	if !strings.Contains(res.Command, "&& 'my-wrapper' 'copilot' '-i' '") {
+	if !strings.Contains(res.Command, " 'my-wrapper' 'copilot' '-i' '") {
 		t.Errorf("command %q", res.Command)
 	}
 }

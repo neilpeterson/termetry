@@ -597,7 +597,7 @@ func load(name string) (string, []byte, *config.Dashboard, error) {
 	if err != nil {
 		return "", nil, nil, err
 	}
-	raw, err := os.ReadFile(path)
+	raw, err := config.ReadFile(path)
 	if err != nil {
 		return "", nil, nil, err
 	}

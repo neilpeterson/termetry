@@ -1,7 +1,6 @@
 package config
 
 import (
-	"os"
 	"path/filepath"
 	"sync"
 	"time"
@@ -29,7 +28,7 @@ func Watch(path string, cat Catalog, fn func(d *Dashboard, raw []byte, err error
 	// kqueue (macOS, BSD) reports writes only on the file itself; re-added
 	// after each save because a rename-save replaces the file.
 	w.Add(abs)
-	last, _ := os.ReadFile(abs) // before returning, so no save is missed
+	last, _ := ReadFile(abs) // before returning, so no save is missed
 	done := make(chan struct{})
 	go func() {
 		var timer *time.Timer
@@ -38,7 +37,7 @@ func Watch(path string, cat Catalog, fn func(d *Dashboard, raw []byte, err error
 			mu.Lock()
 			defer mu.Unlock()
 			w.Add(abs) // the file may have been replaced
-			raw, err := os.ReadFile(abs)
+			raw, err := ReadFile(abs)
 			if err != nil || string(raw) == string(last) {
 				return // gone mid-save, or unchanged
 			}
