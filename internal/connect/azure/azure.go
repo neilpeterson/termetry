@@ -76,7 +76,8 @@ func (*Connector) ConfigSchema() json.RawMessage {
 // workspaceDoc describes a workspace key (JSON text).
 const workspaceDoc = `"Log Analytics workspace: its ARM ID or its Workspace ID (GUID); an address, not a credential"`
 
-// QuerySchema is one metrics, logs, resource-graph or activity-log query.
+// QuerySchema is one metrics, logs, resource-graph or activity-log query,
+// or a list of subscriptions, resource groups or resource types (#241).
 func (*Connector) QuerySchema() json.RawMessage {
 	return json.RawMessage(`{"oneOf":[` +
 		`{"type":"object","additionalProperties":false,"required":["kind","resource","metric"],"properties":{` +
@@ -91,6 +92,9 @@ func (*Connector) QuerySchema() json.RawMessage {
 		`"subscriptions":{"type":"array","items":{"type":"string"},"description":"subscription IDs to read; none: every subscription the sign-in can see"},` +
 		`"management-group":{"type":"string","description":"a management group ID to read, instead of subscriptions"}},` +
 		`"not":{"required":["subscriptions","management-group"]}},` +
+		`{"type":"object","additionalProperties":false,"required":["kind"],"properties":{` +
+		`"kind":{"const":"subscriptions","description":"the subscriptions you can read: columns id and name"}}},` +
+		`{"type":"object","additionalProperties":false,"required":["kind","subscription"],"properties":{"kind":{"enum":["resource-groups","resource-types"],"description":"a subscription's resource groups (column name) or its resources' types (column type)"},"subscription":{"type":"string","description":"a subscription ID, or ${sub}"}}},` +
 		`{"type":"object","additionalProperties":false,"required":["kind"],"properties":{` +
 		`"kind":{"const":"activity-log"},"subscription":{"type":"string","description":"the subscription ID whose Activity Log to read"},` +
 		`"resource-group":{"type":"string","description":"only this resource group's operations"},` +
@@ -200,9 +204,13 @@ func (*Connector) CheckQuery(fields json.RawMessage) error {
 		"logs":           {"kind", "resource", "workspace", "kql"},
 		"resource-graph": {"kind", "kql", "subscriptions", "management-group"},
 		"activity-log":   activityKeys,
+		// parameter lists (#241)
+		"subscriptions":   {"kind"},
+		"resource-groups": {"kind", "subscription"},
+		"resource-types":  {"kind", "subscription"},
 	}[kind]
 	if allowed == nil {
-		return fmt.Errorf("kind %q: use metrics, logs, resource-graph or activity-log", kind)
+		return fmt.Errorf("kind %q: use %s", kind, strings.Join(Kinds, ", "))
 	}
 	keys := make([]string, 0, len(raw))
 	for k := range raw {
@@ -211,6 +219,9 @@ func (*Connector) CheckQuery(fields json.RawMessage) error {
 	sort.Strings(keys)
 	for _, k := range keys {
 		if !slices.Contains(allowed, k) {
+			if len(allowed) == 1 {
+				return fmt.Errorf("unknown key %q: a %s query takes only kind", k, kind)
+			}
 			return fmt.Errorf("unknown key %q for a %s query: use %s", k, kind, strings.Join(allowed[1:], ", "))
 		}
 		if kind == "activity-log" {
@@ -256,6 +267,10 @@ func (*Connector) CheckQuery(fields json.RawMessage) error {
 		}
 		if strings.TrimSpace(v.KQL) == "" {
 			return errors.New("kql is required")
+		}
+	case "resource-groups", "resource-types":
+		if v.Subscription == "" {
+			return errors.New("subscription is required: a subscription ID, or ${sub}")
 		}
 	case "resource-graph":
 		if strings.TrimSpace(v.KQL) == "" {
@@ -356,10 +371,11 @@ func (f failing) Subscriptions(context.Context) ([]az.Named, error) { return nil
 
 func (f failing) ResourceGroups(context.Context, string) ([]az.Named, error) { return nil, f.err }
 
+func (f failing) ResourceTypes(context.Context, string) ([]az.Named, error) { return nil, f.err }
+
 var (
 	_ connect.Connector = (*Connector)(nil)
 	_ connect.Keyer     = (*Connection)(nil)
-	_ connect.Chooser   = (*Connection)(nil)
 	_ connect.Reacher   = (*Connection)(nil)
 )
 
@@ -508,6 +524,9 @@ func (c *Connection) Describe(q connect.Query) connect.Description {
 	if v.Kind == "activity-log" {
 		return activityDescription(v)
 	}
+	if isList(v.Kind) {
+		return connect.Description{Name: c.name, Caption: strings.ReplaceAll(v.Kind, "-", " "), From: "Azure Resource Manager", Empty: "none found", Snapshot: true}
+	}
 	return connect.Description{Name: name, Caption: v.Kind, From: "Azure"}
 }
 
@@ -611,8 +630,69 @@ func (c *Connection) Query(ctx context.Context, q connect.Query, w data.Window) 
 		return []frame.Frame{f}, nil
 	case "activity-log":
 		return c.activity(ctx, v, w)
+	case "subscriptions", "resource-groups", "resource-types":
+		return c.list(ctx, v)
 	}
-	return nil, fmt.Errorf("unknown azure query kind %q (metrics, logs, resource-graph or activity-log)", v.Kind)
+	return nil, fmt.Errorf("unknown azure query kind %q (%s)", v.Kind, strings.Join(Kinds, ", "))
+}
+
+// Kinds are the azure query kinds.
+var Kinds = []string{"metrics", "logs", "resource-graph", "activity-log", "subscriptions", "resource-groups", "resource-types"}
+
+// isList reports whether kind is one of the lists a query parameter's
+// choices come from (#241).
+func isList(kind string) bool {
+	return kind == "subscriptions" || kind == "resource-groups" || kind == "resource-types"
+}
+
+// list answers a subscriptions, resource-groups or resource-types query
+// (#241) with a table: id and name for subscriptions (a parameter's value
+// and label), name for groups, type for resource types. ARM GETs the guard
+// allows.
+func (c *Connection) list(ctx context.Context, v query) ([]frame.Frame, error) {
+	if c.c.Discovery == nil {
+		return nil, errors.New("Azure isn't available")
+	}
+	var ns []az.Named
+	var err error
+	switch v.Kind {
+	case "subscriptions":
+		ns, err = c.c.Discovery.Subscriptions(ctx)
+	case "resource-groups":
+		ns, err = c.c.Discovery.ResourceGroups(ctx, v.Subscription)
+	case "resource-types":
+		ns, err = c.c.Discovery.ResourceTypes(ctx, v.Subscription)
+	}
+	if err != nil {
+		return nil, err
+	}
+	ids, names := make([]string, len(ns)), make([]string, len(ns))
+	for i, n := range ns {
+		ids[i], names[i] = n.ID, n.Name
+	}
+	return []frame.Frame{listFrame(v.Kind, ids, names, time.Now())}, nil
+}
+
+// listFrame is a list kind's table: id and name for subscriptions, name
+// for resource groups, type for resource types.
+func listFrame(kind string, ids, names []string, now time.Time) frame.Frame {
+	col := func(name string, vs []string) frame.Field {
+		out := make([]any, len(vs))
+		for i, v := range vs {
+			out[i] = v
+		}
+		return frame.Field{Name: name, Type: frame.String, Values: out}
+	}
+	f := frame.Frame{Meta: frame.Meta{Type: frame.Table, Fetched: now}}
+	switch kind {
+	case "subscriptions":
+		f.Fields = []frame.Field{col("id", ids), col("name", names)}
+	case "resource-groups":
+		f.Fields = []frame.Field{col("name", ids)}
+	default:
+		f.Fields = []frame.Field{col("type", ids)}
+	}
+	return f
 }
 
 // Incremental (connect.Incremental): a metrics query always (each bucket
@@ -700,40 +780,6 @@ func logsFrame(resp az.LogResponse, now time.Time) frame.Frame {
 		cols[i] = kql.Column{Name: c.Name, Type: c.Type}
 	}
 	return kql.Frame(cols, resp.Rows, now)
-}
-
-// Choices lists a subscription or resource-group parameter's choices
-// (#39): ARM GET /subscriptions or GET /subscriptions/{id}/resourcegroups,
-// reads the guard allows.
-func (c *Connection) Choices(ctx context.Context, q connect.ChoiceQuery) ([]connect.Choice, error) {
-	if c.c.Discovery == nil {
-		return nil, errors.New("Azure isn't available")
-	}
-	var ns []az.Named
-	var err error
-	switch q.Type {
-	case "subscription":
-		ns, err = c.c.Discovery.Subscriptions(ctx)
-	case "resource-group":
-		if q.Within == "" {
-			return nil, errors.New("a resource-group parameter needs a subscription")
-		}
-		ns, err = c.c.Discovery.ResourceGroups(ctx, q.Within)
-	default:
-		return nil, fmt.Errorf("an azure connection doesn't list %s choices", q.Type)
-	}
-	if err != nil {
-		return nil, err
-	}
-	out := make([]connect.Choice, 0, len(ns))
-	for _, n := range ns {
-		ch := connect.Choice{Value: n.ID}
-		if n.Name != n.ID {
-			ch.Label = n.Name
-		}
-		out = append(out, ch)
-	}
-	return out, nil
 }
 
 var _ connect.CacheFiler = (*Connector)(nil)

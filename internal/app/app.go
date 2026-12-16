@@ -125,6 +125,10 @@ type Model struct {
 	// nameSpan is the header columns the dashboard's name covers (a click
 	// there opens the picker).
 	nameSpan [2]int
+	// paramSpans are the columns of the parameter row each parameter covers
+	// (#241), with its index (a click there opens its choices); the "+n"
+	// for those that don't fit has more set and opens p at the first.
+	paramSpans []paramSpan
 	// rangeTabs are the header columns that take a click to change the
 	// range (#315): each tab, or in the narrow header ◂ and ▸.
 	rangeTabs []rangeTab

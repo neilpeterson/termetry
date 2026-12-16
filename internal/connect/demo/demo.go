@@ -70,40 +70,11 @@ func (c *Connection) source(q connect.Query) connect.Demoer {
 var (
 	_ connect.Connection = (*Connection)(nil)
 	_ connect.Describer  = (*Connection)(nil)
-	_ connect.Chooser    = (*Connection)(nil)
 	_ connect.Reacher    = (*Connection)(nil)
 )
 
 // Reach (connect.Reacher): made-up data, so no host and no sign-in.
 func (c *Connection) Reach() connect.Reach { return connect.Reach{} }
-
-// Subscriptions and ResourceGroups are what demo mode lists for
-// subscription and resource-group parameters: made-up names and
-// placeholder-shaped IDs, never real ones.
-var (
-	Subscriptions = []connect.Choice{
-		{Value: "00000000-0000-0000-0000-000000000001", Label: "demo-production"},
-		{Value: "00000000-0000-0000-0000-000000000002", Label: "demo-staging"},
-		{Value: "00000000-0000-0000-0000-000000000003", Label: "demo-sandbox"},
-	}
-	ResourceGroups = []string{"rg-web", "rg-data", "rg-network", "rg-monitoring"}
-)
-
-// Choices lists demo subscriptions and resource groups (the same groups
-// for every subscription).
-func (c *Connection) Choices(_ context.Context, q connect.ChoiceQuery) ([]connect.Choice, error) {
-	switch q.Type {
-	case "subscription":
-		return append([]connect.Choice(nil), Subscriptions...), nil
-	case "resource-group":
-		out := make([]connect.Choice, len(ResourceGroups))
-		for i, g := range ResourceGroups {
-			out[i] = connect.Choice{Value: g}
-		}
-		return out, nil
-	}
-	return nil, errors.New("demo lists subscriptions and resource groups")
-}
 
 func (c *Connection) Name() string { return Name }
 

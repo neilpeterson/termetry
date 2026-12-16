@@ -318,7 +318,7 @@ func (m *Model) ensureVisible(pos int) {
 	if m.w < MinW || m.h < MinH {
 		return // no panes on screen
 	}
-	rects, _ := m.layout(m.w, m.h-paneTop)
+	rects, _ := m.layout(m.w, m.h-m.paneTop())
 	if pos >= len(rects) {
 		return
 	}
@@ -364,6 +364,11 @@ func (m *Model) mouse(msg tea.MouseMsg) tea.Cmd {
 		msg.X >= m.nameSpan[0] && msg.X < m.nameSpan[1] && m.o.Dashboards != nil {
 		m.openPicker() // the dashboard's name in the header
 		return nil
+	}
+	if msg.Action == tea.MouseActionPress && msg.Button == tea.MouseButtonLeft && msg.Y == paramRowY {
+		if cmd, ok := m.clickParam(msg.X); ok { // the parameter row (#241)
+			return cmd
+		}
 	}
 	// a range tab acts as its key (#315), wherever 1-6 work: not under the
 	// history, export or parameter panels, which take the keys

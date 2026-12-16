@@ -1,4 +1,4 @@
-  termetry  ›  cluster   demo      ? commands                                                                updated 2:07:30 PM     15m   1h   4h   1d   7d   30d
+  termetry  ›  cluster   demo   │  ? commands                                                                updated 2:07:30 PM     15m   1h   4h   1d   7d   30d
 
  ╭─ cluster cpu ───────────────────────╮  ╭─ cluster memory ────────────────────╮  ╭─ pod capacity ──────────────────────╮  ╭─ cluster ───────────────────────────╮
  │                                     │  │                                     │  │                                     │  │                                     │

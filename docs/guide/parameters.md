@@ -12,14 +12,18 @@ parameters:
       - prod
       - staging
   - name: sub
-    type: subscription
-    connection: azure
+    type: query
     default: <subscription-id>
+    query:
+      connection: azure
+      kind: subscriptions
   - name: rg
-    type: resource-group
-    connection: azure
-    subscription: ${sub}
+    type: query
     default: rg-web-${env}
+    query:
+      connection: azure
+      kind: resource-groups
+      subscription: ${sub}
 connections:
   azure:
     type: azure
@@ -42,6 +46,48 @@ panes:
         | where Success == false and AppRoleName == "web-${env}"
         | project TimeGenerated, Name, ResultCode, DurationMs
 ```
+
+## List choices with a query
+
+A `query` parameter gets its choices by running a query, on any connection, the way a pane does. The first text column of the answer is the list. A second text column, if there is one, is shown next to each value, as a subscription's name is.
+
+A parameter can use the ones above it, and its list is fetched again when you change them. This Kubernetes dashboard picks a cluster, then one of that cluster's namespaces:
+
+```yaml
+name: cluster and namespace
+range: 1h
+parameters:
+  - name: cluster
+    type: query
+    default: <cluster>
+    query:
+      connection: prom
+      kind: instant
+      promql: group by (cluster) (kube_node_info)
+  - name: ns
+    type: query
+    default: kube-system
+    query:
+      connection: prom
+      kind: instant
+      promql: group by (namespace) (kube_namespace_status_phase{cluster="${cluster}"})
+connections:
+  prom:
+    type: prometheus
+    url: https://<workspace>.<region>.prometheus.monitor.azure.com
+    auth:
+      type: azure
+panes:
+  - title: CPU by pod in ${ns} (cores)
+    type: line
+    query:
+      connection: prom
+      kind: range
+      promql: sum by (pod) (rate(container_cpu_usage_seconds_total{cluster="${cluster}",namespace="${ns}",container!=""}[5m]))
+      legend: "{{pod}}"
+```
+
+Azure lists subscriptions, resource groups and resource types with the `subscriptions`, `resource-groups` and `resource-types` query kinds (see [Azure](connections/azure.md#lists)). A SQL query such as `SELECT name FROM sys.databases` or a log query that ends in `distinct` works too.
 
 ## Switch connections
 
@@ -79,7 +125,7 @@ The parameter must be a `choice`. termetry checks when it opens the file that ev
 
 ## Use them
 
-Press `p` to pick values. The panes that use them reload.
+Each parameter and its value show in a row under the header (`env: prod   region: eastus2`); a list that failed puts a red `!` after its value. Press `p`, or click a parameter in that row, to pick values. The panes that use them reload.
 
 To open with a value, use `-param`, once for each:
 
@@ -94,17 +140,17 @@ Your picks last until you quit. The file never changes.
 | Key | Meaning |
 |---|---|
 | `name` | Used as `${name}`. Letters, digits and `_`. Required. |
-| `type` | `choice` (a list you write), `text` (anything you type), or `subscription` or `resource-group` (listed from Azure). Required. |
+| `type` | `choice` (a list you write), `text` (anything you type), or `query` (listed by a query). Required. |
 | `choices` | A `choice`'s values. The first is the default. |
+| `query` | A `query`'s query: `connection`, `kind` and the connection's own keys, as in a pane. Required for a `query`. |
 | `default` | The value it opens with. Required, except for a `choice`. |
 | `label` | The name to show. |
-| `subscription` | For a `resource-group`: the subscription to list from, such as `${sub}`. Required. |
-| `connection` | The connection to list from, if not `azure`. |
 
 ## Rules
 
 - `${name}` works in queries, connection settings and pane titles. In a query's `connection`, it must be a `choice`.
 - A parameter can use the ones above it, as `rg` uses `${sub}`, but not the ones below.
-- Values can have letters, digits, `.`, `_`, `(`, `)` and `-`, up to 90 characters. This keeps a value from ever [becoming part of a query](how-it-works/security.md#parameter-values).
+- Values can have letters, digits, `.`, `_`, `(`, `)` and `-`, and `/` between names (`cli/cli`, `Microsoft.Web/sites`), up to 90 characters. This keeps a value from ever [becoming part of a query](how-it-works/security.md#parameter-values). A listed value that breaks the rule isn't offered.
 - Write `$${` for a literal `${`.
-- If Azure's list can't be read, the parameter shows `!`. It keeps its default, and you can type a value.
+- If a list can't be read, the parameter shows `!`. It keeps its default, and you can type a value.
+- Until a value it uses is filled in (a `<placeholder>` default), a list says which parameter to choose first.

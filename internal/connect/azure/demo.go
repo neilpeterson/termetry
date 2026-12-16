@@ -48,6 +48,8 @@ func readDemo(q connect.Query) demoQuery {
 func (*Connector) Demo(q connect.Query, w data.Window, s connect.DemoState) ([]frame.Frame, error) {
 	v := readDemo(q)
 	switch {
+	case isList(v.Kind):
+		return []frame.Frame{demoList(v.Kind, s.Now)}, nil
 	case v.Kind == "resource-graph":
 		return []frame.Frame{inventoryFrame(v, s.Now)}, nil
 	case v.Kind == "activity-log":
@@ -75,6 +77,9 @@ func (*Connector) DemoDescribe(q connect.Query) connect.Description {
 	if v.Kind == "activity-log" {
 		a, _ := decodeQuery(q)
 		return activityDescription(a)
+	}
+	if isList(v.Kind) {
+		return connect.Description{Name: "demo", Caption: strings.ReplaceAll(v.Kind, "-", " "), Snapshot: true}
 	}
 	caption := v.Kind
 	switch {
@@ -117,4 +122,33 @@ func inventoryFrame(v demoQuery, now time.Time) frame.Frame {
 	}
 	f.Meta.Fetched = now
 	return f
+}
+
+// DemoSubscriptions, DemoResourceGroups and DemoResourceTypes are what
+// demo mode lists for the subscriptions, resource-groups and
+// resource-types kinds (#241): made-up names and placeholder-shaped IDs,
+// never real ones. Every subscription has the same groups and types.
+var (
+	DemoSubscriptions = []connect.Choice{
+		{Value: "00000000-0000-0000-0000-000000000001", Label: "demo-production"},
+		{Value: "00000000-0000-0000-0000-000000000002", Label: "demo-staging"},
+		{Value: "00000000-0000-0000-0000-000000000003", Label: "demo-sandbox"},
+	}
+	DemoResourceGroups = []string{"rg-web", "rg-data", "rg-network", "rg-monitoring"}
+	DemoResourceTypes  = []string{"Microsoft.Network/frontDoors", "Microsoft.Sql/servers/databases", "Microsoft.Web/sites"}
+)
+
+// demoList answers a list kind from the demo lists.
+func demoList(kind string, now time.Time) frame.Frame {
+	switch kind {
+	case "subscriptions":
+		var ids, names []string
+		for _, s := range DemoSubscriptions {
+			ids, names = append(ids, s.Value), append(names, s.Label)
+		}
+		return listFrame(kind, ids, names, now)
+	case "resource-groups":
+		return listFrame(kind, DemoResourceGroups, nil, now)
+	}
+	return listFrame(kind, DemoResourceTypes, nil, now)
 }

@@ -13,7 +13,7 @@ import (
 // it only for a breaking change (a key renamed or removed, or its meaning
 // changed), and add the migration from the previous version to migrations.
 // New optional keys don't raise it.
-const Version = 4
+const Version = 5
 
 // migrations[n] turns a version n file into version n+1, on the raw YAML
 // before it's decoded, so a step can read keys the current Go types no
@@ -23,6 +23,7 @@ var migrations = []func(root *yaml.Node) error{
 	migrate1to2,
 	migrate2to3,
 	migrate3to4,
+	migrate4to5,
 }
 
 // fileVersion reads a file's version: its version key, or for a file
@@ -57,6 +58,9 @@ func fileVersion(root *yaml.Node) (int, error) {
 	if len(implicitAzure(root)) > 0 {
 		return 3, nil
 	}
+	if len(azureParams(root)) > 0 {
+		return 4, nil
+	}
 	return Version, nil
 }
 
@@ -74,6 +78,58 @@ func migrate(root *yaml.Node, v int) (bool, error) {
 	}
 	set(root, "version", &yaml.Node{Kind: yaml.ScalarNode, Tag: "!!int", Value: strconv.Itoa(Version)})
 	return true, errors.Join(errs...)
+}
+
+// ---------- 4 → 5 (#241) ----------
+
+// azureParams are version 4's subscription and resource-group parameters,
+// which version 5 writes as query parameters. Frozen here.
+func azureParams(root *yaml.Node) []*yaml.Node {
+	var out []*yaml.Node
+	if ps := get(root, "parameters"); ps != nil && ps.Kind == yaml.SequenceNode {
+		for _, p := range ps.Content {
+			if t := get(p, "type"); p.Kind == yaml.MappingNode && t != nil && (t.Value == "subscription" || t.Value == "resource-group") {
+				out = append(out, p)
+			}
+		}
+	}
+	return out
+}
+
+// migrate4to5 turns each subscription and resource-group parameter into a
+// query parameter (#241): its connection and subscription move into a
+// query of kind subscriptions or resource-groups, in the type's place.
+//
+//	type: resource-group          type: query
+//	connection: azure       →     query:
+//	subscription: ${sub}            connection: azure
+//	                                kind: resource-groups
+//	                                subscription: ${sub}
+func migrate4to5(root *yaml.Node) error {
+	for _, p := range azureParams(root) {
+		t := get(p, "type")
+		kind := map[string]string{"subscription": "subscriptions", "resource-group": "resource-groups"}[t.Value]
+		q := &yaml.Node{Kind: yaml.MappingNode}
+		if c := get(p, "connection"); c != nil {
+			q.Content = append(q.Content, scalar("connection"), c)
+		}
+		q.Content = append(q.Content, scalar("kind"), scalar(kind))
+		if s := get(p, "subscription"); s != nil {
+			q.Content = append(q.Content, scalar("subscription"), s)
+		}
+		var kept []*yaml.Node
+		for i := 0; i+1 < len(p.Content); i += 2 {
+			switch p.Content[i].Value {
+			case "connection", "subscription":
+				continue
+			case "type":
+				t.Value = "query"
+			}
+			kept = append(kept, p.Content[i], p.Content[i+1])
+		}
+		p.Content = append(kept, scalar("query"), q)
+	}
+	return nil
 }
 
 // ---------- 3 → 4 (#240) ----------

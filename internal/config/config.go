@@ -393,6 +393,10 @@ func (d *Dashboard) Clone() *Dashboard {
 		c.Parameters = make([]Parameter, len(d.Parameters))
 		for i, p := range d.Parameters {
 			p.Choices = append([]string(nil), p.Choices...)
+			if p.Query != nil {
+				q := p.Query.Clone()
+				p.Query = &q
+			}
 			c.Parameters[i] = p
 		}
 	}
@@ -494,6 +498,9 @@ func validateAll(d *Dashboard, cat Catalog) []error {
 		return []error{err}
 	}
 	if errs := validate(r, cat); len(errs) > 0 {
+		return errs
+	}
+	if errs := d.queryParamErrors(cat); len(errs) > 0 {
 		return errs
 	}
 	return checkConnectionChoices(d, cat)

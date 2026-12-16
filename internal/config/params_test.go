@@ -45,7 +45,7 @@ func TestParametersParse(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(d.Parameters) != 4 || d.Parameters[2].Subscription != "${sub}" {
+	if len(d.Parameters) != 4 || d.Parameters[2].Query == nil || d.Parameters[2].Query.String("subscription") != "${sub}" {
 		t.Fatalf("parameters %+v", d.Parameters)
 	}
 	// the file form is kept: ${…} is still there to save
@@ -89,7 +89,7 @@ func TestParametersSubstitute(t *testing.T) {
 		t.Fatal(err)
 	}
 	vals := Values(rs)
-	if vals["env"] != "prod" || vals["rg"] != "app-prod" || vals["sub"] != "<subscription-id>" || rs[2].Subscription != "<subscription-id>" {
+	if vals["env"] != "prod" || vals["rg"] != "app-prod" || vals["sub"] != "<subscription-id>" || rs[2].Query.String("subscription") != "<subscription-id>" {
 		t.Errorf("defaults %v", vals)
 	}
 }
@@ -117,12 +117,12 @@ func TestParametersPlaceholder(t *testing.T) {
 func TestParametersValueRule(t *testing.T) {
 	d, _ := parse([]byte(paramsDash), nil)
 	rs, _ := d.ResolveParams(nil)
-	for _, bad := range []string{"", "a'b", "x y", "a|b", `a"`, "a/b", "a;b", "${x}", "a\nb", strings.Repeat("a", 91), "<x>"} {
+	for _, bad := range []string{"", "a'b", "x y", "a|b", `a"`, "/a", "a/", "a//b", "a/../b", "../x", "a/.", "a;b", "${x}", "a\nb", strings.Repeat("a", 91), "<x>"} {
 		if err := rs[3].Check(bad); err == nil {
 			t.Errorf("%q passed the value rule", bad)
 		}
 	}
-	for _, good := range []string{"westus2", "00000000-0000-0000-0000-000000000000", "rg.name_(1)", strings.Repeat("a", 90)} {
+	for _, good := range []string{"westus2", "00000000-0000-0000-0000-000000000000", "rg.name_(1)", strings.Repeat("a", 90), "cli/cli", "Microsoft.Web/sites", "a..b"} {
 		if err := rs[3].Check(good); err != nil {
 			t.Errorf("%q: %v", good, err)
 		}
@@ -140,8 +140,7 @@ func TestParametersErrors(t *testing.T) {
 	cases := []struct{ params, want string }{
 		{"  - {name: a, type: choice}", "choices is required"},
 		{"  - {name: a, type: text}", "default is required for type text"},
-		{"  - {name: a, type: subscription}", "default is required for type subscription"},
-		{"  - {name: a, type: resource-group, default: g}", "subscription is required"},
+		{"  - {name: a, type: subscription}", "default is required for type query"}, // migrated (#241),
 		{"  - {name: a, type: nope, default: x}", `type "nope"`},
 		{"  - {type: text, default: x}", "name is required"},
 		{"  - {name: 1a, type: text, default: x}", `name "1a"`},
@@ -151,8 +150,12 @@ func TestParametersErrors(t *testing.T) {
 		{"  - {name: a, type: choice, choices: [x, y], default: z}", "not one of the choices"},
 		{"  - {name: a, type: choice, choices: [x, x]}", "listed twice"},
 		{"  - {name: a, type: text, default: x, choices: [y]}", "choices is only for type choice"},
-		{"  - {name: a, type: text, default: x, subscription: s}", "subscription is only for type resource-group"},
-		{"  - {name: a, type: text, default: x, connection: azure}", "connection is only for"},
+		{"  - {name: a, type: text, default: x, query: {connection: azure, kind: subscriptions}}", "query is only for type query"},
+		{"  - {name: a, type: query, default: x}", "query is required for type query"},
+		{"  - {name: a, type: query, default: x, query: {kind: subscriptions}}", "query: connection is required"},
+		{"  - {name: a, type: query, default: x, query: {connection: azure}}", "query: kind is required"},
+		{"  - {name: a, type: query, default: x, query: {connection: azure, kind: resource-groups, subscription: \"${b}\"}}\n  - {name: b, type: text, default: x}", "query: subscription: ${b} refers to a later parameter"},
+		{"  - {name: a, type: text, default: x, connection: azure}", "field connection not found"},
 		{"  - {name: a, type: text, default: \"${b}\"}\n  - {name: b, type: text, default: x}", "refers to a later parameter"},
 		{"  - {name: a, type: text, default: \"${zz}\"}", "no parameter named zz"},
 		{"  - {name: a, type: text, default: x, colour: red}", "colour"},

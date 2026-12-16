@@ -22,7 +22,7 @@ internal/config/version.go  the file format's version and the migration chain
 internal/config/watch.go    hot reload (file watching)
 internal/history/           saved versions of a dashboard: undo, redo, history list
 internal/guard/             read-only allowlists (List: rules per connector), the azcore policy and HTTP transport that apply them, audit log
-internal/azure/             credential, the azure allowlist and guarded Azure clients (metrics and metrics:getBatch, logs, Resource Graph, the Activity Log, subscriptions and resource groups)
+internal/azure/             credential, the azure allowlist and guarded Azure clients (metrics and metrics:getBatch, logs, Resource Graph, the Activity Log, subscriptions, resource groups and resource types)
 internal/frame/             Frame, Field, FieldConfig, Meta: the one data shape; the disk cache encoding
 internal/connect/           Connector, Connection, Query, Source, the optional interfaces (see Widgets and data connections), the Table and Count helpers for record sources, Fake for tests
 internal/connect/connecttest/ the conformance test every connector runs, and the guard check every HTTP connector runs (docs/connectors.md)
@@ -164,7 +164,7 @@ type BatchAPI     interface { QueryBatch(ctx, b Batch) (map[string]BatchResult, 
 type LogsAPI      interface { QueryResource(…); QueryWorkspace(ctx, workspaceID, kql string, start, end time.Time) (LogResponse, error) }
 type GraphAPI     interface { Resources(ctx, q GraphQuery) (GraphResponse, error) }        // Resource Graph
 type ActivityAPI  interface { Events(ctx, q ActivityQuery) ([]Event, bool, error) }       // the Activity Log; true: more matched than q.Max
-type DiscoveryAPI interface { Subscriptions(ctx) ([]Named, error); ResourceGroups(ctx, subscription string) ([]Named, error) }
+type DiscoveryAPI interface { Subscriptions(ctx) ([]Named, error); ResourceGroups(ctx, subscription string) ([]Named, error); ResourceTypes(ctx, subscription string) ([]Named, error) }
 ```
 
 Only the azure connector (`internal/connect/azure`) and `cmd/termetry` use these; everything else reads through a connection.
@@ -268,9 +268,6 @@ type Incremental interface { // which queries a live refresh may fetch only the 
 }
 type Batcher interface {     // several queries in one call, a result per query in order (#80); the loader groups by connection and window
     QueryMany(ctx context.Context, qs []Query, w data.Window) []data.Result
-}
-type Chooser interface {     // a parameter's choices (#39); every listing is a read
-    Choices(ctx context.Context, q ChoiceQuery) ([]Choice, error)
 }
 type Reacher interface {     // the hosts it contacts and how it signs in, for termetry check (#365); every connection has it
     Reach() Reach

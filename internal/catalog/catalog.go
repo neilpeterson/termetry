@@ -199,6 +199,14 @@ func querySchema() any {
 	return obj{"anyOf": alts}
 }
 
+// withDescription adds a description to a schema object.
+func withDescription(v any, d string) any {
+	if m, ok := v.(obj); ok {
+		m["description"] = d
+	}
+	return v
+}
+
 func withConnection(v any) any {
 	m, ok := v.(map[string]any)
 	if !ok {
@@ -322,13 +330,12 @@ func Schema() []byte {
 			"parameters": obj{"type": "array", "description": "Values chosen at run time with p or -param, used as ${name} in queries, connection settings and pane titles ($${ is a literal ${). A parameter may use only earlier ones.", "items": obj{
 				"type": "object", "additionalProperties": false, "required": []string{"name", "type"},
 				"properties": obj{
-					"name":         obj{"type": "string", "pattern": "^[A-Za-z_][A-Za-z0-9_]*$"},
-					"type":         enum(config.ParamTypes),
-					"label":        obj{"type": "string", "description": "Shown in the p panel; default the name."},
-					"choices":      obj{"type": "array", "minItems": 1, "items": obj{"type": "string"}, "description": "A choice parameter's values; the first is the default."},
-					"default":      obj{"type": "string", "description": "Required for text, subscription and resource-group. Values are 1-90 letters, digits, . _ ( ) or -."},
-					"subscription": obj{"type": "string", "description": "A resource-group parameter's subscription: an ID or ${sub}."},
-					"connection":   obj{"type": "string", "description": "The connection that lists a subscription or resource-group parameter's choices: an azure connection the dashboard or settings.yaml declares. Required for those types."},
+					"name":    obj{"type": "string", "pattern": "^[A-Za-z_][A-Za-z0-9_]*$"},
+					"type":    enum(config.ParamTypes),
+					"label":   obj{"type": "string", "description": "Shown in the p panel; default the name."},
+					"choices": obj{"type": "array", "minItems": 1, "items": obj{"type": "string"}, "description": "A choice parameter's values; the first is the default."},
+					"default": obj{"type": "string", "description": "Required for text and query. Values are 1-90 letters, digits, . _ ( ) or -, and / between names."},
+					"query":   withDescription(querySchema(), "A query parameter's query (#241): any query a pane could run, on any connection. The first text column of its answer is the choices, and a second their labels. It may use earlier parameters, and is listed again when they change."),
 				},
 			}},
 			"connections": obj{"type": "object", "description": "Named data sources. Every query names one, and none is built in: declare each here or in settings.yaml.", "additionalProperties": conn},

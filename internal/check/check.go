@@ -47,7 +47,9 @@ type Report struct {
 	// first uses them, and where their requests go (#365).
 	Connections []Connection `json:"connections"`
 	Panes       []Pane       `json:"panes"`
-	Status      Status       `json:"status"` // the worst pane's
+	// Params are the query parameters' listings (#241), in file order.
+	Params []Param `json:"parameters,omitempty"`
+	Status Status  `json:"status"` // the worst pane's or listing's
 	// Counts per status.
 	OK, Warnings, Errors int `json:"-"`
 }
@@ -62,6 +64,17 @@ type Connection struct {
 	// one that doesn't say.
 	Hosts  []string `json:"hosts"`
 	SignIn string   `json:"sign_in,omitempty"` // "" = no sign-in
+}
+
+// Param is one query parameter's listing (#241): what the p panel would
+// offer.
+type Param struct {
+	Name    string        `json:"name"`
+	Status  Status        `json:"status"`
+	Choices int           `json:"choices"`
+	Problem string        `json:"problem,omitempty"`
+	Took    time.Duration `json:"-"`
+	Ms      int64         `json:"took_ms"`
 }
 
 // Pane is one pane's outcome.
@@ -103,6 +116,9 @@ type Options struct {
 	// Connections are already open, by name (the default connection).
 	Connections map[string]connect.Connection
 	Timeout     time.Duration // per query; 0 = Timeout
+	// Params are the resolved parameters (their values and queries); each
+	// query parameter's listing is run and reported (#241).
+	Params []config.Resolved
 }
 
 // Run runs every pane's queries in d (parameters already substituted),
@@ -123,7 +139,16 @@ func Run(ctx context.Context, d *config.Dashboard, o Options) Report {
 			r.Panes[i] = pane(ctx, d, i, spec, conns, o)
 		}()
 	}
+	r.Params = params(ctx, conns, o)
 	wg.Wait()
+	for _, p := range r.Params {
+		switch p.Status {
+		case Warn:
+			r.Warnings++
+		case Error:
+			r.Errors++
+		}
+	}
 	for _, p := range r.Panes {
 		switch p.Status {
 		case OK:
@@ -142,6 +167,68 @@ func Run(ctx context.Context, d *config.Dashboard, o Options) Report {
 		r.Status = Error
 	}
 	return r
+}
+
+// params runs each query parameter's listing as the p panel would, one
+// after another (a listing is small), and judges it: an error if it fails
+// or lists nothing usable, a warning if its value isn't in the list.
+func params(ctx context.Context, conns *opener, o Options) []Param {
+	var out []Param
+	for i, r := range o.Params {
+		if r.Query == nil {
+			continue
+		}
+		p := Param{Name: r.Name, Status: OK}
+		q := connect.FromConfig(*r.Query)
+		if wait := waitingOn(o.Params[:i], string(q.Fields)); wait != "" {
+			p.Status, p.Problem = Warn, "not listed: choose "+wait+" first (-param "+wait+"=…)"
+			out = append(out, p)
+			continue
+		}
+		qctx, cancel := context.WithTimeout(ctx, o.Timeout)
+		start := time.Now()
+		fs, err := query(qctx, conns.get(q.Connection), q, o.Window)
+		cancel()
+		p.Took = time.Since(start)
+		p.Ms = p.Took.Milliseconds()
+		var cs []connect.Choice
+		if err == nil {
+			cs, err = connect.Choices(fs)
+		}
+		if err != nil {
+			p.Status, p.Problem = Error, Describe(Query{}, nil, err, 0).Error
+			out = append(out, p)
+			continue
+		}
+		in := false
+		for _, c := range cs {
+			if config.CheckValue(c.Value) == nil {
+				p.Choices++
+				in = in || c.Value == r.Value
+			}
+		}
+		switch {
+		case p.Choices == 0 && len(cs) > 0:
+			p.Status, p.Problem = Error, "no value it listed passes the value rule (letters, digits, . _ ( ) - and / between names)"
+		case p.Choices == 0:
+			p.Status, p.Problem = Warn, "lists no choices"
+		case !in && config.CheckValue(r.Value) == nil:
+			p.Status, p.Problem = Warn, fmt.Sprintf("%s isn't in the list", r.Value)
+		}
+		out = append(out, p)
+	}
+	return out
+}
+
+// waitingOn is the earlier parameter whose value is still a <placeholder>
+// and appears in fields, or "".
+func waitingOn(earlier []config.Resolved, fields string) string {
+	for _, r := range earlier {
+		if r.Value != "" && config.CheckValue(r.Value) != nil && config.InFields(fields, r.Value) {
+			return r.Name
+		}
+	}
+	return ""
 }
 
 // pane runs one pane's queries and judges the result as the pane would.

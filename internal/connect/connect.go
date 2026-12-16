@@ -294,19 +294,40 @@ type Choice struct {
 	Label string `json:"label,omitempty"` // "" = the value
 }
 
-// ChoiceQuery asks a connection for a discovered parameter's choices: its
-// type, and the value the listing is within, if the type has one (azure:
-// a resource-group lists within a subscription). The connector gives both
-// their meaning (#268).
-type ChoiceQuery struct {
-	Type   string
-	Within string
-}
-
-// Chooser is a connection that lists a parameter's choices (#39). Every
-// listing is a read.
-type Chooser interface {
-	Choices(ctx context.Context, q ChoiceQuery) ([]Choice, error)
+// Choices reads a query parameter's choices from a query's frames (#241):
+// the first text field holds the values, and a second text field, if any,
+// their labels. Rows without a value, and repeats, are skipped; the order
+// is the query's.
+func Choices(frames []frame.Frame) ([]Choice, error) {
+	for _, f := range frames {
+		var text []frame.Field
+		for _, fl := range f.Fields {
+			if fl.Type == frame.String {
+				text = append(text, fl)
+			}
+		}
+		if len(text) == 0 {
+			continue
+		}
+		seen := map[string]bool{}
+		var out []Choice
+		for i, v := range text[0].Values {
+			s, _ := v.(string)
+			if s == "" || seen[s] {
+				continue
+			}
+			seen[s] = true
+			c := Choice{Value: s}
+			if len(text) > 1 && i < len(text[1].Values) {
+				if l, _ := text[1].Values[i].(string); l != s {
+					c.Label = l
+				}
+			}
+			out = append(out, c)
+		}
+		return out, nil
+	}
+	return nil, errors.New("the query returned no text column to list choices from")
 }
 
 // Open opens d's connection name with the connector of its type. One that

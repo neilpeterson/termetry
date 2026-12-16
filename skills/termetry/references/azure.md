@@ -117,14 +117,18 @@ parameters:
       - prod
       - staging
   - name: sub
-    type: subscription
-    connection: azure
+    type: query
     default: <subscription-id>
+    query:
+      connection: azure
+      kind: subscriptions
   - name: rg
-    type: resource-group
-    connection: azure
-    subscription: ${sub}
+    type: query
     default: rg-web-${env}
+    query:
+      connection: azure
+      kind: resource-groups
+      subscription: ${sub}
 connections:
   azure:
     type: azure
@@ -164,6 +168,7 @@ panes:
       kql: AppRequests | summarize p95_ms = percentile(DurationMs, 95) by OperationName | sort by p95_ms desc
 ```
 
-- `type`: `choice` (its first choice is the default), `text`, `subscription` or `resource-group` (both listed from Azure; `default` and `connection`, a declared azure connection, required).
-- A parameter may use earlier parameters, not later ones. `$${` is a literal `${`.
-- Values are 1 to 90 letters, digits, `.`, `_`, `(`, `)` or `-`, so a value can never inject KQL.
+- `type`: `choice` (its first choice is the default), `text`, or `query` (`default` and `query` required).
+- A `query` parameter's `query` is any query a pane could run, on any declared connection: its answer's first text column is the choices, a second text column their labels. The azure list kinds: `kind: subscriptions` (columns `id`, `name`), `kind: resource-groups` and `kind: resource-types` (each needs `subscription`; columns `name` and `type`). A `logs` query ending in `| distinct Col` works too. Version 4's `type: subscription` and `type: resource-group` are migrated to these.
+- A parameter may use earlier parameters, not later ones; a query parameter's list is fetched again when they change. `$${` is a literal `${`.
+- Values are 1 to 90 letters, digits, `.`, `_`, `(`, `)` or `-`, and `/` between names (`Microsoft.Web/sites`), so a value can never inject KQL. Listed values that break the rule are dropped.

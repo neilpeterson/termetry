@@ -105,6 +105,48 @@ panes:
 
 Classic Application Insights isn't supported; it must be workspace-based.
 
+## Lists
+
+Three more kinds list what's in Azure, as a table. They're mostly for [parameters](../parameters.md#list-choices-with-a-query) to pick from:
+
+| Kind | Lists | Columns |
+|---|---|---|
+| `subscriptions` | The subscriptions you can read | `id`, `name` |
+| `resource-groups` | A subscription's resource groups (needs `subscription`) | `name` |
+| `resource-types` | The types of a subscription's resources (needs `subscription`) | `type` |
+
+```yaml
+name: resource types
+parameters:
+  - name: sub
+    type: query
+    default: <subscription-id>
+    query:
+      connection: azure
+      kind: subscriptions
+  - name: rtype
+    type: query
+    default: Microsoft.Web/sites
+    query:
+      connection: azure
+      kind: resource-types
+      subscription: ${sub}
+connections:
+  azure:
+    type: azure
+    workspace: <workspace-id>
+panes:
+  - title: ${rtype} diagnostics by resource
+    type: bar
+    query:
+      connection: azure
+      kind: logs
+      kql: |
+        AzureDiagnostics
+        | where SubscriptionId =~ "${sub}" and ResourceType =~ "${rtype}"
+        | summarize events = count() by Resource
+```
+
 ## A whole workspace
 
 Use `workspace` to query across resources. KQL that names other workspaces, such as `workspace("…").AzureDiagnostics`, works too:

@@ -1,6 +1,7 @@
 package config
 
 import (
+	"encoding/json"
 	"errors"
 	"fmt"
 	"maps"
@@ -19,33 +20,34 @@ type Parameter struct {
 	// Choices are a choice parameter's values; the first is its default.
 	Choices []string `yaml:"choices,omitempty" json:"choices,omitempty"`
 	Default string   `yaml:"default,omitempty" json:"default,omitempty"`
-	// Subscription is the subscription a resource-group parameter lists
-	// the groups of (usually ${sub}).
-	Subscription string `yaml:"subscription,omitempty" json:"subscription,omitempty"`
-	// Connection lists a discovered parameter's choices ("" = azure).
-	Connection string `yaml:"connection,omitempty" json:"connection,omitempty"`
+	// Query lists a query parameter's choices (#241): an ordinary query on
+	// any connection, whose first text column is the values and second, if
+	// any, their labels. It may use earlier parameters.
+	Query *Query `yaml:"query,omitempty" json:"query,omitempty"`
 }
 
 // Parameter types.
 const (
-	ParamChoice        = "choice"
-	ParamText          = "text"
-	ParamSubscription  = "subscription"
-	ParamResourceGroup = "resource-group"
+	ParamChoice = "choice"
+	ParamText   = "text"
+	ParamQuery  = "query"
 )
 
 // ParamTypes are the parameter types.
-var ParamTypes = []string{ParamChoice, ParamText, ParamSubscription, ParamResourceGroup}
+var ParamTypes = []string{ParamChoice, ParamText, ParamQuery}
 
-// Discovered reports whether the parameter's choices are listed by its
-// connection (subscription, resource-group).
-func (p Parameter) Discovered() bool {
-	return p.Type == ParamSubscription || p.Type == ParamResourceGroup
+// Discovered reports whether the parameter's choices are listed by a
+// query.
+func (p Parameter) Discovered() bool { return p.Type == ParamQuery }
+
+// ConnectionName is the connection a query parameter lists its choices
+// from.
+func (p Parameter) ConnectionName() string {
+	if p.Query == nil {
+		return ""
+	}
+	return p.Query.Connection
 }
-
-// ConnectionName is the connection that lists a discovered parameter's
-// choices.
-func (p Parameter) ConnectionName() string { return p.Connection }
 
 // Title is what the header and the p panel call the parameter: its label,
 // else its name.
@@ -56,9 +58,10 @@ func (p Parameter) Title() string {
 	return p.Name
 }
 
-// valueRE is the value rule: subscription GUIDs and Azure names only, so no
-// value can become KQL or path text.
-var valueRE = regexp.MustCompile(`^[A-Za-z0-9._()\-]{1,90}$`)
+// valueRE is the value rule: names, IDs, and paths of them (owner/repo,
+// Microsoft.Web/sites), so no value can close a quoted string or become
+// query syntax. A / only joins two parts; no part is . or .. (#241).
+var valueRE = regexp.MustCompile(`^[A-Za-z0-9._()\-]+(/[A-Za-z0-9._()\-]+)*$`)
 
 // wholePlaceholderRE is a value that is all <placeholder>: a default still
 // to be filled in, which keeps the panes that use it from fetching.
@@ -69,8 +72,14 @@ var nameRE = regexp.MustCompile(`^[A-Za-z_][A-Za-z0-9_]*$`)
 
 // CheckValue checks a parameter value against the value rule.
 func CheckValue(v string) error {
-	if !valueRE.MatchString(v) {
-		return fmt.Errorf("value %q: use 1 to 90 letters, digits, . _ ( ) or -", v)
+	bad := len(v) > 90 || !valueRE.MatchString(v)
+	if !bad && strings.Contains(v, "/") {
+		for _, part := range strings.Split(v, "/") {
+			bad = bad || part == "." || part == ".."
+		}
+	}
+	if bad {
+		return fmt.Errorf("value %q: use 1 to 90 letters, digits, . _ ( ) - or / (between names)", v)
 	}
 	return nil
 }
@@ -203,6 +212,79 @@ func anyRefs(v any) []string {
 	return nil
 }
 
+// anyStrings lists every string inside v.
+func anyStrings(v any) []string {
+	switch x := v.(type) {
+	case string:
+		return []string{x}
+	case []any:
+		var out []string
+		for _, e := range x {
+			out = append(out, anyStrings(e)...)
+		}
+		return out
+	case map[string]any:
+		var out []string
+		for _, e := range x {
+			out = append(out, anyStrings(e)...)
+		}
+		return out
+	}
+	return nil
+}
+
+// InFields reports whether a query's JSON fields contain v, as written or
+// as JSON writes it (< as \u003c).
+func InFields(fields, v string) bool {
+	b, _ := json.Marshal(v)
+	return strings.Contains(fields, v) || strings.Contains(fields, string(b[1:len(b)-1]))
+}
+
+// substituteQuery returns a copy of q with vals substituted into its
+// connection and fields.
+func substituteQuery(q Query, vals map[string]string) (Query, error) {
+	c := q.Clone()
+	v, err := substitute(c.Connection, vals)
+	if err != nil {
+		return c, fmt.Errorf("connection: %w", err)
+	}
+	c.Connection = v
+	for k := range c.Params {
+		v, err := substituteAny(c.Params[k].Value, vals)
+		if err != nil {
+			return c, fmt.Errorf("%s: %w", c.Params[k].Key, err)
+		}
+		c.Params[k].Value = v
+	}
+	return c, nil
+}
+
+// queryParamErrors checks each query parameter's query (with the defaults
+// substituted): its connection is declared and the query is valid on it.
+func (d *Dashboard) queryParamErrors(cat Catalog) []error {
+	rs, err := d.ResolveParams(nil)
+	if err != nil {
+		return []error{err}
+	}
+	var errs []error
+	for i, r := range rs {
+		if r.Query == nil {
+			continue
+		}
+		at := fmt.Sprintf("parameters[%d] (%s): query: ", i+1, r.Name)
+		c, ok := d.Connection(r.Query.Connection)
+		switch {
+		case !ok:
+			errs = append(errs, fmt.Errorf(at+"no connection named %q (declare it under connections)", r.Query.Connection))
+		case cat != nil:
+			if err := cat.CheckQuery(c, *r.Query); err != nil {
+				errs = append(errs, fmt.Errorf(at+"%v", err))
+			}
+		}
+	}
+	return errs
+}
+
 // Resolved is a parameter with ${…} in its own keys filled in from the
 // parameters before it, and its current value.
 type Resolved struct {
@@ -269,14 +351,25 @@ func checkParameters(ps []Parameter) []error {
 		if p.Type != ParamChoice && len(p.Choices) > 0 {
 			pe("choices is only for type choice")
 		}
-		if p.Type != ParamResourceGroup && p.Subscription != "" {
-			pe("subscription is only for type resource-group")
+		if p.Type != ParamQuery && p.Query != nil {
+			pe("query is only for type query")
 		}
-		if !p.Discovered() && p.Connection != "" {
-			pe("connection is only for types subscription and resource-group")
-		}
-		if p.Discovered() && p.Connection == "" {
-			pe("connection is required for type %s: the azure connection that lists its choices", p.Type)
+		if p.Type == ParamQuery {
+			switch {
+			case p.Query == nil:
+				pe("query is required for type query: a query whose first text column lists the choices")
+			case p.Query.Connection == "":
+				pe("query: connection is required: the connection that lists the choices")
+			case p.Query.Kind == "":
+				pe("query: kind is required")
+			default:
+				sub("query: connection", p.Query.Connection)
+				for _, prm := range p.Query.Params {
+					for _, s := range anyStrings(prm.Value) {
+						sub("query: "+prm.Key, s)
+					}
+				}
+			}
 		}
 		val := ""
 		switch p.Type {
@@ -306,7 +399,7 @@ func checkParameters(ps []Parameter) []error {
 				}
 				val = d
 			}
-		case ParamText, ParamSubscription, ParamResourceGroup:
+		case ParamText, ParamQuery:
 			if p.Default == "" {
 				pe("default is required for type %s", p.Type)
 				break
@@ -314,15 +407,6 @@ func checkParameters(ps []Parameter) []error {
 			val = sub("default", p.Default)
 			if err := checkDefault(val); err != nil && val != "" {
 				pe("default: %v", err)
-			}
-			if p.Type == ParamResourceGroup {
-				if p.Subscription == "" {
-					pe("subscription is required for type resource-group (a subscription ID, or ${sub})")
-				} else if s := sub("subscription", p.Subscription); s != "" {
-					if err := checkDefault(s); err != nil {
-						pe("subscription: %v", err)
-					}
-				}
 			}
 		}
 		if p.Label != "" {
@@ -365,10 +449,17 @@ func (d *Dashboard) ResolveParams(sel map[string]string) ([]Resolved, error) {
 			}
 			r.Choices = append(r.Choices, c)
 		}
-		for _, f := range []*string{&r.Default, &r.Subscription, &r.Label} {
+		for _, f := range []*string{&r.Default, &r.Label} {
 			if *f, err = substitute(*f, vals); err != nil {
 				return nil, fmt.Errorf("parameter %s: %w", p.Name, err)
 			}
+		}
+		if p.Query != nil {
+			q, err := substituteQuery(*p.Query, vals)
+			if err != nil {
+				return nil, fmt.Errorf("parameter %s: query %w", p.Name, err)
+			}
+			r.Query = &q
 		}
 		if r.Default == "" && len(r.Choices) > 0 {
 			r.Default = r.Choices[0]
@@ -584,9 +675,19 @@ func (d *Dashboard) Uses(name string) bool {
 		if p.Name == name {
 			continue
 		}
-		for _, s := range append([]string{p.Default, p.Subscription, p.Label}, p.Choices...) {
+		for _, s := range append([]string{p.Default, p.Label}, p.Choices...) {
 			if has(refs(s)) {
 				return true
+			}
+		}
+		if q := p.Query; q != nil {
+			if has(refs(q.Connection)) {
+				return true
+			}
+			for _, prm := range q.Params {
+				if has(anyRefs(prm.Value)) {
+					return true
+				}
 			}
 		}
 	}

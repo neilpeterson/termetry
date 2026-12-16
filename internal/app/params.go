@@ -33,10 +33,13 @@ type paramState struct {
 
 // choiceList is a discovered parameter's listed choices.
 type choiceList struct {
-	key     string // what was listed (type and subscription)
+	key     string // what was listed: the resolved query
 	items   []connect.Choice
 	err     error
 	loading bool
+	// waiting: not listed yet, because an earlier parameter it uses is
+	// still a <placeholder> (err says which); not a failure, so no !.
+	waiting bool
 }
 
 // choicesMsg delivers a parameter's listed choices.
@@ -98,43 +101,55 @@ func (m *Model) setParam(name, v string) tea.Cmd {
 	return tea.Batch(m.load(), m.listChoices())
 }
 
-// listChoices lists the choices of every discovered parameter whose
-// listing changed (a new subscription for a resource-group) or never ran.
+// listChoices lists the choices of every query parameter whose query
+// changed (an earlier parameter it uses was changed) or never ran (#241):
+// its query runs on its connection like a pane's, for the window on
+// screen, and connect.Choices reads the frames.
 func (m *Model) listChoices() tea.Cmd {
 	if m.choices == nil {
 		m.choices = map[string]choiceList{}
 	}
 	var cmds []tea.Cmd
-	for _, p := range m.params {
-		if !p.Discovered() {
+	for i, p := range m.params {
+		if !p.Discovered() || p.Query == nil {
 			continue
 		}
-		q := connect.ChoiceQuery{Type: p.Type, Within: p.Subscription}
-		key := q.Type + "\x00" + q.Within
+		q := connect.FromConfig(*p.Query)
+		key := q.Connection + "\x00" + string(q.Fields)
 		if c, ok := m.choices[p.Name]; ok && c.key == key {
 			continue
 		}
-		if p.Type == config.ParamResourceGroup && config.CheckValue(p.Subscription) != nil {
-			// a <subscription-id> still to fill in: nothing to list yet
-			m.choices[p.Name] = choiceList{key: key, err: fmt.Errorf("choose a subscription first")}
+		if wait := waitingOn(m.params[:i], string(q.Fields)); wait != "" {
+			// an earlier <placeholder> still to fill in: nothing to list yet
+			m.choices[p.Name] = choiceList{key: key, err: fmt.Errorf("choose %s first", wait), waiting: true}
 			continue
 		}
-		conn := m.connection(m.res, p.ConnectionName())
-		ch, ok := conn.(connect.Chooser)
-		if !ok {
-			m.choices[p.Name] = choiceList{key: key, err: fmt.Errorf("connection %s can't list %s choices", p.ConnectionName(), p.Type)}
-			continue
-		}
+		conn := m.connection(m.res, q.Connection)
 		m.choices[p.Name] = choiceList{key: key, loading: true}
-		name := p.Name
+		name, w := p.Name, m.Window()
 		cmds = append(cmds, func() tea.Msg {
 			ctx, cancel := context.WithTimeout(context.Background(), choicesTimeout)
 			defer cancel()
-			items, err := ch.Choices(ctx, q)
+			frames, err := conn.Query(ctx, q, w)
+			var items []connect.Choice
+			if err == nil {
+				items, err = connect.Choices(frames)
+			}
 			return choicesMsg{name: name, key: key, items: items, err: err}
 		})
 	}
 	return tea.Batch(cmds...)
+}
+
+// waitingOn is the earlier parameter whose value is still a <placeholder>
+// and appears in fields, or "".
+func waitingOn(earlier []config.Resolved, fields string) string {
+	for _, r := range earlier {
+		if r.Value != "" && config.CheckValue(r.Value) != nil && config.InFields(fields, r.Value) {
+			return r.Title()
+		}
+	}
+	return ""
 }
 
 func (m *Model) onChoices(msg choicesMsg) {
@@ -155,7 +170,7 @@ func (m *Model) onChoices(msg choicesMsg) {
 // row show !).
 func (m *Model) failed(name string) bool {
 	c, ok := m.choices[name]
-	return ok && c.err != nil
+	return ok && c.err != nil && !c.waiting
 }
 
 // options are the choices offered for parameter r: its own for a choice
@@ -211,6 +226,41 @@ func (m *Model) openParams() tea.Cmd {
 	return m.listChoices()
 }
 
+// pickParam opens parameter i's choices in the p fly-out, the cursor on
+// its value.
+func (m *Model) pickParam(i int) {
+	pp := &m.pp
+	r := m.params[i]
+	pp.open, pp.idx = true, i
+	pp.picking, pp.filter, pp.err, pp.cur = true, "", "", 0
+	for j, c := range m.filtered(r) {
+		if c.Value == r.Value {
+			pp.cur = j
+		}
+	}
+	if r.Type == config.ParamText {
+		pp.filter = r.Value
+	}
+}
+
+// clickParam opens the choices of the parameter at column x of the
+// parameter row (#241), or p at the first hidden one for "+n"; false
+// when there's none.
+func (m *Model) clickParam(x int) (tea.Cmd, bool) {
+	for _, s := range m.paramSpans {
+		if x >= s.from && x < s.to && s.idx < len(m.params) {
+			cmd := m.listChoices()
+			if s.more {
+				m.pp.open, m.pp.idx, m.pp.picking = true, s.idx, false
+			} else {
+				m.pickParam(s.idx)
+			}
+			return cmd, true
+		}
+	}
+	return nil, false
+}
+
 // paramKey handles keys while the p fly-out is open.
 func (m *Model) paramKey(msg tea.KeyMsg) tea.Cmd {
 	k := msg.String()
@@ -230,15 +280,7 @@ func (m *Model) paramKey(msg tea.KeyMsg) tea.Cmd {
 		case "down", "j":
 			pp.idx = min(len(m.params)-1, pp.idx+1)
 		case "enter", "right", "l":
-			pp.picking, pp.filter, pp.err, pp.cur = true, "", "", 0
-			for i, c := range m.filtered(r) {
-				if c.Value == r.Value {
-					pp.cur = i
-				}
-			}
-			if r.Type == config.ParamText {
-				pp.filter = r.Value
-			}
+			m.pickParam(pp.idx)
 		}
 		return nil
 	}
@@ -284,75 +326,141 @@ func (m *Model) paramKey(msg tea.KeyMsg) tea.Cmd {
 	return nil
 }
 
-// ---------- header chips ----------
+// ---------- the parameter row ----------
 
-// chips draws each parameter as a chip ("env prod"), right-aligned to end
-// at right and starting no further left than left; parameters that don't
-// fit are clipped first (the last ones go, with an ellipsis). It returns
-// where the chips start (right when none are drawn).
-func (m *Model) chips(c *render.Canvas, left, right int) int {
-	if len(m.params) == 0 || right-left < 6 {
-		return right
-	}
-	type chip struct{ name, val, mark string }
-	var cs []chip
-	for _, p := range m.params {
-		ch := chip{name: p.Name, val: p.Value}
-		if m.failed(p.Name) {
-			ch.mark = " !"
+// paramValue is a value's color in the parameter row: a little brighter
+// than its name, but not the bright bold of pane titles (#241).
+var paramValue = render.Lerp(render.Dim, render.Title, 0.45)
+
+// paramSpan is a parameter's columns in the parameter row.
+type paramSpan struct {
+	from, to, idx int
+	more          bool // the "+n" for parameters that didn't fit
+}
+
+// shownValue is what the parameter row shows for a parameter: its value's
+// label when its list gave one, else the value.
+func (m *Model) shownValue(r config.Resolved) string {
+	for _, it := range m.choices[r.Name].items {
+		if it.Value == r.Value && it.Label != "" {
+			return it.Label
 		}
-		cs = append(cs, ch)
 	}
-	width := func(ch chip) int {
-		return render.Width(ch.name) + 1 + render.Width(ch.val) + render.Width(ch.mark) + 2
+	return r.Value
+}
+
+// paramRow draws every parameter on row y as dim name and bright value
+// (#241), from left to right. Those that don't fit are left off
+// the end and counted ("+2"), which carries the ! of a hidden one whose
+// list failed.
+func (m *Model) paramRow(c *render.Canvas, y, left, right int) {
+	m.paramSpans = nil
+	if len(m.params) == 0 || right-left < 3 {
+		return
 	}
-	room := right - left
-	n, total := 0, 0
-	for _, ch := range cs {
-		w := width(ch) + 1
-		if total+w > room {
+	const gap = 3
+	type item struct {
+		name, val string
+		bad       bool
+	}
+	its := make([]item, len(m.params))
+	for i, p := range m.params {
+		its[i] = item{p.Name, m.shownValue(p), m.failed(p.Name)}
+	}
+	width := func(it item) int {
+		n := render.Width(it.name) + 2 + render.Width(it.val) // "name: value"
+		if it.bad {
+			n++
+		}
+		return n
+	}
+	more := func(n int) (string, bool) { // the tag for its[n:]
+		bad := false
+		for _, it := range its[n:] {
+			bad = bad || it.bad
+		}
+		return fmt.Sprintf("+%d", len(its)-n), bad
+	}
+	// Long values are shortened with … (to no fewer than minVal columns)
+	// before any parameter is left off.
+	const minVal = 12
+	full := make([]string, len(its))
+	for i, it := range its {
+		full[i] = it.val
+	}
+	total := func() int {
+		x := left
+		for i, it := range its {
+			if i > 0 {
+				x += gap
+			}
+			x += width(it)
+		}
+		return x
+	}
+	for total() > right {
+		longest := -1
+		for i, it := range its {
+			if w := render.Width(it.val); w > minVal && (longest < 0 || w > render.Width(its[longest].val)) {
+				longest = i
+			}
+		}
+		if longest < 0 {
 			break
 		}
-		total += w
-		n++
+		its[longest].val = render.Clip(full[longest], render.Width(its[longest].val)-1)
 	}
-	more := ""
-	if n < len(cs) {
-		more = "…"
-		for n > 0 && total+2 > room {
-			n--
-			total -= width(cs[n]) + 1
+	n := len(its)
+	for ; n > 0; n-- {
+		x := left
+		for i, it := range its[:n] {
+			if i > 0 {
+				x += gap
+			}
+			x += width(it)
 		}
-		total += 2
-	}
-	if n == 0 && more == "" {
-		return right
-	}
-	x := right - total
-	start := x
-	bg := render.Lerp(c.UI.Bg, m.baseTheme().G[1], 0.28)
-	for _, ch := range cs[:n] {
-		w := width(ch)
-		for i := range w {
-			c.Paint(x+i, 0, bg)
+		if n < len(its) {
+			tag, bad := more(n)
+			x += gap + render.Width(tag)
+			if bad {
+				x++
+			}
 		}
-		tx := c.Text(x+1, 0, ch.name, render.Dim, false)
-		tx = c.Text(tx+1, 0, ch.val, render.Title, true)
-		if ch.mark != "" {
-			c.Text(tx, 0, ch.mark, render.Accent, true)
+		if x <= right {
+			break
 		}
-		x += w + 1
 	}
-	if more != "" {
-		c.Text(x, 0, more, render.Dim, false)
+	x := left
+	for i, it := range its[:n] {
+		if i > 0 {
+			x += gap
+		}
+		from := x
+		x = c.Text(x, y, it.name+":", render.Dim, false)
+		x = c.Text(x+1, y, it.val, paramValue, false)
+		if it.bad {
+			x = c.Text(x, y, "!", render.Accent, true)
+		}
+		m.paramSpans = append(m.paramSpans, paramSpan{from: from, to: x, idx: i})
 	}
-	return start
+	if n < len(its) {
+		if n > 0 {
+			x += gap
+		}
+		tag, bad := more(n)
+		from := x
+		x = c.Text(x, y, tag, render.Dim, false)
+		if bad {
+			x = c.Text(x, y, "!", render.Accent, true)
+		}
+		m.paramSpans = append(m.paramSpans, paramSpan{from: from, to: x, idx: n, more: true})
+	}
 }
 
 // ---------- the p fly-out ----------
 
 // paramsW is the fly-out's width.
-const paramsW = 44
+const paramsW = 49
 
 // drawParams renders the p fly-out on the right, under the header.
 func (m *Model) drawParams(c *render.Canvas, top int) render.Rect {
@@ -360,7 +468,9 @@ func (m *Model) drawParams(c *render.Canvas, top int) render.Rect {
 		m.pp.rect = render.Rect{}
 		return m.pp.rect
 	}
-	r := render.Rect{X: m.w - paramsW, Y: top, W: paramsW, H: m.h - top}
+	// a card that stops a cell short of the screen's right and bottom
+	// edges, so a terminal's window padding never widens it there
+	r := render.Rect{X: m.w - paramsW, Y: top, W: paramsW - 1, H: m.h - top - 1}
 	m.pp.rect = r
 	for y := r.Y; y < r.Y+r.H; y++ {
 		for x := r.X; x < r.X+r.W; x++ {
@@ -368,6 +478,10 @@ func (m *Model) drawParams(c *render.Canvas, top int) render.Rect {
 			c.Paint(x, y, c.UI.TipBg)
 		}
 	}
+	// the frame sits two cells in from the sides and a row in from the top
+	// and bottom: about the same space on every side, since a row is about
+	// twice as tall as a cell is wide (#241)
+	r = render.Rect{X: r.X + 2, Y: r.Y + 1, W: r.W - 4, H: r.H - 2}
 	g := m.baseTheme().G
 	c.Frame(r, render.Lerp(c.UI.Border, g[1], 0.7))
 	tx := c.Text(r.X+2, r.Y, " ", render.Title, false)
@@ -395,7 +509,7 @@ func (m *Model) drawParams(c *render.Canvas, top int) render.Rect {
 				name += " !"
 			}
 			c.Text(r.X+3, y, render.Clip(name, inner/2), render.Dim, false)
-			c.RightText(r.X+r.W-3, y, render.Clip(p.Value, inner-render.Width(render.Clip(name, inner/2))-2), render.Title, true)
+			c.RightText(r.X+r.W-3, y, render.Clip(m.shownValue(p), inner-render.Width(render.Clip(name, inner/2))-2), render.Title, true)
 		}
 	} else {
 		p := m.params[m.pp.idx]
@@ -412,6 +526,10 @@ func (m *Model) drawParams(c *render.Canvas, top int) render.Rect {
 		case p.Discovered() && cl.loading:
 			c.Text(r.X+3, y, "loading…", render.Dim, false)
 			y += 2
+		case p.Discovered() && cl.waiting:
+			c.Text(r.X+3, y, render.Clip(cl.err.Error(), inner), render.Dim, false)
+			c.Text(r.X+3, y+1, render.Clip("or type a value", inner), render.Dim, false)
+			y += 3
 		case p.Discovered() && cl.err != nil:
 			c.Text(r.X+3, y, render.Clip("! "+cl.err.Error(), inner), render.Accent, false)
 			c.Text(r.X+3, y+1, render.Clip("the default still works; type a value", inner), render.Dim, false)
@@ -445,7 +563,7 @@ func (m *Model) drawParams(c *render.Canvas, top int) render.Rect {
 		}
 	}
 	c.Text(r.X+3, r.Y+r.H-2, render.Clip(footer, inner), render.Dim, false)
-	return r
+	return m.pp.rect
 }
 
 // paramHints are the header hints while the fly-out is open.

@@ -77,6 +77,11 @@ func checkCommand(args []string, stdout, stderr io.Writer) int {
 		fail(stderr, err)
 		return 1
 	}
+	rs, err := d.ResolveParams(sel)
+	if err != nil {
+		fail(stderr, err)
+		return 1
+	}
 	r := *rng
 	if r == "" {
 		r = d.Range
@@ -84,7 +89,7 @@ func checkCommand(args []string, stdout, stderr io.Writer) int {
 	w := data.PresetWindow(data.Presets[data.PresetIndex(r)].Label, checkNow())
 	cs := catalog.Connectors()
 	rep := check.Run(context.Background(), res, check.Options{
-		File: filepath.Base(path), Window: w, Connectors: cs, Connections: checkConns(cs),
+		File: filepath.Base(path), Window: w, Connectors: cs, Connections: checkConns(cs), Params: rs,
 	})
 	if *asJSON {
 		enc := json.NewEncoder(stdout)
@@ -129,6 +134,22 @@ func printReport(w io.Writer, r check.Report) {
 			lead = strings.Repeat(" ", len(lead))
 		}
 		fmt.Fprintf(w, "%s%s %s\n", st.dim(lead), safe(c.Name), st.dim("("+reach(c)+")"))
+	}
+	for _, p := range r.Params {
+		what := plural(p.Choices, "choice", "choices")
+		if p.Took > 0 {
+			what += " · " + seconds(p.Took)
+		}
+		if p.Status == check.Error {
+			what = safe(p.Problem)
+		}
+		status := string(p.Status)
+		name := clip("${"+safe(p.Name)+"}", 28)
+		fmt.Fprintf(w, "%s    %s %s %s\n", st.status(status, fmt.Sprintf("%-5s", status)),
+			st.bold(name)+strings.Repeat(" ", max(0, 28-width(name))), fmt.Sprintf("%-8s", "param"), st.dim(what))
+		if p.Status == check.Warn {
+			fmt.Fprintf(w, "         %s\n", st.status(status, safe(p.Problem)))
+		}
 	}
 	for _, p := range r.Panes {
 		title := safe(p.Title)

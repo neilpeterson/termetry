@@ -26,6 +26,7 @@ type Named struct {
 const (
 	subscriptionsAPI  = "2022-12-01"
 	resourceGroupsAPI = "2021-04-01"
+	resourcesAPI      = "2021-04-01"
 )
 
 // maxPages bounds a list's paging (each page holds up to 1000 entries).
@@ -78,6 +79,28 @@ func (l *armLister) ResourceGroups(ctx context.Context, sub string) ([]Named, er
 		name, _ := raw["name"].(string)
 		if name != "" {
 			out = append(out, Named{ID: name, Name: name})
+		}
+	})
+	if err != nil {
+		return nil, err
+	}
+	sort.SliceStable(out, func(i, j int) bool { return strings.ToLower(out[i].Name) < strings.ToLower(out[j].Name) })
+	return out, nil
+}
+
+// ResourceTypes lists the types of a subscription's resources, such as
+// Microsoft.Web/sites, each once.
+func (l *armLister) ResourceTypes(ctx context.Context, sub string) ([]Named, error) {
+	if !subRE.MatchString(sub) {
+		return nil, fmt.Errorf("%q isn't a subscription ID", sub)
+	}
+	seen := map[string]bool{}
+	var out []Named
+	err := l.list(ctx, "/subscriptions/"+url.PathEscape(sub)+"/resources", resourcesAPI, func(raw map[string]any) {
+		t, _ := raw["type"].(string)
+		if t != "" && !seen[strings.ToLower(t)] {
+			seen[strings.ToLower(t)] = true
+			out = append(out, Named{ID: t, Name: t})
 		}
 	})
 	if err != nil {
