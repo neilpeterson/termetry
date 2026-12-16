@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"reflect"
+	"slices"
 	"time"
 
 	tea "github.com/charmbracelet/bubbletea"
@@ -74,7 +75,7 @@ func (m *Model) newPane(d *config.Dashboard, spec config.Pane) *pane {
 	p := &pane{Widget: w, spec: spec, accepts: accepts, want: want, compare: compare, got: map[string][]outcome{}, fetchTook: map[string][]time.Duration{}, rejected: map[string]error{}}
 	p.placeholder = m.placeholder(d, spec)
 	if r, ok := config.Unpicked(m.params, p.placeholder); ok {
-		p.choose = r.Title()
+		p.choose = r.Name
 	}
 	snapshot := true
 	for _, q := range spec.AllQueries() {
@@ -231,7 +232,6 @@ func (p *pane) context(ctx widgets.DrawContext) widgets.DrawContext {
 	ctx.Desc = p.desc
 	ctx.Subtitle, ctx.CaptionText = p.spec.Subtitle, p.spec.Caption
 	ctx.Placeholder = p.placeholder
-	ctx.Choose = p.choose
 	ctx.Rejected = p.rejected[ctx.Window.Key]
 	return ctx
 }
@@ -320,4 +320,43 @@ func (m *Model) memoryOnly(d *config.Dashboard) []string {
 		}
 	}
 	return ids
+}
+
+// paneContext is p's DrawContext, with what the pane says while a
+// parameter it uses has no value (#241).
+func (m *Model) paneContext(p *pane, ctx widgets.DrawContext) widgets.DrawContext {
+	ctx = p.context(ctx)
+	if p.choose != "" {
+		ctx.Choose = m.chooseNote(p.choose)
+	}
+	return ctx
+}
+
+// chooseNote says why parameter name has no value: its list is running,
+// failed or empty, or it waits to be chosen (#241).
+func (m *Model) chooseNote(name string) string {
+	for _, r := range m.params {
+		if r.Name != name {
+			continue
+		}
+		cl, listed := m.choices[name]
+		if !listed || cl.waiting { // its list waits on an earlier one: say why that has none
+			for _, e := range m.params {
+				if e.Name != name && slices.Contains(r.Refs, e.Name) && config.CheckValue(e.Value) != nil {
+					return m.chooseNote(e.Name)
+				}
+			}
+		}
+		switch {
+		case !r.Discovered() || !listed || cl.waiting:
+		case cl.loading && len(cl.items) == 0:
+			return "listing " + r.Title() + "…"
+		case cl.err != nil:
+			return r.Title() + " couldn't be listed (press p)"
+		case len(cl.items) == 0:
+			return "no choices for " + r.Title()
+		}
+		return "choose " + r.Title() + " first (press p)"
+	}
+	return ""
 }

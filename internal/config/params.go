@@ -281,6 +281,9 @@ func (d *Dashboard) queryParamErrors(cat Catalog) []error {
 			continue
 		}
 		at := fmt.Sprintf("parameters[%d] (%s): query: ", i+1, r.Name)
+		if wholePlaceholderRE.MatchString(r.Query.Connection) {
+			continue // its connection is an earlier parameter still to be chosen or listed: it waits (#241)
+		}
 		c, ok := d.Connection(r.Query.Connection)
 		switch {
 		case !ok:
@@ -299,6 +302,57 @@ func (d *Dashboard) queryParamErrors(cat Catalog) []error {
 type Resolved struct {
 	Parameter
 	Value string
+	// Refs are the parameters a query parameter's query uses by ${name},
+	// in its connection or its fields (#241): its list waits on them.
+	Refs []string
+	// FirstListed is a query parameter with no default: it takes its
+	// first listed value, and until then its value is <name> (#241).
+	FirstListed bool
+}
+
+// Refs is the ${name}s q uses, in its connection and its fields, in order
+// of first use; $${ is a literal and doesn't count.
+func Refs(q Query) []string {
+	var out []string
+	seen := map[string]bool{}
+	var walk func(v any)
+	walk = func(v any) {
+		switch x := v.(type) {
+		case string:
+			for i := 0; i+1 < len(x); i++ {
+				if !strings.HasPrefix(x[i:], "${") || (i > 0 && x[i-1] == '$') {
+					continue
+				}
+				end := strings.IndexByte(x[i+2:], '}')
+				if end < 0 {
+					return
+				}
+				if n := x[i+2 : i+2+end]; !seen[n] {
+					seen[n] = true
+					out = append(out, n)
+				}
+				i += 2 + end
+			}
+		case []any:
+			for _, e := range x {
+				walk(e)
+			}
+		case map[string]any:
+			keys := make([]string, 0, len(x))
+			for k := range x {
+				keys = append(keys, k)
+			}
+			sort.Strings(keys)
+			for _, k := range keys {
+				walk(x[k])
+			}
+		}
+	}
+	walk(q.Connection)
+	for _, p := range q.Params {
+		walk(p.Value)
+	}
+	return out
 }
 
 // Param returns the parameter called name.
@@ -415,6 +469,10 @@ func checkParameters(ps []Parameter) []error {
 				val = d
 			}
 		case ParamText, ParamQuery:
+			if p.Default == "" && p.Type == ParamQuery {
+				val = "<" + p.Name + ">" // its first listed value (#241)
+				break
+			}
 			if p.Default == "" {
 				pe("default is required for type %s", p.Type)
 				break
@@ -470,6 +528,7 @@ func (d *Dashboard) ResolveParams(sel map[string]string) ([]Resolved, error) {
 			}
 		}
 		if p.Query != nil {
+			r.Refs = Refs(*p.Query)
 			q, err := substituteQuery(*p.Query, vals)
 			if err != nil {
 				return nil, fmt.Errorf("parameter %s: query %w", p.Name, err)
@@ -478,6 +537,9 @@ func (d *Dashboard) ResolveParams(sel map[string]string) ([]Resolved, error) {
 		}
 		if r.Default == "" && len(r.Choices) > 0 {
 			r.Default = r.Choices[0]
+		}
+		if r.Default == "" && p.Type == ParamQuery { // the first listed value, once listed
+			r.Default, r.FirstListed = "<"+p.Name+">", true
 		}
 		r.Value = r.Default
 		if v, ok := sel[p.Name]; ok {

@@ -115,7 +115,11 @@ func TestChoicesColumns(t *testing.T) {
 			t.Errorf("%s/%s: %v, want %s", c.value, c.label, err, c.want)
 		}
 	}
-	if _, err := Choices(nil, "node", ""); err == nil || err.Error() != `the query returned no column "node" to list choices from` {
-		t.Errorf("no frames: %v", err)
+	if cs, err := Choices(nil, "node", ""); err != nil || len(cs) != 0 {
+		t.Errorf("nothing came back: no choices, no error: %v %v", cs, err)
+	}
+	num := []frame.Frame{{Fields: []frame.Field{{Name: "value", Type: frame.Number, Values: []any{1.0}}}}}
+	if _, err := Choices(num, "", ""); err == nil || err.Error() != "the query returned no text column to list choices from" {
+		t.Errorf("rows but no text: %v", err)
 	}
 }

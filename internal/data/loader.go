@@ -129,6 +129,16 @@ func (l *Loader) Cached(src Source, w Window) ([]frame.Frame, bool) {
 	return r, ok
 }
 
+// Store keeps fs as the last result for this source and window, in
+// memory and on disk, for a result fetched outside a round (a parameter's
+// list, #241).
+func (l *Loader) Store(src Source, w Window, fs []frame.Frame) {
+	l.mu.Lock()
+	l.mem[key(src, w)] = fs
+	l.mu.Unlock()
+	l.writeDisk(src, w, fs)
+}
+
 // Interval is how often w refreshes: its range's interval, a previous
 // window's previousEvery, or Every when set.
 func (l *Loader) Interval(w Window) time.Duration {

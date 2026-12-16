@@ -3,6 +3,7 @@ package app
 import (
 	"encoding/json"
 	"errors"
+	"strconv"
 	"strings"
 	"sync"
 	"testing"
@@ -514,5 +515,192 @@ func TestParamsNoValidValue(t *testing.T) {
 	m.onChoices(choicesMsg{name: "env", key: "k2", items: []connect.Choice{{Value: "repo:tag"}, {Value: "ok"}}})
 	if m.failed("env") || len(m.choices["env"].items) != 1 {
 		t.Errorf("some pass: the rest are left out quietly: %+v", m.choices["env"])
+	}
+}
+
+// TestParamsResetCarried (#241): a value picked in p that a new listing
+// no longer has moves to the first choice; a -param value is kept.
+func TestParamsResetCarried(t *testing.T) {
+	d := parse(t, paramDash)
+	m := New(Options{Dashboard: d, Params: map[string]string{"region": "westus2"}})
+	m.choices = map[string]choiceList{"env": {key: "k", loading: true}, "region": {key: "r", loading: true}}
+	m.pick["env"] = "staging"
+	m.onChoices(choicesMsg{name: "env", key: "k", items: []connect.Choice{{Value: "dev"}, {Value: "prod"}}})
+	if m.pick["env"] != "dev" {
+		t.Errorf("a carried value no longer listed goes to the first: %q", m.pick["env"])
+	}
+	m.onChoices(choicesMsg{name: "region", key: "r", items: []connect.Choice{{Value: "eastus"}}})
+	if m.pick["region"] != "westus2" {
+		t.Errorf("a -param value is kept: %q", m.pick["region"])
+	}
+}
+
+// TestParamsChoicePaging (#241): pgdown, pgup, home and end move through
+// a long list.
+func TestParamsChoicePaging(t *testing.T) {
+	m := New(Options{Dashboard: parse(t, `name: long
+parameters:
+  - {name: sub, type: query, default: v000, query: {connection: azure, kind: subscriptions}}
+connections: {azure: {type: azure}}
+panes:
+  - {title: a, type: text, options: {content: hi}}
+`)})
+	m.Update(tea.WindowSizeMsg{Width: 120, Height: 30})
+	var items []connect.Choice
+	for i := range 100 {
+		items = append(items, connect.Choice{Value: "v" + strconv.Itoa(1000+i)})
+	}
+	m.choices = map[string]choiceList{"sub": {items: items}}
+	m.pp = paramState{open: true, picking: true}
+	plain(m)
+	page := m.pp.page
+	for _, c := range []struct {
+		k    tea.KeyType
+		want int
+	}{{tea.KeyPgDown, page}, {tea.KeyPgDown, 2 * page}, {tea.KeyPgUp, page}, {tea.KeyEnd, 100}, {tea.KeyHome, 0}} {
+		m.Update(tea.KeyMsg{Type: c.k})
+		if m.pp.cur != c.want {
+			t.Errorf("%v: cursor %d, want %d (page %d)", c.k, m.pp.cur, c.want, page)
+		}
+	}
+}
+
+// TestParamsLabelRoom (#241): a long label gets the room and a long value
+// (an ID) shortens first.
+func TestParamsLabelRoom(t *testing.T) {
+	m := New(Options{Dashboard: parse(t, `name: long
+parameters:
+  - {name: sub, type: query, default: x, query: {connection: azure, kind: subscriptions}}
+connections: {azure: {type: azure}}
+panes:
+  - {title: a, type: text, options: {content: hi}}
+`)})
+	m.Update(tea.WindowSizeMsg{Width: 120, Height: 30})
+	m.choices = map[string]choiceList{"sub": {items: []connect.Choice{{Value: "492dc1f7-1312-4507-8e35-164340c64228", Label: "SC Customer Care Services"}}}}
+	m.pp = paramState{open: true, picking: true}
+	if out := plain(m); !strings.Contains(out, "SC Customer Care Services") || !strings.Contains(out, "492dc1") {
+		t.Errorf("the whole label, and the start of the ID:\n%s", out)
+	}
+}
+
+// TestHeaderBarNeedsKeys: at a width with no room for a key, the header
+// draws no bar after the dashboard's name.
+func TestHeaderBarNeedsKeys(t *testing.T) {
+	m := New(Options{Dashboard: parse(t, paramDash)})
+	m.Update(tea.WindowSizeMsg{Width: 70, Height: 30})
+	head := strings.Split(plain(m), "\n")[0]
+	if strings.Contains(head, "│") && !strings.Contains(head, "commands") {
+		t.Errorf("a bar with no key after it:\n%s", head)
+	}
+}
+
+// listDash has a query parameter with no default, a second that uses it
+// only through its connection, and a pane that uses the second.
+const listDash = `name: lists
+parameters:
+  - {name: env, type: query, query: {connection: azure, kind: logs, kql: Envs}}
+  - {name: ns, type: query, query: {connection: "${env}", kind: logs, kql: Namespaces}}
+connections:
+  azure: {type: azure, workspace: 00000000-0000-0000-0000-000000000000}
+  a: {type: azure, workspace: 00000000-0000-0000-0000-000000000000}
+  b: {type: azure, workspace: 00000000-0000-0000-0000-000000000000}
+panes:
+  - {title: "pods in ${ns}", type: table, query: {connection: azure, kind: logs, kql: "Pods | where ns == '${ns}'"}}
+`
+
+// listFake answers each list query with its rows, counting the calls.
+func listFake(calls *int, rows map[string][]any, fail map[string]bool) *connect.Fake {
+	return &connect.Fake{Fn: func(q connect.Query, w data.Window) ([]frame.Frame, error) {
+		var v struct{ KQL string }
+		json.Unmarshal(q.Fields, &v)
+		*calls++
+		if fail[v.KQL] {
+			return nil, errors.New("denied")
+		}
+		vals, ok := rows[v.KQL]
+		if !ok {
+			return logRows(1), nil
+		}
+		return []frame.Frame{{Meta: frame.Meta{Type: frame.Table}, Fields: []frame.Field{{Name: "name", Type: frame.String, Values: vals}}}}, nil
+	}}
+}
+
+// TestParamsFirstListed (#241): a query parameter with no default takes
+// its first listed value, and a list that uses it only in its connection
+// waits for it (it follows ${env}, not the value's text).
+func TestParamsFirstListed(t *testing.T) {
+	calls := 0
+	f := listFake(&calls, map[string][]any{"Envs": {"a", "b"}, "Namespaces": {"kube-system", "default"}}, nil)
+	m := New(Options{Dashboard: parse(t, listDash), Connections: map[string]connect.Connection{"azure": f, "a": f, "b": f}})
+	m.Update(tea.WindowSizeMsg{Width: 120, Height: 30})
+	if m.params[0].Value != "<env>" || m.params[1].Value != "<ns>" {
+		t.Fatalf("before listing: %q %q", m.params[0].Value, m.params[1].Value)
+	}
+	cmd := m.listChoices()
+	if c := m.choices["ns"]; !c.waiting {
+		t.Errorf("ns waits on env through its connection: %+v", c)
+	}
+	run(m, cmd)
+	if m.pick["env"] != "a" || m.pick["ns"] != "kube-system" {
+		t.Errorf("first listed: env %q ns %q", m.pick["env"], m.pick["ns"])
+	}
+}
+
+// TestParamsChooseNote (#241): a pane whose parameter has no value says
+// why: listing, couldn't be listed, or no choices.
+func TestParamsChooseNote(t *testing.T) {
+	m := New(Options{Dashboard: parse(t, listDash), Connections: conns(conn(1))})
+	m.Update(tea.WindowSizeMsg{Width: 120, Height: 30})
+	for _, c := range []struct {
+		cl   choiceList
+		want string
+	}{
+		{choiceList{loading: true}, "listing env…"},
+		{choiceList{err: errors.New("denied")}, "env couldn't be listed (press p)"},
+		{choiceList{}, "no choices for env"},
+		{choiceList{items: []connect.Choice{{Value: "a"}}}, "choose env first (press p)"},
+	} {
+		m.choices = map[string]choiceList{"env": c.cl}
+		if got := m.chooseNote("env"); got != c.want {
+			t.Errorf("%+v: %q, want %q", c.cl, got, c.want)
+		}
+	}
+	m.choices = map[string]choiceList{"env": {loading: true}}
+	if out := plain(m); !strings.Contains(out, "listing env…") {
+		t.Errorf("the pane says why:\n%s", out)
+	}
+	m.choices = map[string]choiceList{"env": {}}
+	m.pp = paramState{open: true, picking: true}
+	if out := plain(m); !strings.Contains(out, "no choices listed; type a value") {
+		t.Errorf("p says the list is empty:\n%s", out)
+	}
+}
+
+// TestParamsListCache (#241): a list is cached; the next run shows the
+// cached choices at once while it lists again, and a failed refresh keeps
+// them, marked failed.
+func TestParamsListCache(t *testing.T) {
+	dir := t.TempDir()
+	calls := 0
+	rows := map[string][]any{"Envs": {"a", "b"}}
+	f := listFake(&calls, rows, nil)
+	m := New(Options{Dashboard: parse(t, listDash), Connections: map[string]connect.Connection{"azure": f, "a": f, "b": f}, Loader: data.NewLoader(dir)})
+	run(m, m.listChoices())
+
+	fail := map[string]bool{"Envs": true}
+	f2 := listFake(&calls, rows, fail)
+	m2 := New(Options{Dashboard: parse(t, listDash), Connections: map[string]connect.Connection{"azure": f2, "a": f2, "b": f2}, Loader: data.NewLoader(dir)})
+	cmd := m2.listChoices()
+	msgs := cmd().(tea.BatchMsg)
+	first := msgs[0]()
+	if cm, ok := first.(choicesMsg); !ok || !cm.cached || len(cm.items) != 2 {
+		t.Fatalf("the cached list comes first: %+v", first)
+	}
+	run(m2, cmd)
+	if c := m2.choices["env"]; len(c.items) != 2 || c.err == nil {
+		t.Errorf("a failed refresh keeps the cached list, marked failed: %+v", c)
+	}
+	if m2.pick["env"] != "a" {
+		t.Errorf("the first listed value comes from the cache: %q", m2.pick["env"])
 	}
 }

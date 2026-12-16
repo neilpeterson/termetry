@@ -145,7 +145,7 @@ Your picks last until you quit. The file never changes.
 | `query` | A `query`'s query: `connection`, `kind` and the connection's own keys, as in a pane. Required for a `query`. |
 | `value-column` | A `query`'s column of values, by name, when it isn't the first text column. |
 | `label-column` | A `query`'s column of labels, by name, when it isn't the second text column. |
-| `default` | The value it opens with. Required, except for a `choice`. |
+| `default` | The value it opens with. Required for a `text`. A `choice` without one opens with its first choice, and a `query` with its first listed value. |
 | `label` | The name to show. |
 
 ## Rules
@@ -155,5 +155,9 @@ Your picks last until you quit. The file never changes.
 - Values can have letters, digits, `.`, `_`, `(`, `)` and `-`, single spaces between words (`SC Platform`), and `/` between names (`cli/cli`, `Microsoft.Web/sites`), up to 90 characters. Put a value that can have a space in quotes in the query (`WHERE team = '${team}'`); `termetry check` warns when it isn't. This keeps a value from ever [becoming part of a query](how-it-works/security.md#parameter-values). A listed value that breaks the rule isn't offered.
 - Write `$${` for a literal `${`.
 - If a list can't be read, the parameter shows `!`. It keeps its default, and you can type a value.
+- Lists are cached: the last list shows at once while a fresh one loads.
+- Until a parameter has a value, the panes that use it say why: `listing ns…`, `ns couldn't be listed`, `no choices for ns`, or `choose ns first`.
 - Until a value it uses is filled in (a `<placeholder>` default), a list says which parameter to choose first.
 - A pane that uses a parameter still at its `<placeholder>` default says `choose <parameter> first (press p)`, and `termetry check` says which `-param` to pass.
+- When you change a parameter, the lists that use it are fetched again. A value you picked that the new list doesn't have moves to its first choice. A value from the file or `-param` stays.
+- In a list, `pgup` and `pgdn` move a page, and `home` and `end` go to the first and last choice.

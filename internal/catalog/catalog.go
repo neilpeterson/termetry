@@ -334,7 +334,7 @@ func Schema() []byte {
 					"type":         enum(config.ParamTypes),
 					"label":        obj{"type": "string", "description": "Shown in the p panel; default the name."},
 					"choices":      obj{"type": "array", "minItems": 1, "items": obj{"type": "string"}, "description": "A choice parameter's values; the first is the default."},
-					"default":      obj{"type": "string", "description": "Required for text and query. Values are 1-90 letters, digits, . _ ( ) or -, and / between names."},
+					"default":      obj{"type": "string", "description": "Required for text. A query parameter without one takes its first listed value. Values are 1-90 letters, digits, . _ ( ) or -, single spaces between words, and / between names."},
 					"query":        withDescription(querySchema(), "A query parameter's query (#241): any query a pane could run, on any connection. The first text column of its answer is the choices, and a second their labels. It may use earlier parameters, and is listed again when they change."),
 					"value-column": obj{"type": "string", "minLength": 1, "description": "A query parameter's column of values, when it isn't the first text column (#241)."},
 					"label-column": obj{"type": "string", "minLength": 1, "description": "A query parameter's column of labels for the values, when it isn't the second text column (#241)."},

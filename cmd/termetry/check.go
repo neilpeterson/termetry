@@ -72,6 +72,14 @@ func checkCommand(args []string, stdout, stderr io.Writer) int {
 		fail(stderr, err)
 		return 2
 	}
+	r := *rng
+	if r == "" {
+		r = d.Range
+	}
+	w := data.PresetWindow(data.Presets[data.PresetIndex(r)].Label, checkNow())
+	cs := catalog.Connectors()
+	// a query parameter with no default takes its first listed value (#241)
+	check.FirstListed(context.Background(), d, sel, check.Options{Window: w, Connectors: cs, Connections: checkConns(cs)})
 	res, err := d.Resolve(sel)
 	if err != nil {
 		fail(stderr, err)
@@ -82,12 +90,6 @@ func checkCommand(args []string, stdout, stderr io.Writer) int {
 		fail(stderr, err)
 		return 1
 	}
-	r := *rng
-	if r == "" {
-		r = d.Range
-	}
-	w := data.PresetWindow(data.Presets[data.PresetIndex(r)].Label, checkNow())
-	cs := catalog.Connectors()
 	rep := check.Run(context.Background(), res, check.Options{
 		File: filepath.Base(path), Window: w, Connectors: cs, Connections: checkConns(cs), Params: rs, Raw: d,
 	})

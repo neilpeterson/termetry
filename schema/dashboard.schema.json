@@ -2858,7 +2858,7 @@
             "type": "array"
           },
           "default": {
-            "description": "Required for text and query. Values are 1-90 letters, digits, . _ ( ) or -, and / between names.",
+            "description": "Required for text. A query parameter without one takes its first listed value. Values are 1-90 letters, digits, . _ ( ) or -, single spaces between words, and / between names.",
             "type": "string"
           },
           "label": {

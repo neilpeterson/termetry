@@ -4,12 +4,14 @@ import (
 	"context"
 	"fmt"
 	"maps"
+	"slices"
 	"strings"
 	"time"
 
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/neilpeterson/termetry/internal/config"
 	"github.com/neilpeterson/termetry/internal/connect"
+	"github.com/neilpeterson/termetry/internal/data"
 	"github.com/neilpeterson/termetry/internal/render"
 	"github.com/neilpeterson/termetry/internal/widgets"
 )
@@ -29,6 +31,7 @@ type paramState struct {
 	cur     int    // the choice under the cursor (in the filtered list)
 	err     string // why the last value typed was refused
 	rect    render.Rect
+	page    int // choices shown at once, for pgup and pgdown
 }
 
 // choiceList is a discovered parameter's listed choices.
@@ -47,6 +50,14 @@ type choicesMsg struct {
 	name, key string
 	items     []connect.Choice
 	err       error
+	cached    bool // the last listing, shown while a fresh one runs
+}
+
+// choicesWindow is w for a list's cache entry: a list isn't fetched again
+// when the range changes, so one entry serves every range (#241).
+func choicesWindow(w data.Window) data.Window {
+	w.Key = "choices"
+	return w
 }
 
 // choicesTimeout bounds one listing.
@@ -119,7 +130,7 @@ func (m *Model) listChoices() tea.Cmd {
 		if c, ok := m.choices[p.Name]; ok && c.key == key {
 			continue
 		}
-		if wait := waitingOn(m.params[:i], string(q.Fields)); wait != "" {
+		if wait := waitingOn(m.params[:i], p.Refs); wait != "" {
 			// an earlier <placeholder> still to fill in: nothing to list yet
 			m.choices[p.Name] = choiceList{key: key, err: fmt.Errorf("choose %s first", wait), waiting: true}
 			continue
@@ -127,6 +138,12 @@ func (m *Model) listChoices() tea.Cmd {
 		conn := m.connection(m.res, q.Connection)
 		m.choices[p.Name] = choiceList{key: key, loading: true}
 		name, w, vc, lc := p.Name, m.Window(), p.ValueColumn, p.LabelColumn
+		src, cw, loader := connect.Source{Conn: conn, Q: q}, choicesWindow(w), m.o.Loader
+		if fs, ok := loader.Cached(src, cw); ok { // stale-while-revalidate (#241)
+			if items, err := connect.Choices(fs, vc, lc); err == nil {
+				cmds = append(cmds, func() tea.Msg { return choicesMsg{name: name, key: key, items: items, cached: true} })
+			}
+		}
 		cmds = append(cmds, func() tea.Msg {
 			ctx, cancel := context.WithTimeout(context.Background(), choicesTimeout)
 			defer cancel()
@@ -135,27 +152,30 @@ func (m *Model) listChoices() tea.Cmd {
 			if err == nil {
 				items, err = connect.Choices(frames, vc, lc)
 			}
+			if err == nil {
+				loader.Store(src, cw, frames)
+			}
 			return choicesMsg{name: name, key: key, items: items, err: err}
 		})
 	}
 	return tea.Batch(cmds...)
 }
 
-// waitingOn is the earlier parameter whose value is still a <placeholder>
-// and appears in fields, or "".
-func waitingOn(earlier []config.Resolved, fields string) string {
+// waitingOn is the earlier parameter, of those refs names, whose value
+// is still a <placeholder> (#241: a list follows its ${name}s), or "".
+func waitingOn(earlier []config.Resolved, refs []string) string {
 	for _, r := range earlier {
-		if r.Value != "" && config.CheckValue(r.Value) != nil && config.InFields(fields, r.Value) {
+		if slices.Contains(refs, r.Name) && config.CheckValue(r.Value) != nil {
 			return r.Title()
 		}
 	}
 	return ""
 }
 
-func (m *Model) onChoices(msg choicesMsg) {
+func (m *Model) onChoices(msg choicesMsg) tea.Cmd {
 	c, ok := m.choices[msg.name]
-	if !ok || c.key != msg.key {
-		return // a newer listing replaced it
+	if !ok || c.key != msg.key || msg.cached && !c.loading {
+		return nil // a newer listing replaced it, or the fresh one came first
 	}
 	var items []connect.Choice
 	for _, it := range msg.items {
@@ -167,7 +187,35 @@ func (m *Model) onChoices(msg choicesMsg) {
 	if err == nil && len(items) == 0 && len(msg.items) > 0 {
 		err = config.ErrNoValidValue // a failure, as termetry check says
 	}
-	m.choices[msg.name] = choiceList{key: msg.key, items: items, err: err}
+	if err != nil && len(c.items) > 0 && len(msg.items) == 0 {
+		items = c.items // a refresh that failed keeps the cached list, marked !
+	}
+	m.choices[msg.name] = choiceList{key: msg.key, items: items, err: err, loading: msg.cached}
+	if _, picked := m.pick[msg.name]; !picked && len(items) > 0 {
+		for _, r := range m.params {
+			if r.Name == msg.name && r.FirstListed { // no default: the first listed (#241)
+				return m.setParam(msg.name, items[0].Value)
+			}
+		}
+	}
+	return m.resetCarried(msg.name, items)
+}
+
+// resetCarried moves a carried value that its new listing no longer has
+// to the first listed choice (#241): one picked in p before an earlier
+// parameter changed. The file's default and a -param value are kept, even
+// when not listed.
+func (m *Model) resetCarried(name string, items []connect.Choice) tea.Cmd {
+	v, picked := m.pick[name]
+	if !picked || len(items) == 0 || v == m.o.Params[name] {
+		return nil
+	}
+	for _, it := range items {
+		if it.Value == v {
+			return nil
+		}
+	}
+	return m.setParam(name, items[0].Value)
 }
 
 // failed reports whether parameter name's listing failed (its chip and
@@ -296,6 +344,14 @@ func (m *Model) paramKey(msg tea.KeyMsg) tea.Cmd {
 		pp.cur = max(0, pp.cur-1)
 	case "down":
 		pp.cur = min(max(0, len(opts)-1), pp.cur+1)
+	case "pgup":
+		pp.cur = max(0, pp.cur-max(1, pp.page))
+	case "pgdown":
+		pp.cur = min(max(0, len(opts)-1), pp.cur+max(1, pp.page))
+	case "home":
+		pp.cur = 0
+	case "end":
+		pp.cur = max(0, len(opts)-1)
 	case "backspace":
 		if rs := []rune(pp.filter); len(rs) > 0 {
 			pp.filter = string(rs[:len(rs)-1])
@@ -541,9 +597,13 @@ func (m *Model) drawParams(c *render.Canvas, top int) render.Rect {
 		case p.Type == config.ParamText:
 			c.Text(r.X+3, y, "type a value, enter to apply", render.Dim, false)
 			y += 2
+		case p.Discovered() && len(cl.items) == 0 && m.pp.filter == "":
+			c.Text(r.X+3, y, render.Clip("no choices listed; type a value", inner), render.Dim, false)
+			y += 2
 		}
 		opts := m.filtered(p)
 		rows := max(1, y1-y)
+		m.pp.page = rows
 		first := max(0, min(m.pp.cur-rows/2, len(opts)-rows))
 		for i := first; i < len(opts) && i-first < rows; i++ {
 			o, yy := opts[i], y+i-first
@@ -556,7 +616,11 @@ func (m *Model) drawParams(c *render.Canvas, top int) render.Rect {
 			}
 			x := c.Text(r.X+3, yy, mark, g[1], true)
 			if o.Label != "" {
-				x = c.Text(x, yy, render.Clip(o.Label, inner/2), render.Title, false)
+				// the label is what people read: it gets the room, and
+				// the value (often an ID) shortens first, to 8 cells
+				avail := inner - 2
+				lw := min(render.Width(o.Label), max(avail/2, avail-2-min(8, render.Width(o.Value))))
+				x = c.Text(x, yy, render.Clip(o.Label, lw), render.Title, false)
 				c.RightText(r.X+r.W-3, yy, render.Clip(o.Value, r.X+r.W-3-x-2), render.Dim, false)
 			} else {
 				c.Text(x, yy, render.Clip(o.Value, inner-2), render.Title, false)

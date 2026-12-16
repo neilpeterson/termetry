@@ -346,6 +346,15 @@ func Choices(frames []frame.Frame, value, label string) ([]Choice, error) {
 		}
 		return out, nil
 	}
+	rows := 0
+	for _, f := range frames {
+		for _, fl := range f.Fields {
+			rows = max(rows, len(fl.Values))
+		}
+	}
+	if rows == 0 {
+		return nil, nil // nothing came back: no choices, not a missing column
+	}
 	if value != "" {
 		return nil, fmt.Errorf("the query returned no column %q to list choices from", value)
 	}

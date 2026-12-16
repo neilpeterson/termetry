@@ -73,7 +73,7 @@ func (m *Model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	case discoMsg:
 		return m, m.onDisco(msg)
 	case choicesMsg:
-		m.onChoices(msg)
+		return m, m.onChoices(msg)
 	case ReloadMsg:
 		if msg.Err != nil {
 			m.fileErr = msg.Err // keep the last good dashboard on screen

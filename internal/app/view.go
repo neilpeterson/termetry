@@ -115,7 +115,7 @@ func (m *Model) View() string {
 		if sp, ok := p.Widget.(widgets.Spreader); ok {
 			th := m.themeFor(i)
 			spread[i].At = tiles[th.Name]
-			tiles[th.Name] += sp.SpreadTiles(p.context(widgets.DrawContext{Window: w0, Parent: m.parent(), Theme: th}), rects[i].W)
+			tiles[th.Name] += sp.SpreadTiles(m.paneContext(p, widgets.DrawContext{Window: w0, Parent: m.parent(), Theme: th}), rects[i].W)
 		}
 	}
 	for i := range spread {
@@ -141,7 +141,7 @@ func (m *Model) View() string {
 				flash = 1 - float64(e)/float64(flashFor)
 			}
 		}
-		p.Draw(tall, r, p.context(widgets.DrawContext{
+		p.Draw(tall, r, m.paneContext(p, widgets.DrawContext{
 			Window:   w0,
 			Parent:   m.parent(),
 			Theme:    m.themeFor(i),
@@ -312,10 +312,12 @@ func (m *Model) header(c *render.Canvas, dw int) {
 	}
 	c.RightText(w-1-tabsW-1, 0, status, render.Dim, false)
 
-	// a dim bar between what the dashboard is and the keys
-	c.Set(x+2, 0, '│', render.Lerp(c.UI.Border, render.Dim, 0.6), false)
+	// a dim bar between what the dashboard is and the keys, drawn only
+	// when a key follows it
+	bar := func() { c.Set(x+2, 0, '│', render.Lerp(c.UI.Border, render.Dim, 0.6), false) }
 	kx := x + 5
 	if m.fileErr != nil {
+		bar()
 		kx = c.Text(kx, 0, "?", render.Accent, true)
 		kx = c.Text(kx+1, 0, "commands", render.Dim, false) + 3
 		c.Text(kx, 0, render.Clip("file error, showing the last good version: "+m.fileErr.Error(), max(0, limit-kx)), render.Accent, true)
@@ -324,6 +326,9 @@ func (m *Model) header(c *render.Canvas, dw int) {
 	for _, k := range m.hints() {
 		if kx+render.Width(k.Key)+render.Width(k.Desc)+1 > limit {
 			break
+		}
+		if kx == x+5 {
+			bar()
 		}
 		kx = c.Text(kx, 0, k.Key, render.Accent, true)
 		kx = c.Text(kx+1, 0, k.Desc, render.Dim, false) + 3

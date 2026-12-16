@@ -10,6 +10,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -186,7 +187,7 @@ func params(ctx context.Context, conns *opener, o Options) []Param {
 		}
 		p := Param{Name: r.Name, Status: OK}
 		q := connect.FromConfig(*r.Query)
-		if wait := waitingOn(o.Params[:i], string(q.Fields)); wait != "" {
+		if wait := waitingOn(o.Params[:i], r.Refs); wait != "" {
 			p.Status, p.Problem = Warn, "not listed: choose "+wait+" first (-param "+wait+"=…)"
 			out = append(out, p)
 			continue
@@ -278,13 +279,49 @@ func unquoted(r *Report, o Options) {
 
 // waitingOn is the earlier parameter whose value is still a <placeholder>
 // and appears in fields, or "".
-func waitingOn(earlier []config.Resolved, fields string) string {
+func waitingOn(earlier []config.Resolved, refs []string) string {
 	for _, r := range earlier {
-		if r.Value != "" && config.CheckValue(r.Value) != nil && config.InFields(fields, r.Value) {
+		if slices.Contains(refs, r.Name) && config.CheckValue(r.Value) != nil {
 			return r.Name
 		}
 	}
 	return ""
+}
+
+// FirstListed picks, for each query parameter with no default and no
+// value in sel, its first listed value, in order, so later lists and the
+// panes use it (#241); sel gains them. A list that can't run or lists
+// nothing usable leaves its parameter unset: params reports why.
+func FirstListed(ctx context.Context, d *config.Dashboard, sel map[string]string, o Options) {
+	if o.Timeout == 0 {
+		o.Timeout = Timeout
+	}
+	conns := &opener{o: o, d: d, open: map[string]connect.Connection{}}
+	for _, p := range d.Parameters {
+		rs, err := d.ResolveParams(sel)
+		if err != nil {
+			return
+		}
+		var r config.Resolved
+		i := slices.IndexFunc(rs, func(r config.Resolved) bool { return r.Name == p.Name })
+		if r = rs[i]; !r.FirstListed || r.Query == nil || sel[r.Name] != "" || waitingOn(rs[:i], r.Refs) != "" {
+			continue
+		}
+		q := connect.FromConfig(*r.Query)
+		qctx, cancel := context.WithTimeout(ctx, o.Timeout)
+		fs, err := query(qctx, conns.get(q.Connection), q, o.Window)
+		cancel()
+		if err != nil {
+			continue
+		}
+		cs, _ := connect.Choices(fs, r.ValueColumn, r.LabelColumn)
+		for _, c := range cs {
+			if config.CheckValue(c.Value) == nil {
+				sel[r.Name] = c.Value
+				break
+			}
+		}
+	}
 }
 
 // pane runs one pane's queries and judges the result as the pane would.

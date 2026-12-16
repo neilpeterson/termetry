@@ -140,7 +140,7 @@ func TestParametersErrors(t *testing.T) {
 	cases := []struct{ params, want string }{
 		{"  - {name: a, type: choice}", "choices is required"},
 		{"  - {name: a, type: text}", "default is required for type text"},
-		{"  - {name: a, type: subscription}", "default is required for type query"}, // migrated (#241),
+		{"  - {name: a, type: text}", "default is required for type text"},
 		{"  - {name: a, type: nope, default: x}", `type "nope"`},
 		{"  - {type: text, default: x}", "name is required"},
 		{"  - {name: 1a, type: text, default: x}", `name "1a"`},
@@ -282,5 +282,23 @@ func TestUnquoted(t *testing.T) {
 	}
 	if got := Unquoted(q, map[string]bool{"team": true}); len(got) != 0 {
 		t.Errorf("only spaced names count: %v", got)
+	}
+}
+
+// TestRefsAndFirstListed (#241): a query parameter's list follows the
+// ${name}s it uses (connection included, $${ not), and one with no default
+// is <name> until listed.
+func TestRefsAndFirstListed(t *testing.T) {
+	q := Query{Connection: "${env}", Params: []Param{{"kql", "T | where a == '${region}' and b == '$${x}' | ${region}"}}}
+	if got := strings.Join(Refs(q), ","); got != "env,region" {
+		t.Errorf("refs: %s", got)
+	}
+	d, err := parse([]byte("name: x\nparameters:\n  - {name: env, type: query, query: {connection: azure, kind: subscriptions}}\nconnections: {azure: {type: azure}}\npanes:\n  - {title: t, type: text, options: {content: hi}}\n"), nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	rs, err := d.ResolveParams(nil)
+	if err != nil || rs[0].Value != "<env>" || !rs[0].FirstListed {
+		t.Errorf("no default: %+v %v", rs, err)
 	}
 }
