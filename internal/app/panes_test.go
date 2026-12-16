@@ -470,3 +470,30 @@ func TestFilledTilesSpread(t *testing.T) {
 		}
 	}
 }
+
+// TestSnapshotNoPrevious (#350): a stat over a query whose result doesn't
+// depend on the window (an inventory) fetches no previous window.
+func TestSnapshotNoPrevious(t *testing.T) {
+	catalog.Use()
+	d := parse(t, `name: x
+panes:
+  - title: resources
+    type: stat
+    height: 9
+    query: {kind: metrics, resource: `+res+`, metric: Inventory}
+  - title: total
+    type: stat
+    height: 9
+    query: {kind: metrics, resource: `+res+`, metric: Failures}
+`)
+	f := conn(5)
+	f.Desc = func(q connect.Query) connect.Description {
+		desc := describe(q)
+		desc.Snapshot = read(q).Metric == "Inventory"
+		return desc
+	}
+	m := open(t, Options{Dashboard: d, Connections: conns(f), Loader: data.NewLoader("")})
+	if m.ps[0].compare || !m.ps[1].compare {
+		t.Errorf("compare: snapshot %v, metrics %v", m.ps[0].compare, m.ps[1].compare)
+	}
+}

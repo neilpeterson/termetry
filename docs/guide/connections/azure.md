@@ -1,6 +1,6 @@
 # Azure
 
-Sign in with `az login`, then declare a connection. An Azure query is either `metrics` or `logs`:
+Sign in with `az login`, then declare a connection. An Azure query is `metrics`, `logs` or [`resource-graph`](#resource-graph):
 
 ```yaml
 name: app service
@@ -149,3 +149,47 @@ panes:
         | where LogLevel == "error"
         | project TimeGenerated, PodName, LogMessage
 ```
+
+## Resource Graph
+
+`kind: resource-graph` runs a Resource Graph query: an inventory of your resources, such as resources by type, VMs by power state or resources missing a tag.
+
+| Key | Meaning |
+|---|---|
+| `kql` | The query, in Resource Graph's KQL. |
+| `subscriptions` | Optional: a list of subscription IDs to read. |
+| `management-group` | Or a management group ID, instead of `subscriptions`. |
+
+With neither, the query reads every subscription you can see.
+
+```yaml
+name: inventory
+connections:
+  azure:
+    type: azure
+panes:
+  - title: resources by type
+    type: bar
+    query:
+      connection: azure
+      kind: resource-graph
+      kql: |
+        Resources
+        | summarize count() by type
+        | top 8 by count_
+
+  - title: vms by power state
+    type: pie
+    query:
+      connection: azure
+      kind: resource-graph
+      subscriptions:
+        - <subscription-id>
+      kql: |
+        Resources
+        | where type == "microsoft.compute/virtualmachines"
+        | extend powerState = tostring(properties.extended.instanceView.powerState.code)
+        | summarize count() by powerState
+```
+
+Inventory is what exists now, so the time range doesn't change it and a `stat` shows no change from the previous range. A query reads up to 10,000 rows; past that, the caption ends `(truncated)`.

@@ -1,13 +1,13 @@
 ---
 name: termetry
-description: Write and edit termetry dashboards, the YAML files termetry renders as telemetry dashboards in the terminal (line, table, stat, gauge, bar, pie, heatmap and text panes over Azure Monitor metrics, Log Analytics KQL, GitHub issues, pull requests and Actions runs, SQL Server queries, PromQL on Prometheus, and KQL on Azure Data Explorer). Use when creating, changing, fixing or reviewing a termetry dashboard file, choosing a pane or query for it, when `termetry check` reports a problem, or when making pictures or scheduled snapshots of a dashboard (`termetry export`).
+description: Write and edit termetry dashboards, the YAML files termetry renders as telemetry dashboards in the terminal (line, table, stat, gauge, bar, pie, heatmap and text panes over Azure Monitor metrics, Log Analytics KQL, Azure Resource Graph inventory, GitHub issues, pull requests and Actions runs, SQL Server queries, PromQL on Prometheus, and KQL on Azure Data Explorer). Use when creating, changing, fixing or reviewing a termetry dashboard file, choosing a pane or query for it, when `termetry check` reports a problem, or when making pictures or scheduled snapshots of a dashboard (`termetry export`).
 ---
 
 # termetry dashboards
 
 termetry renders a dashboard file in the terminal: `termetry <name>` opens it, and an open dashboard reloads every time the file is saved. You edit the file; termetry only reads data (every request is read-only and audited). It never needs a key or token: the azure and sqlserver connections sign in with the user's `az login`, a github connection with their `gh auth login`, a prometheus connection with `az login` (`auth: type: azure`) or nothing, an adx connection with `az login`.
 
-Each source has a reference: [references/azure.md](references/azure.md) (metrics and KQL) [references/github.md](references/github.md) (issues, PRs and Actions runs) [references/sqlserver.md](references/sqlserver.md) (SQL queries on Azure SQL) [references/prometheus.md](references/prometheus.md) (PromQL) and [references/adx.md](references/adx.md) (KQL on Azure Data Explorer).
+Each source has a reference: [references/azure.md](references/azure.md) (metrics, KQL and Resource Graph) [references/github.md](references/github.md) (issues, PRs and Actions runs) [references/sqlserver.md](references/sqlserver.md) (SQL queries on Azure SQL) [references/prometheus.md](references/prometheus.md) (PromQL) and [references/adx.md](references/adx.md) (KQL on Azure Data Explorer).
 
 ## The loop: edit, then check
 

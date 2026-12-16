@@ -472,3 +472,25 @@ func TestAvailabilityAndCapacity(t *testing.T) {
 		}
 	}
 }
+
+// TestResourceGraph (#350): an inventory read from its KQL, with resource
+// names, the same whatever the range; described as a snapshot.
+func TestResourceGraph(t *testing.T) {
+	g := q(map[string]string{"kind": "resource-graph", "kql": "Resources | summarize count() by type"})
+	a := fetch(t, g, data.PresetWindow("15m", now))
+	b := fetch(t, g, data.PresetWindow("30d", now.Add(time.Hour)))
+	ty := field(t, a, "type")
+	if !strings.HasPrefix(ty.Values[0].(string), "microsoft.") {
+		t.Errorf("resource types: %v", ty.Values)
+	}
+	if !reflect.DeepEqual(a.Fields, b.Fields) || a.Meta.Type == frame.SeriesLong {
+		t.Error("an inventory is a table that doesn't change with the range")
+	}
+	p := fetch(t, q(map[string]string{"kind": "resource-graph", "kql": "Resources | project name, resourceGroup, location"}), data.PresetWindow("4h", now))
+	if n := field(t, p, "name").Values[0]; n != "vm-web-01" || !strings.HasPrefix(field(t, p, "resourceGroup").Values[0].(string), "rg-") {
+		t.Errorf("names and groups: %v", names(p))
+	}
+	if d := conn().Describe(g); d.Caption != "resource graph · Resources" || !d.Snapshot {
+		t.Errorf("%+v", d)
+	}
+}
