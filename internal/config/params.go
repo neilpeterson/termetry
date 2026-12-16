@@ -254,16 +254,16 @@ func anyStrings(v any) []string {
 
 // spacedUnquoted refuses a value with a space where q uses its ${name}
 // outside quotes: there its words would become part of the query (#241).
-// A reference whose format quotes each value counts as quoted (#249).
+// A reference whose format quotes each value counts as quoted (#249); so
+// does a multi parameter's ${n} with no format, where the connector's
+// default quotes. Each reference is judged on its own format (#390).
 func spacedUnquoted(q Query, vals Vals, def string) error {
-	spaced := map[string]bool{}
+	spaced, bare := map[string]bool{}, map[string]bool{}
 	for n, v := range vals {
-		if v.Multi && quoting(def) {
-			continue // ${n} gets the connector's quotes
-		}
 		spaced[n] = slices.ContainsFunc(v.Values, func(s string) bool { return strings.Contains(s, " ") })
+		bare[n] = v.Multi && quoting(def) // ${n} gets the connector's quotes
 	}
-	if names := Unquoted(q, spaced); len(names) > 0 {
+	if names := unquoted(q, spaced, bare); len(names) > 0 {
 		n := names[0]
 		return fmt.Errorf("${%s} is %q, which has a space: put ${%s} in quotes in the query", n, strings.Join(vals[n].Values, ","), n)
 	}
@@ -689,6 +689,12 @@ var ErrNoValidValue = errors.New("no value it listed passes the value rule (lett
 // add words to the query, as in WHERE id = ${v} (#241). Quoted is ' or "
 // right before and the same right after.
 func Unquoted(q Query, names map[string]bool) []string {
+	return unquoted(q, names, nil)
+}
+
+// unquoted is Unquoted where a ${name} with no format counts as quoted for
+// the names in bare.
+func unquoted(q Query, names, bare map[string]bool) []string {
 	var out []string
 	seen := map[string]bool{}
 	var walk func(v any)
@@ -705,7 +711,7 @@ func Unquoted(q Query, names map[string]bool) []string {
 				}
 				name, f := parseRef(x[i+2 : i+2+end])
 				after := i + 2 + end + 1
-				quoted := quoting(f) || (i > 0 && after < len(x) && (x[i-1] == '\'' || x[i-1] == '"') && x[after] == x[i-1])
+				quoted := quoting(f) || (f == "" && bare[name]) || (i > 0 && after < len(x) && (x[i-1] == '\'' || x[i-1] == '"') && x[after] == x[i-1])
 				if names[name] && !quoted && !seen[name] {
 					seen[name] = true
 					out = append(out, name)
