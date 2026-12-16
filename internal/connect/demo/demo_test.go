@@ -11,7 +11,6 @@ import (
 	"github.com/neilpeterson/termetry/internal/connect"
 	"github.com/neilpeterson/termetry/internal/connect/demo"
 	"github.com/neilpeterson/termetry/internal/data"
-	"github.com/neilpeterson/termetry/internal/frame"
 )
 
 var now = time.Date(2026, 3, 10, 14, 7, 30, 0, time.UTC)
@@ -31,47 +30,6 @@ func q(fields map[string]string) connect.Query {
 
 func logsQ(kql string) connect.Query {
 	return q(map[string]string{"kind": "logs", "resource": res, "kql": kql})
-}
-
-func fetch(t *testing.T, cq connect.Query, w data.Window) frame.Frame {
-	t.Helper()
-	fs, err := conn().Query(context.Background(), cq, w)
-	if err != nil || len(fs) != 1 {
-		t.Fatalf("query: %v %d frames", err, len(fs))
-	}
-	return fs[0]
-}
-
-func field(t *testing.T, f frame.Frame, name string) frame.Field {
-	t.Helper()
-	for _, fl := range f.Fields {
-		if fl.Name == name {
-			return fl
-		}
-	}
-	t.Fatalf("no field %q in %v", name, names(f))
-	return frame.Field{}
-}
-
-func names(f frame.Frame) []string {
-	var out []string
-	for _, fl := range f.Fields {
-		out = append(out, fl.Name)
-	}
-	return out
-}
-
-func floats(t *testing.T, fl frame.Field) []float64 {
-	t.Helper()
-	var out []float64
-	for i := range fl.Values {
-		v, ok := fl.Float(i)
-		if !ok {
-			t.Fatalf("%s row %d: %v isn't a number", fl.Name, i, fl.Values[i])
-		}
-		out = append(out, v)
-	}
-	return out
 }
 
 // TestLoose: unknown keys and kinds are ignored, not errors.
