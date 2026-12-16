@@ -1,6 +1,6 @@
 # Keys
 
-Press `?` in termetry to see every key. In a terminal that shows images (Ghostty, Kitty, WezTerm, Rex) they open as one card with every group at once. Elsewhere a panel slides in from the right and scrolls.
+Press `?` in termetry to see every key. In a terminal that shows images (Ghostty, Kitty, WezTerm and Rex, a terminal built on libghostty; see [How charts draw](how-it-works/drawing.md#images-or-text)) they open as one card with every group at once. Elsewhere a panel slides in from the right and scrolls.
 
 A few rules cover most of them:
 - `esc` backs out one step and never quits. `q` quits.
@@ -137,7 +137,7 @@ termetry keeps each dashboard's last 200 versions. If you delete the file, its h
 | `p` | Pick the dashboard's [parameters](parameters.md) |
 | `l`, click the dashboard's name | Switch dashboards. Type to filter |
 | `?` | Show every key |
-| `q`, `ctrl+c` | Quit |
+| `q`, `ctrl+c` | Quit, closing the [coding agent](agent.md) termetry opened beside the dashboard in Rex |
 
 In the dashboard list, type to filter. `↑` `↓` (also `tab` `shift+tab` and `ctrl+n` `ctrl+p`) move, `pgup` `pgdn` move ten, `home` `end` go to the first or last, and `enter` opens.
 

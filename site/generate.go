@@ -15,7 +15,6 @@ import (
 	"github.com/neilpeterson/termetry/internal/app"
 	"github.com/neilpeterson/termetry/internal/catalog"
 	"github.com/neilpeterson/termetry/internal/config"
-	"github.com/neilpeterson/termetry/internal/connect/demo"
 	"github.com/neilpeterson/termetry/internal/data"
 	"github.com/neilpeterson/termetry/internal/history"
 	"github.com/neilpeterson/termetry/internal/picture"
@@ -46,7 +45,6 @@ var wide = map[string]int{"layout": 150}
 // site/data/themes.json). All of it is gitignored.
 func generate(root string) error {
 	time.Local = time.UTC
-	catalog.Use()
 	dir := filepath.Join(root, "site", "static", "pictures")
 	if err := os.RemoveAll(dir); err != nil {
 		return err
@@ -123,7 +121,7 @@ func guideExamples(root string) ([]example, error) {
 			if !strings.HasPrefix(m[1], "name: ") || !strings.Contains(m[1], "\npanes:") {
 				continue
 			}
-			dash, err := config.Parse([]byte(m[1]))
+			dash, err := config.Parse([]byte(m[1]), catalog.Catalog{})
 			if err != nil {
 				return fmt.Errorf("%s: %w", p, err)
 			}
@@ -161,7 +159,7 @@ func exampleRows(d *config.Dashboard) int {
 // shot draws a dashboard on demo data, as a terminal with Kitty graphics
 // shows it, and returns it as an SVG. crop leaves out the header.
 func shot(raw []byte, cols, rows int, crop bool) ([]byte, error) {
-	d, err := config.Parse(raw)
+	d, err := config.Parse(raw, catalog.Catalog{})
 	if err != nil {
 		return nil, err
 	}
@@ -181,13 +179,13 @@ func draw(d *config.Dashboard, cols, rows int) (*picture.Screen, error) {
 // what draws its screen at a size, which can differ: loading is the slow part.
 func open(d *config.Dashboard, rng string, cols, rows int) func(cols, rows int) (*picture.Screen, error) {
 	now := func() time.Time { return shotNow }
-	conn := demo.New()
+	conn := catalog.Demo()
 	conn.Now = now
 	px := pixels.New(true, picture.CellW*2, picture.CellH*2) // no Send: charts draw inline
 	px.Resend = true                                         // every frame, since it may be drawn again
 	m := app.New(app.Options{
 		Path: "picture.yaml", Dashboard: d, Demo: conn, Loader: data.NewLoader(""),
-		Range: rng, History: history.Memory(), Now: now, Pixels: px,
+		Range: rng, History: history.Memory(catalog.Catalog{}), Now: now, Pixels: px,
 	})
 	m.Update(tea.WindowSizeMsg{Width: cols, Height: rows})
 	m.LoadAll()
@@ -215,11 +213,10 @@ func writeThemes(root string) error {
 	var names []string
 	for _, t := range theme.Named {
 		names = append(names, t.Name)
-		render.SetBackground(t.Bg)
+		ui := render.NewUI(t.Bg)
 		fmt.Fprintf(&b, "[data-theme=%s]{--bg:%v;--tip:%v;--border:%v;--grid:%v;--cross:%v;--g1:%v;--g2:%v;--g3:%v}\n",
-			t.Name, render.Bg, render.TipBg, render.Border, render.Grid, render.Cross, t.G[0], t.G[1], t.G[2])
+			t.Name, ui.Bg, ui.TipBg, ui.Border, ui.Grid, ui.Cross, t.G[0], t.G[1], t.G[2])
 	}
-	render.SetBackground(theme.Default.Bg)
 	j, err := json.Marshal(names)
 	if err != nil {
 		return err

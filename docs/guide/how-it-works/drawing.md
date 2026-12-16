@@ -6,7 +6,7 @@ termetry draws charts in one of two ways, and picks the best one your terminal s
 
 | | Where |
 |---|---|
-| Smooth images, through the Kitty graphics protocol | Ghostty, Kitty, WezTerm and Rex |
+| Smooth images, through the Kitty graphics protocol | Ghostty, Kitty, WezTerm and Rex (a terminal built on libghostty, Ghostty's core) |
 | Text blocks (`▁▂▃▄▅▆▇█`) | Everywhere else, such as VS Code, Terminal.app, iTerm2, Windows Terminal and tmux |
 
 `-pixels off` forces text, and `-pixels on` forces images. Either way, the terminal must support truecolor.

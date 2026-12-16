@@ -1,0 +1,30 @@
+# A new dashboard on sample data. Point its panes at a real connection
+# (see the guide's Connections page), or press a to build it with your
+# coding agent.
+name: starter
+range: 1h
+connections:
+  sample:
+    type: demo
+panes:
+  - title: requests
+    type: line
+    width: full
+    query:
+      connection: sample
+      kind: logs
+      kql: |
+        AppRequests
+        | summarize requests = count(), failed = countif(Success == false)
+          by bin(TimeGenerated, _grain)
+  - title: slowest operations
+    type: table
+    width: full
+    query:
+      connection: sample
+      kind: logs
+      kql: |
+        AppRequests
+        | summarize requests = count(), p95_ms = percentile(DurationMs, 95)
+          by OperationName
+        | sort by p95_ms desc

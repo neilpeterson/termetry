@@ -53,7 +53,8 @@ Use the `gh` CLI for issues and PRs in [neilpeterson/termetry](https://github.co
 - Before pushing: `gofmt`, `go vet` and `go test ./...` must pass.
 - Don't change docs/spec.md in an implementation PR. If the spec looks wrong or incomplete, stop and comment on the issue. (A hands-on design session with the maintainer is different: code and spec land together; see docs/workflow.md.)
 - If the issue is ambiguous or you're blocked: comment with a specific question, add `needs-info`, unassign yourself, and stop. Don't guess.
-- Never merge PRs, close issues, force-push, or change the `needs-design` / `agent-ready` labels. Those are the maintainer's.
+- A local session merges its own PR once every CI check passes: `gh pr merge <n> --merge --admin` (the admin bypass stands in for the review GitHub won't let the maintainer give their own PR). Not a spec-only PR from `/decide`: its merge is the maintainer's design sign-off. A GitHub agent never merges.
+- Never merge another session's or agent's PR, close issues by hand, force-push, or change the `needs-design` / `agent-ready` labels. Those are the maintainer's.
 - New work found along the way becomes an issue (or a note to the maintainer), not part of the current PR.
 
 ## Conventions

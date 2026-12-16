@@ -1,29 +1,21 @@
 // Package demo is the built-in demo connection: `termetry demo` uses it in
-// place of every connection, so a dashboard renders without Azure. It is
-// not a connector type in the file format or the schema.
-//
-// It answers azure-shaped queries (metrics and logs) and github ones
-// (issues, prs, runs: made-up items through the github connector's own
-// frames) and prometheus ones (range, instant: made-up series through the
-// prometheus connector's own frames), and ignores keys it doesn't know. It doesn't run sqlserver
-// queries (#98). Every value is a function of the query and the time bucket,
-// never of the clock or a random seed, so refreshes, zooms, a previous
-// window and tests all see the same numbers. Shapes are chosen from names:
-// a metric's name and split, a log column's name.
+// place of every connection, so a dashboard renders without a source. It
+// imports no connector (#358): it is given the connectors that make up
+// data (connect.Demoer, wired in internal/catalog) and sends each query to
+// the first whose CheckQuery accepts it; the first Demoer also answers
+// what none accepts, so loose queries still draw. Every value is a
+// function of the query and the time bucket, never of the clock or a
+// random seed, so refreshes, zooms, a previous window and tests all see
+// the same numbers.
 package demo
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
-	"strings"
 	"sync/atomic"
 	"time"
 
 	"github.com/neilpeterson/termetry/internal/connect"
-	"github.com/neilpeterson/termetry/internal/connect/azure"
-	"github.com/neilpeterson/termetry/internal/connect/github"
-	"github.com/neilpeterson/termetry/internal/connect/prometheus"
 	"github.com/neilpeterson/termetry/internal/data"
 	"github.com/neilpeterson/termetry/internal/frame"
 )
@@ -40,12 +32,14 @@ type Connection struct {
 	// Now stamps frames (Meta.Fetched); nil = time.Now. Values never
 	// depend on it.
 	Now      func() time.Time
-	incident atomic.Int64 // when the made-up cluster's incident starts, unix ns; 0 = none
+	sources  []connect.Demoer
+	incident atomic.Int64 // when the made-up incident starts, unix ns; 0 = none
 }
 
-// StartIncident sets when the made-up cluster's incident starts: a bad
-// checkout deploy, in prometheus queries only. Demo mode calls it when the
-// welcome card closes.
+// StartIncident sets when the made-up incident starts (prometheus: a bad
+// checkout deploy in the made-up cluster), passed to every Demoer as
+// connect.DemoState.Incident. Demo mode calls it when the welcome card
+// closes.
 func (c *Connection) StartIncident(at time.Time) { c.incident.Store(at.UnixNano()) }
 
 func (c *Connection) incidentAt() time.Time {
@@ -55,14 +49,33 @@ func (c *Connection) incidentAt() time.Time {
 	return time.Time{}
 }
 
-// New is a demo connection.
-func New() *Connection { return &Connection{} }
+// New is a demo connection that answers with sources, asked in order: a
+// query goes to the first whose CheckQuery accepts it, and to the first
+// when none does.
+func New(sources ...connect.Demoer) *Connection { return &Connection{sources: sources} }
+
+// source is the Demoer that answers q (nil when there are none).
+func (c *Connection) source(q connect.Query) connect.Demoer {
+	for _, s := range c.sources {
+		if s.CheckQuery(q.Fields) == nil {
+			return s
+		}
+	}
+	if len(c.sources) > 0 {
+		return c.sources[0]
+	}
+	return nil
+}
 
 var (
 	_ connect.Connection = (*Connection)(nil)
 	_ connect.Describer  = (*Connection)(nil)
 	_ connect.Chooser    = (*Connection)(nil)
+	_ connect.Reacher    = (*Connection)(nil)
 )
+
+// Reach (connect.Reacher): made-up data, so no host and no sign-in.
+func (c *Connection) Reach() connect.Reach { return connect.Reach{} }
 
 // Subscriptions and ResourceGroups are what demo mode lists for
 // subscription and resource-group parameters: made-up names and
@@ -101,85 +114,23 @@ func (c *Connection) now() time.Time {
 	return time.Now()
 }
 
-// query is the keys the demo reads from any query; the rest are ignored.
-type query struct {
-	Kind        string `json:"kind"`
-	Resource    string `json:"resource"`
-	Workspace   string `json:"workspace"`
-	Metric      string `json:"metric"`
-	Aggregation string `json:"aggregation"`
-	Split       string `json:"split"`
-	KQL         string `json:"kql"`
-}
-
-func read(q connect.Query) query {
-	var raw map[string]any
-	json.Unmarshal(q.Fields, &raw)
-	s := func(k string) string {
-		v, _ := raw[k].(string)
-		return v
-	}
-	return query{Kind: s("kind"), Resource: s("resource"), Workspace: s("workspace"), Metric: s("metric"),
-		Aggregation: s("aggregation"), Split: s("split"), KQL: s("kql")}
-}
-
-// Describe names a query the way the azure connection would, without the
-// <placeholder> brackets.
+// Describe describes q as the connector that answers it does, from demo
+// data.
 func (c *Connection) Describe(q connect.Query) connect.Description {
-	v := read(q)
-	if prometheus.IsQuery(q.Fields) {
-		d := prometheus.Describe("", q.Fields)
-		d.From = From
-		return d
+	s := c.source(q)
+	if s == nil {
+		return connect.Description{From: From}
 	}
-	if github.IsKind(v.Kind) {
-		d := github.Describe(v.Kind, "", q.Fields)
-		d.From = From
-		return d
-	}
-	name := shortName(v.Resource)
-	if name == "" {
-		name = shortName(v.Workspace)
-	}
-	caption := v.Kind
-	switch {
-	case v.Metric != "":
-		caption = azure.MetricsCaption(v.Metric, v.Aggregation, v.Split)
-	case v.KQL != "":
-		caption = azure.LogsCaption(v.KQL)
-	}
-	return connect.Description{Name: name, Caption: caption, From: From}
+	d := s.DemoDescribe(q)
+	d.From = From
+	return d
 }
 
-// shortName is the last segment of a resource or workspace ID, without
-// <placeholder> brackets.
-func shortName(id string) string {
-	id = strings.Trim(id, "/ ")
-	if i := strings.LastIndex(id, "/"); i >= 0 {
-		id = id[i+1:]
-	}
-	return strings.NewReplacer("<", "", ">", "").Replace(id)
-}
-
-// Query answers q for w: a metrics query (one with a metric) as a time
-// series, a logs query (one with KQL) read loosely from its KQL, anything
-// else as a generic table.
+// Query answers q for w with made-up data from the connector it belongs to.
 func (c *Connection) Query(_ context.Context, q connect.Query, w data.Window) ([]frame.Frame, error) {
-	v := read(q)
-	now := c.now()
-	if v.Kind == "sql" {
-		return nil, errors.New("the demo doesn't run SQL queries")
+	s := c.source(q)
+	if s == nil {
+		return nil, errors.New("the demo has no data for this query")
 	}
-	if prometheus.IsQuery(q.Fields) {
-		return prometheus.DemoFrames(q.Fields, w, now, c.incidentAt())
-	}
-	if github.IsKind(v.Kind) {
-		return github.Frames(q.Fields, github.DemoItems(q.Fields, w), w, now), nil
-	}
-	if v.Metric != "" || v.Kind == "metrics" {
-		return []frame.Frame{metrics(v, w, now)}, nil
-	}
-	f := logs(v, w, now)
-	connect.AggregationsFromNames(&f) // as the azure connector does
-	return []frame.Frame{f}, nil
+	return s.Demo(q, w, connect.DemoState{Now: c.now(), Incident: c.incidentAt()})
 }

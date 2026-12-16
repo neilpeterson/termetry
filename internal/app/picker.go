@@ -191,45 +191,25 @@ func (m *Model) pickerPlace() string {
 	return config.FolderNames()
 }
 
-// drawPicker renders the picker as a centered panel.
-func (m *Model) drawPicker(c *render.Canvas, view render.Rect) render.Rect {
-	p := &m.picker
-	if !p.open {
-		return render.Rect{}
-	}
-	list := p.shown()
+// rect is where the picker's panel goes in view.
+func (p *pickerState) rect(view render.Rect) render.Rect {
 	w := min(view.W-4, 72)
 	h := min(view.H-2, max(len(p.pickerRows(p.all)), 3)+7)
-	r := render.Rect{X: view.X + (view.W-w)/2, Y: view.Y + 1, W: w, H: max(8, h)}
-	c.Fill(r, render.TipBg)
-	for y := r.Y; y < r.Y+r.H; y++ {
-		for x := r.X; x < r.X+r.W; x++ {
-			c.Set(x, y, ' ', render.Text, false)
-		}
-	}
-	c.Frame(r, render.Lerp(render.Border, m.baseTheme().G[1], 0.7))
-	c.Text(r.X+2, r.Y, " dashboards ", render.Title, true)
-	foot := " type to filter · enter open · esc close "
-	if m.o.Path == "" {
-		foot = " type to filter · enter open · ctrl+c quit "
-	}
-	c.Text(r.X+2, r.Y+r.H-1, render.Clip(foot, r.W-4), render.Dim, false)
+	return render.Rect{X: view.X + (view.W-w)/2, Y: view.Y + 1, W: w, H: max(8, h)}
+}
 
-	// the filter line
-	x := c.Text(r.X+2, r.Y+2, "› ", render.Accent, true)
-	x = c.Text(x, r.Y+2, render.Clip(p.q, r.W-6), render.Text, false)
-	c.Set(x, r.Y+2, '▏', render.Accent, false)
+// pickerListRows is how many list rows the panel r shows: all but the
+// filter, the blank row under it, the blank or error row and the borders.
+func pickerListRows(r render.Rect) int { return r.H - 6 }
 
-	rows := r.H - 6 // filter, blank, list..., blank/error, footer
-	top := r.Y + 4
-	switch {
-	case len(p.all) == 0:
-		c.Text(r.X+2, top, render.Clip("no dashboards in "+m.pickerPlace(), r.W-4), render.Dim, false)
-		return r
-	case len(list) == 0:
-		c.Text(r.X+2, top, "nothing matches", render.Dim, false)
-		return r
+// fit scrolls the list so the cursor's row, and the heading right above
+// it, are in the panel it gets in view (#360).
+func (p *pickerState) fit(view render.Rect) {
+	list := p.shown()
+	if len(p.all) == 0 || len(list) == 0 {
+		return
 	}
+	rows := pickerListRows(p.rect(view))
 	lines := p.pickerRows(list)
 	for i, l := range lines {
 		if l.idx != p.idx {
@@ -247,6 +227,46 @@ func (m *Model) drawPicker(c *render.Canvas, view render.Rect) render.Rect {
 		}
 	}
 	p.top = max(0, min(p.top, len(lines)-rows))
+}
+
+// drawPicker renders the picker as a centered panel.
+func (m *Model) drawPicker(c *render.Canvas, view render.Rect) render.Rect {
+	p := &m.picker
+	if !p.open {
+		return render.Rect{}
+	}
+	list := p.shown()
+	r := p.rect(view)
+	c.Fill(r, c.UI.TipBg)
+	for y := r.Y; y < r.Y+r.H; y++ {
+		for x := r.X; x < r.X+r.W; x++ {
+			c.Set(x, y, ' ', render.Text, false)
+		}
+	}
+	c.Frame(r, render.Lerp(c.UI.Border, m.baseTheme().G[1], 0.7))
+	c.Text(r.X+2, r.Y, " dashboards ", render.Title, true)
+	foot := " type to filter · enter open · esc close "
+	if m.o.Path == "" {
+		foot = " type to filter · enter open · ctrl+c quit "
+	}
+	c.Text(r.X+2, r.Y+r.H-1, render.Clip(foot, r.W-4), render.Dim, false)
+
+	// the filter line
+	x := c.Text(r.X+2, r.Y+2, "› ", render.Accent, true)
+	x = c.Text(x, r.Y+2, render.Clip(p.q, r.W-6), render.Text, false)
+	c.Set(x, r.Y+2, '▏', render.Accent, false)
+
+	rows := pickerListRows(r)
+	top := r.Y + 4
+	switch {
+	case len(p.all) == 0:
+		c.Text(r.X+2, top, render.Clip("no dashboards in "+m.pickerPlace(), r.W-4), render.Dim, false)
+		return r
+	case len(list) == 0:
+		c.Text(r.X+2, top, "nothing matches", render.Dim, false)
+		return r
+	}
+	lines := p.pickerRows(list)
 	for i := p.top; i < len(lines) && i < p.top+rows; i++ {
 		l, y := lines[i], top+i-p.top
 		if l.idx < 0 {
@@ -257,7 +277,7 @@ func (m *Model) drawPicker(c *render.Canvas, view render.Rect) render.Rect {
 		sel := l.idx == p.idx
 		if sel {
 			for xx := r.X + 1; xx < r.X+r.W-1; xx++ {
-				c.Paint(xx, y, render.Lerp(render.TipBg, render.Accent, 0.25))
+				c.Paint(xx, y, render.Lerp(c.UI.TipBg, render.Accent, 0.25))
 			}
 			c.Text(r.X+2, y, "›", render.Accent, true)
 		}

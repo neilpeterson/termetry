@@ -56,6 +56,7 @@ func TestCheck(t *testing.T) {
 	os.WriteFile("good.yaml", []byte("name: good\nrange: 1h\npanes:\n"+checkPane("requests", "RequestCount")), 0o644)
 	os.WriteFile("quiet.yaml", []byte("name: quiet\npanes:\n"+checkPane("requests", "RequestCount")+checkPane("quiet", "Empty")), 0o644)
 	os.WriteFile("bad.yaml", []byte("name: bad\npanes:\n"+checkPane("broken", "Nope")), 0o644)
+	os.WriteFile("sample.yaml", []byte("name: sample\nconnections:\n  sample: {type: demo}\npanes:\n  - {title: t, type: table, query: {connection: sample, kind: logs, kql: T}}\n"), 0o644)
 	os.WriteFile("param.yaml", []byte("name: param\nparameters:\n  - {name: metric, type: text, default: RequestCount}\npanes:\n"+checkPane("chosen", "${metric}")), 0o644)
 
 	for _, c := range []struct {
@@ -72,6 +73,7 @@ func TestCheck(t *testing.T) {
 		{[]string{"check", "-param", "metric=Empty", "param"}, 0, "no data"},
 		{[]string{"check", "-range", "7d", "good"}, 0, "good.yaml · 7d"},
 		{[]string{"check", "good"}, 0, "good.yaml · 1h"}, // the file's range
+		{[]string{"check", "sample"}, 0, "connections: sample (demo: no network)"},
 		{[]string{"check", "-range", "2h", "good"}, 2, ""},
 		{[]string{"check"}, 2, ""},
 		{[]string{"check", "missing"}, 1, ""},
@@ -96,6 +98,33 @@ func TestCheck(t *testing.T) {
 	}
 	if files, _ := os.ReadDir(filepath.Join(dir, "cfg")); len(files) > 0 {
 		t.Errorf("check wrote to the config folder: %v", files)
+	}
+}
+
+// TestReachLine (#365): a connection's line says its type, hosts and
+// sign-in.
+func TestReachLine(t *testing.T) {
+	for _, c := range []struct {
+		c    check.Connection
+		want string
+	}{
+		{check.Connection{Type: "azure", Hosts: []string{"management.azure.com", "api.loganalytics.io"}, SignIn: "az login"}, "azure: management.azure.com, api.loganalytics.io · az login"},
+		{check.Connection{Type: "prometheus", Hosts: []string{"prom.example.com"}}, "prometheus: prom.example.com · no sign-in"},
+		{check.Connection{Type: "demo", Hosts: []string{}}, "demo: no network"},
+		{check.Connection{Type: "other"}, "other: hosts not known"},
+		{check.Connection{Type: "prometheus", Hosts: []string{"a\x1b]52;c;x\x07"}}, "prometheus: a\ufffd]52;c;x\ufffd · no sign-in"},
+	} {
+		if got := reach(c.c); got != c.want {
+			t.Errorf("%+v: %q, want %q", c.c, got, c.want)
+		}
+	}
+	var out bytes.Buffer
+	printReport(&out, check.Report{File: "f.yaml", Connections: []check.Connection{
+		{Name: "az", Type: "azure", Hosts: []string{"management.azure.com"}, SignIn: "az login"},
+		{Name: "prom", Type: "prometheus", Hosts: []string{"prom.example.com"}},
+	}})
+	if !strings.Contains(out.String(), "connections: az (azure: management.azure.com · az login)\n             prom (prometheus: prom.example.com · no sign-in)\n") {
+		t.Errorf("connections lines:\n%s", out.String())
 	}
 }
 

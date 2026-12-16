@@ -7,6 +7,7 @@ import (
 
 	"github.com/neilpeterson/termetry/examples"
 	"github.com/neilpeterson/termetry/internal/app"
+	"github.com/neilpeterson/termetry/internal/catalog"
 	"github.com/neilpeterson/termetry/internal/config"
 	"github.com/neilpeterson/termetry/internal/connect/demo"
 	"github.com/neilpeterson/termetry/internal/data"
@@ -26,18 +27,18 @@ type demoMode struct {
 
 // newDemo opens the embedded sample raw, called name, in demo mode.
 func newDemo(name string, raw []byte) (*demoMode, error) {
-	d, err := config.Parse(raw)
+	d, err := config.Parse(raw, catalog.Catalog{})
 	if err != nil {
 		return nil, fmt.Errorf("%s: %w", name, err)
 	}
-	dm := &demoMode{path: name + ".yaml", dash: d, hist: history.Memory()}
+	dm := &demoMode{path: name + ".yaml", dash: d, hist: history.Memory(catalog.Catalog{})}
 	if err := dm.hist.WriteFile(dm.path, raw); err != nil {
 		return nil, err
 	}
 	if _, _, err := dm.hist.SaveBytes(dm.path, raw, history.ByStart, "opened"); err != nil {
 		return nil, err
 	}
-	dm.conn = demo.New()
+	dm.conn = catalog.Demo()
 	return dm, nil
 }
 
@@ -69,7 +70,7 @@ func (dm *demoMode) open(c app.Choice) (string, *config.Dashboard, error) {
 	if !ok {
 		return "", nil, fmt.Errorf("no sample named %q", c.Name)
 	}
-	d, err := config.Parse(s.YAML)
+	d, err := config.Parse(s.YAML, catalog.Catalog{})
 	if err != nil {
 		return "", nil, fmt.Errorf("%s: %w", c.Name, err)
 	}

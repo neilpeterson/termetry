@@ -22,7 +22,7 @@ import (
 
 func parse(t *testing.T, src string) *config.Dashboard {
 	t.Helper()
-	d, err := config.Parse([]byte(src))
+	d, err := config.Parse([]byte(src), catalog.Catalog{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -216,7 +216,6 @@ panes:
 // TestPreviousWindow: only widgets that compare (stat) fetch the previous
 // window, cached under its own key, and their delta shows once it lands.
 func TestPreviousWindow(t *testing.T) {
-	catalog.Use()
 	d := parse(t, `name: x
 panes:
   - title: chart
@@ -441,18 +440,18 @@ func TestFilledTilesSpread(t *testing.T) {
 		r := m.frame.screen[i]
 		y := r.Y + r.H/2
 		for x := r.X + 1; x < r.X+r.W-1; x++ {
-			if bg := m.canvas.At(x, y).BG; bg != render.Bg {
+			if bg := m.canvas.At(x, y).BG; bg != m.canvas.UI.Bg {
 				return bg
 			}
 		}
-		return render.Bg
+		return m.canvas.UI.Bg
 	}
 	for i, slot := range map[int]float64{0: 0, 1: 0.5, 3: 1} {
-		if want := render.Lerp(th.G.At(slot), render.Bg, 0.12); fill(i) != want {
+		if want := render.Lerp(th.G.At(slot), m.canvas.UI.Bg, 0.12); fill(i) != want {
 			t.Errorf("pane %d: fill %v, want %v (slot %v)", i, fill(i), want, slot)
 		}
 	}
-	if got := fill(2); got != render.Bg {
+	if got := fill(2); got != m.canvas.UI.Bg {
 		t.Errorf("color: value pane is filled: %v", got)
 	}
 
@@ -465,8 +464,34 @@ func TestFilledTilesSpread(t *testing.T) {
 	m.View()
 	ember, dusk := m.themeFor(0), m.themeFor(2)
 	for i, want := range []render.RGB{ember.G.At(0), ember.G.At(1), dusk.G.At(0), dusk.G.At(1)} {
-		if got := fill(i); got != render.Lerp(want, render.Bg, 0.12) {
-			t.Errorf("own theme, pane %d: fill %v, want %v", i, got, render.Lerp(want, render.Bg, 0.12))
+		if got := fill(i); got != render.Lerp(want, m.canvas.UI.Bg, 0.12) {
+			t.Errorf("own theme, pane %d: fill %v, want %v", i, got, render.Lerp(want, m.canvas.UI.Bg, 0.12))
 		}
+	}
+}
+
+// TestSnapshotNoPrevious (#350): a stat over a query whose result doesn't
+// depend on the window (an inventory) fetches no previous window.
+func TestSnapshotNoPrevious(t *testing.T) {
+	d := parse(t, `name: x
+panes:
+  - title: resources
+    type: stat
+    height: 9
+    query: {kind: metrics, resource: `+res+`, metric: Inventory}
+  - title: total
+    type: stat
+    height: 9
+    query: {kind: metrics, resource: `+res+`, metric: Failures}
+`)
+	f := conn(5)
+	f.Desc = func(q connect.Query) connect.Description {
+		desc := describe(q)
+		desc.Snapshot = read(q).Metric == "Inventory"
+		return desc
+	}
+	m := open(t, Options{Dashboard: d, Connections: conns(f), Loader: data.NewLoader("")})
+	if m.ps[0].compare || !m.ps[1].compare {
+		t.Errorf("compare: snapshot %v, metrics %v", m.ps[0].compare, m.ps[1].compare)
 	}
 }

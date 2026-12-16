@@ -112,6 +112,12 @@ func (r *Rex) Alive(block string) bool {
 	return err == nil
 }
 
+// Close closes a block, ending what runs in it.
+func (r *Rex) Close(block string) error {
+	_, err := r.exec("block", "close", block)
+	return err
+}
+
 // Focus focuses a block.
 func (r *Rex) Focus(block string) error {
 	_, err := r.exec("focus", block)

@@ -1,5 +1,5 @@
-// Package examples embeds the example dashboard: `termetry new` writes it
-// as a starter file, and `termetry demo` opens it on built-in data.
+// Package examples embeds the example dashboard, which `termetry demo` opens
+// on built-in data, and the starter `termetry new` writes (#336).
 package examples
 
 import _ "embed"
@@ -20,7 +20,6 @@ type Named struct {
 
 // The sample each command opens when none is named.
 const (
-	DefaultNew  = "cluster"
 	DefaultDemo = "cluster"
 )
 

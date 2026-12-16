@@ -5,6 +5,7 @@ import (
 	"html"
 	"strings"
 
+	"github.com/neilpeterson/termetry/internal/catalog"
 	"github.com/neilpeterson/termetry/internal/config"
 	"github.com/neilpeterson/termetry/internal/picture"
 )
@@ -21,7 +22,7 @@ const (
 
 // window draws the picture from the whole demo dashboard, over its own range.
 func window(demo []byte) ([]byte, error) {
-	d, err := config.Parse(demo)
+	d, err := config.Parse(demo, catalog.Catalog{})
 	if err != nil {
 		return nil, err
 	}

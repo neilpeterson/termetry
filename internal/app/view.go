@@ -27,14 +27,29 @@ func (m *Model) layout(dw, vh int) ([]render.Rect, int) {
 	return layoutPanes(m.dash.Panes, catalog.Type, dw, vh)
 }
 
-// View draws the frame.
+// paneTop is the screen row the pane area starts on: the header row, then
+// a blank row.
+const paneTop = 2
+
+// paneArea is the pane area on screen at the current size.
+func (m *Model) paneArea() render.Rect {
+	return render.Rect{X: 0, Y: paneTop, W: m.w, H: m.h - paneTop}
+}
+
+// View draws the frame. It changes no state the keys act on: Update keeps
+// the selection and every scroll in bounds (fit, #360). The one exception
+// is what View records about the frame it drew, for the next mouse event
+// and the compositor: hit-test geometry (frame, top, dw, rangeTabs,
+// nameSpan, the panels' rects, the editor's areas), the canvas, whether
+// the help went up as an image (cards), memoized card layouts, and the
+// images it queues.
 func (m *Model) View() string {
 	if m.w == 0 {
 		return ""
 	}
 	w, h := m.w, m.h
-	render.SetBackground(m.baseTheme().Bg) // the dashboard's theme sets the screen's (#111)
-	c := render.NewCanvas(w, h)
+	ui := render.NewUI(m.baseTheme().Bg) // the dashboard's theme sets the screen's (#111)
+	c := render.NewCanvas(w, h, ui)
 	m.canvas = c
 	m.o.Pixels.BeginFrame()
 	if w < MinW || h < MinH {
@@ -43,14 +58,11 @@ func (m *Model) View() string {
 		m.o.Pixels.Place(c, 0, render.Rect{}, nil)
 		return c.String()
 	}
-	const top = 2 // the header row, then a blank row
+	top := paneTop
 	m.top = top
 	vh := h - top
 	dw := w
 	m.dw = dw
-	if len(m.ps) > 0 && m.sel.pos >= len(m.ps) {
-		m.sel.pos = len(m.ps) - 1
-	}
 
 	rects, total := m.layout(dw, vh)
 	if !m.sel.full {
@@ -62,12 +74,10 @@ func (m *Model) View() string {
 		total = vh
 	case m.shotAll: // a picture of every pane (#286): laid out for the screen, drawn whole
 		h, vh = top+total, total
-		c = render.NewCanvas(w, h)
+		c = render.NewCanvas(w, h, ui)
 		m.canvas = c
 	default:
-		m.maxScroll = max(0, total-vh)
-		m.scroll = max(0, min(m.scroll, m.maxScroll))
-		scroll = m.scroll
+		scroll = m.scroll // in bounds: fit keeps it there
 	}
 	dy := top - scroll
 	view := render.Rect{X: 0, Y: top, W: dw, H: vh}
@@ -76,7 +86,7 @@ func (m *Model) View() string {
 		return render.Rect{X: r.X, Y: y0, W: r.W, H: max(0, y1-y0)}
 	}
 
-	tall := render.NewCanvas(dw, total)
+	tall := render.NewCanvas(dw, total, ui)
 	var occluders []render.Rect
 	now := m.o.Now()
 	w0 := m.Window()
@@ -119,8 +129,6 @@ func (m *Model) View() string {
 		if t, ok := m.flash[i]; ok {
 			if e := now.Sub(t); e < flashFor {
 				flash = 1 - float64(e)/float64(flashFor)
-			} else {
-				delete(m.flash, i)
 			}
 		}
 		p.Draw(tall, r, p.context(widgets.DrawContext{
@@ -168,7 +176,7 @@ func (m *Model) View() string {
 		th := max(1, vh*vh/total)
 		ty := top + (vh-th)*m.scroll/m.maxScroll
 		for y := top; y < h; y++ {
-			ch, col := '│', render.Border
+			ch, col := '│', c.UI.Border
 			if y >= ty && y < ty+th {
 				ch, col = '┃', m.baseTheme().G[0]
 			}
@@ -252,7 +260,7 @@ func (m *Model) header(c *render.Canvas, dw int) {
 		tx = c.Text(tx, 0, "◂ ", render.Dim, false)
 		if len(m.zooms) == 0 {
 			for k := 0; k < len(r.Label)+2; k++ {
-				c.Paint(tx+k, 0, render.Lerp(render.Bg, render.Accent, 0.85))
+				c.Paint(tx+k, 0, render.Lerp(c.UI.Bg, render.Accent, 0.85))
 			}
 			c.Text(tx+1, 0, r.Label, render.Title, true)
 		} else {
@@ -264,7 +272,7 @@ func (m *Model) header(c *render.Canvas, dw int) {
 			m.rangeTabs = append(m.rangeTabs, rangeTab{tx, tx + len(r.Label) + 2, i}) // label and its padding
 			if i == m.rangeIdx && len(m.zooms) == 0 {
 				for k := 0; k < len(r.Label)+2; k++ {
-					c.Paint(tx+k, 0, render.Lerp(render.Bg, render.Accent, 0.85))
+					c.Paint(tx+k, 0, render.Lerp(c.UI.Bg, render.Accent, 0.85))
 				}
 				c.Text(tx+1, 0, r.Label, render.Title, true)
 			} else {
@@ -278,7 +286,7 @@ func (m *Model) header(c *render.Canvas, dw int) {
 	if zoom != "" {
 		zx := limit - render.Width(zoom)
 		for i := range []rune(zoom) {
-			c.Paint(zx+i, 0, render.Lerp(render.Bg, m.baseTheme().G[0], 0.55))
+			c.Paint(zx+i, 0, render.Lerp(c.UI.Bg, m.baseTheme().G[0], 0.55))
 		}
 		c.Text(zx, 0, zoom, render.Title, true)
 		limit = zx - 2
@@ -345,12 +353,31 @@ func tabsWidth(compact bool) int {
 
 // headerLeft parts: "termetry  ›  <name>", the demo badge, and in full
 // screen "  ›  <pane>".
-const headerSep, demoBadge = "  ›  ", " demo "
+const headerSep, demoBadge, sampleBadge = "  ›  ", " demo ", " sample data "
+
+// badge is the header's badge: demo in demo mode, sample data when a pane
+// still reads a demo connection (a new dashboard, #336), else none.
+func (m *Model) badge() string {
+	if m.o.Demo != nil {
+		return demoBadge
+	}
+	if m.dash == nil {
+		return ""
+	}
+	for _, p := range m.dash.Panes {
+		for _, q := range p.AllQueries() {
+			if c, ok := m.dash.Connection(q.ConnectionName()); ok && c.Type == "demo" {
+				return sampleBadge
+			}
+		}
+	}
+	return ""
+}
 
 func (m *Model) headerLeftWidth() int {
 	n := render.Width(config.Name) + render.Width(headerSep) + render.Width(m.dash.Name)
-	if m.o.Demo != nil {
-		n += 2 + render.Width(demoBadge)
+	if b := m.badge(); b != "" {
+		n += 2 + render.Width(b)
 	}
 	if p := m.selectedPane(); m.sel.full && p != nil {
 		n += render.Width(headerSep) + render.Width(p.name())
@@ -385,12 +412,12 @@ func (m *Model) headerLeft(c *render.Canvas, limit int) int {
 	x = c.Text(x, 0, headerSep, render.Dim, false)
 	m.nameSpan = [2]int{x, x + render.Width(name)}
 	x = c.Text(x, 0, name, render.Text, false)
-	if m.o.Demo != nil { // demo mode: built-in data, nothing saved
+	if b := m.badge(); b != "" { // demo mode, or panes still on sample data
 		x += 2
-		for i := range len(demoBadge) {
-			c.Paint(x+i, 0, render.Lerp(render.Bg, m.baseTheme().G[1], 0.55))
+		for i := range render.Width(b) {
+			c.Paint(x+i, 0, render.Lerp(c.UI.Bg, m.baseTheme().G[1], 0.55))
 		}
-		x = c.Text(x, 0, demoBadge, render.Title, true)
+		x = c.Text(x, 0, b, render.Title, true)
 	}
 	if pane != "" {
 		x = c.Text(x, 0, headerSep, render.Dim, false)
@@ -479,12 +506,38 @@ var helpSections = []struct {
 	{"app", [][2]string{{"l", "dashboards"}, {"p", "parameters"}, {"?", "this panel"}, {"q", "quit"}}},
 }
 
+// helpRow is a row of the ? panel's content: a group title, a key, or
+// blank.
+type helpRow struct {
+	title string
+	key   [2]string
+}
+
+// helpRows is the panel's content: each group's title, a blank row, its
+// keys, then a blank row before the next group. It scrolls when it doesn't
+// fit; the blank rows under the title and above the footer hold the ↑ / ↓
+// markers.
+var helpRows = func() []helpRow {
+	var rows []helpRow
+	for i, s := range helpSections {
+		if i > 0 {
+			rows = append(rows, helpRow{})
+		}
+		rows = append(rows, helpRow{title: s.title}, helpRow{})
+		for _, k := range s.keys {
+			rows = append(rows, helpRow{key: k})
+		}
+	}
+	return rows
+}()
+
+// helpShown is how many content rows fit in a panel h rows tall: all but
+// the borders, the blank rows that hold the markers and the footer.
+func helpShown(h int) int { return max(0, h-5) }
+
 // drawHelp renders the fly-out at its slide position.
 func (m *Model) drawHelp(c *render.Canvas, top int) render.Rect {
 	m.cards.help = false
-	if !m.help.open && m.cards.shown {
-		m.help.t = 0 // the image card closes at once: no text fly-out sliding out
-	}
 	if m.help.t <= 0 {
 		m.help.rect = render.Rect{}
 		return m.help.rect
@@ -505,36 +558,18 @@ func (m *Model) drawHelp(c *render.Canvas, top int) render.Rect {
 	for y := r.Y; y < r.Y+r.H; y++ {
 		for x := r.X; x < r.X+r.W; x++ {
 			c.Set(x, y, ' ', render.Text, false)
-			c.Paint(x, y, render.TipBg)
+			c.Paint(x, y, c.UI.TipBg)
 		}
 	}
 	g := m.baseTheme().G
-	c.Frame(r, render.Lerp(render.Border, g[1], 0.7))
+	c.Frame(r, render.Lerp(c.UI.Border, g[1], 0.7))
 	tx := c.Text(r.X+2, r.Y, " ", render.Title, false)
 	tx = c.Text(tx, r.Y, "?", render.Accent, true)
 	c.Text(tx, r.Y, " commands ", render.Title, true)
-	// The content is a list of rows: a group title, a blank row, its keys,
-	// then a blank row before the next group. It scrolls when it doesn't fit; the
-	// blank rows under the title and above the footer hold the ↑ / ↓ markers.
-	type row struct {
-		title string
-		key   [2]string
-	}
-	var rows []row
-	for i, s := range helpSections {
-		if i > 0 {
-			rows = append(rows, row{})
-		}
-		rows = append(rows, row{title: s.title}, row{})
-		for _, k := range s.keys {
-			rows = append(rows, row{key: k})
-		}
-	}
+	rows := helpRows
 	y0, y1 := r.Y+2, r.Y+r.H-3 // content rows [y0, y1); the footer is at r.H-2
-	n := max(0, y1-y0)
-	m.help.max = max(0, len(rows)-n)
-	m.help.scroll = max(0, min(m.help.max, m.help.scroll))
-	keysIn := func(rs []row) int {
+	n := helpShown(r.H)
+	keysIn := func(rs []helpRow) int {
 		c := 0
 		for _, rw := range rs {
 			if rw.key[0] != "" {

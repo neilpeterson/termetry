@@ -9,17 +9,24 @@ import (
 	"strings"
 	"time"
 
+	"github.com/neilpeterson/termetry/internal/connect"
 	"github.com/neilpeterson/termetry/internal/connect/noise"
 	"github.com/neilpeterson/termetry/internal/data"
 	"github.com/neilpeterson/termetry/internal/frame"
 )
 
-// IsQuery reports whether fields are a prometheus query (the demo
-// connection answers those with DemoFrames).
-func IsQuery(fields json.RawMessage) bool {
-	var v query
-	json.Unmarshal(fields, &v)
-	return (v.Kind == "range" || v.Kind == "instant") && v.PromQL != ""
+var _ connect.Demoer = (*Connector)(nil)
+
+// Demo answers a range or instant query with a made-up Kubernetes
+// cluster's series (demoFrames), and its incident from s.Incident (#358).
+func (*Connector) Demo(q connect.Query, w data.Window, s connect.DemoState) ([]frame.Frame, error) {
+	return demoFrames(q.Fields, w, s.Now, s.Incident)
+}
+
+// DemoDescribe describes a query as a connection would, without a
+// connection name.
+func (*Connector) DemoDescribe(q connect.Query) connect.Description {
+	return describe("", q.Fields)
 }
 
 // byClause is the labels an expression groups by: "sum by (a, b) (…)" or
@@ -271,14 +278,14 @@ func (d demoShape) at(seed uint64, t time.Time, step time.Duration, sev float64)
 	return math.Max(0, v)
 }
 
-// DemoFrames are made-up frames for a prometheus query in w, for termetry
+// demoFrames are made-up frames for a prometheus query in w, for termetry
 // demo: one series per value of the labels it groups by (rows of a
 // made-up cluster for pod and node labels), shaped through the
 // connector's own frames. Values depend only on the query and the time,
 // never on the clock.
 //
 // inc starts the demo's incident (see severity); zero for none.
-func DemoFrames(fields json.RawMessage, w data.Window, now, inc time.Time) ([]frame.Frame, error) {
+func demoFrames(fields json.RawMessage, w data.Window, now, inc time.Time) ([]frame.Frame, error) {
 	v, err := readQuery(fields)
 	if err != nil {
 		return nil, err

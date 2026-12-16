@@ -26,7 +26,7 @@ func TestPixels(t *testing.T) {
 	fs := series(w, "sum", map[string][]float64{"East": flat(48, 10), "West": flat(48, 4)})
 	p.SetData(w, fs, nil)
 	p.SetPrevious(w.Key, series(data.Previous(w), "sum", map[string][]float64{"East": flat(48, 8), "West": flat(48, 4)}), nil)
-	cv := render.NewCanvas(60, 11)
+	cv := render.NewCanvas(60, 11, render.DefaultUI)
 	p.Draw(cv, render.Rect{W: 60, H: 11}, pixCtx(w))
 	out := cv.Plain()
 	for _, s := range []string{"East", "West", "▲ 25.0%"} {
@@ -81,8 +81,8 @@ func TestPixelsColors(t *testing.T) {
 	if a.Num != "9" || a.Unit != "ms" {
 		t.Errorf("value %q unit %q", a.Num, a.Unit)
 	}
-	buf := pixels.NewBuffer(160, 144, render.Bg)
-	paintArt(buf, a, 8, 16, 1, render.CurrentUI())
+	buf := pixels.NewBuffer(160, 144, render.DefaultUI.Bg)
+	paintArt(buf, a, 8, 16, 1, render.DefaultUI)
 	if n := count(buf, render.StatusWarn); n < 100 {
 		t.Errorf("%d warn pixels", n)
 	}
@@ -93,9 +93,9 @@ func TestPixelsColors(t *testing.T) {
 	if a := pt.art; *a.Flat != ink || *a.SparkFlat != render.Lerp(ink, fill, 0.3) || a.UnitCol != render.Lerp(ink, fill, 0.3) {
 		t.Errorf("filled colors %+v", a)
 	}
-	buf = pixels.NewBuffer(160, 144, render.Bg)
-	paintArt(buf, pt.art, 8, 16, 1, render.CurrentUI())
-	if buf.At(2, 2) != render.Bg || buf.At(12, 2) == render.Bg {
+	buf = pixels.NewBuffer(160, 144, render.DefaultUI.Bg)
+	paintArt(buf, pt.art, 8, 16, 1, render.DefaultUI)
+	if buf.At(2, 2) != render.DefaultUI.Bg || buf.At(12, 2) == render.DefaultUI.Bg {
 		t.Error("the fill leaves a column free at each side")
 	}
 	if count(buf, ink) < 100 {
@@ -108,7 +108,7 @@ func TestPixelsTextValue(t *testing.T) {
 	w := data.PresetWindow("4h", now)
 	p := mustNew(t, config.Pane{Title: "x", Type: "stat"})
 	p.SetData(w, oneRow("value", math.Inf(1)), nil)
-	cv := render.NewCanvas(40, 11)
+	cv := render.NewCanvas(40, 11, render.DefaultUI)
 	p.Draw(cv, render.Rect{W: 40, H: 11}, pixCtx(w))
 	if !strings.Contains(cv.Plain(), "+Inf") {
 		t.Errorf("no text value:\n%s", cv.Plain())

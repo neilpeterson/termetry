@@ -116,7 +116,7 @@ func merge(of *frame.Frame, nf frame.Frame, cut, start time.Time) frame.Frame {
 
 	out := frame.Frame{Name: nf.Name, Meta: nf.Meta}
 	if of != nil && of.Meta.Capped > out.Meta.Capped {
-		out.Meta.Capped = of.Meta.Capped
+		out.Meta.Capped, out.Meta.CappedOf = of.Meta.Capped, of.Meta.CappedOf
 	}
 	for _, k := range keys {
 		f := tmpl[k]

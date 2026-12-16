@@ -51,7 +51,7 @@ func ctx(th theme.Theme) widgets.DrawContext {
 func draw(p *Pane, fs []frame.Frame, w, h int, c widgets.DrawContext) *render.Canvas {
 	p.SetData(c.Window, fs, nil)
 	p.arrived[c.Window.Key] = now // grow-in long done (ctx.Now is an hour later)
-	cv := render.NewCanvas(w, h)
+	cv := render.NewCanvas(w, h, render.DefaultUI)
 	p.Draw(cv, render.Rect{W: w, H: h}, c)
 	return cv
 }
@@ -175,7 +175,7 @@ func TestOverflowScroll(t *testing.T) {
 	if p.Scroll() != 11 {
 		t.Errorf("G: %d", p.Scroll())
 	}
-	cv = render.NewCanvas(60, 14)
+	cv = render.NewCanvas(60, 14, render.DefaultUI)
 	p.Draw(cv, render.Rect{W: 60, H: 14}, c)
 	if out := lines(cv); !strings.Contains(out[11], "api-19") {
 		t.Errorf("scrolled to the end: %q", out[11])
@@ -293,21 +293,21 @@ func TestHover(t *testing.T) {
 	draw(p, table([]string{"orders", "users"}, []float64{12345, 4115}), 60, 16, c)
 	y := 3 // the first bar
 	p.Mouse(tea.MouseMsg{X: 20, Y: y, Action: tea.MouseActionMotion})
-	cv := render.NewCanvas(60, 16)
+	cv := render.NewCanvas(60, 16, render.DefaultUI)
 	p.Draw(cv, render.Rect{W: 60, H: 16}, c)
 	text := cv.Plain()
 	if !strings.Contains(text, "12,345") || !strings.Contains(text, "75.0% of total") {
 		t.Errorf("tooltip:\n%s", text)
 	}
 	c.Inspect = false
-	cv = render.NewCanvas(60, 16)
+	cv = render.NewCanvas(60, 16, render.DefaultUI)
 	p.Draw(cv, render.Rect{W: 60, H: 16}, c)
 	if strings.Contains(cv.Plain(), "% of total") {
 		t.Error("i turns the tooltip off")
 	}
 	c.Inspect = true
 	p.Mouse(tea.MouseMsg{X: 70, Y: 40, Action: tea.MouseActionMotion})
-	cv = render.NewCanvas(60, 16)
+	cv = render.NewCanvas(60, 16, render.DefaultUI)
 	p.Draw(cv, render.Rect{W: 60, H: 16}, c)
 	if strings.Contains(cv.Plain(), "% of total") {
 		t.Error("no tooltip off the bars")
@@ -328,7 +328,7 @@ func TestNarrow(t *testing.T) {
 	if l[x-1] != ' ' || l[x-2] != '│' {
 		t.Errorf("the label starts the track (no label column): %q", string(l))
 	}
-	if c := cv.At(x, y); c.BG == render.Bg || !c.Bold {
+	if c := cv.At(x, y); c.BG == render.DefaultUI.Bg || !c.Bold {
 		t.Errorf("a label on a filled cell is dark on the bar: %+v", c)
 	}
 }
@@ -337,20 +337,20 @@ func TestNarrow(t *testing.T) {
 func TestStates(t *testing.T) {
 	p := newPane(t, config.Pane{})
 	c := ctx(theme.Default)
-	cv := render.NewCanvas(60, 14)
+	cv := render.NewCanvas(60, 14, render.DefaultUI)
 	p.Draw(cv, render.Rect{W: 60, H: 14}, c)
 	if !strings.Contains(cv.Plain(), "loading") {
 		t.Errorf("loading:\n%s", cv.Plain())
 	}
 	p.SetData(c.Window, nil, fmt.Errorf("boom"))
-	cv = render.NewCanvas(60, 14)
+	cv = render.NewCanvas(60, 14, render.DefaultUI)
 	p.Draw(cv, render.Rect{W: 60, H: 14}, c)
 	if !strings.Contains(cv.Plain(), "error: boom") {
 		t.Errorf("error:\n%s", cv.Plain())
 	}
 	draw(p, table([]string{"a"}, []float64{1}), 60, 14, c)
 	p.SetData(c.Window, nil, fmt.Errorf("timeout"))
-	cv = render.NewCanvas(60, 14)
+	cv = render.NewCanvas(60, 14, render.DefaultUI)
 	p.Draw(cv, render.Rect{W: 60, H: 14}, c)
 	if !strings.Contains(cv.Plain(), "refresh failed: timeout") || !strings.Contains(cv.Plain(), "█") {
 		t.Errorf("stale keeps the bars:\n%s", cv.Plain())
@@ -385,14 +385,14 @@ func TestRasterize(t *testing.T) {
 	p := newPane(t, config.Pane{})
 	comp := pixels.New(true, 8, 16)
 	shown := []widgets.Category{{Label: "a", Value: 50}}
-	cv := render.NewCanvas(40, 4)
+	cv := render.NewCanvas(40, 4, render.DefaultUI)
 	track := render.Rect{X: 0, Y: 0, W: 40, H: 2}
 	c := widgets.DrawContext{Pixels: comp, OnScreen: true, ID: 3}
 	// draw through a recording compositor: raster runs inline (Send nil)
 	if !p.image(cv, c, track, shown, []render.Gradient{th.G}, 1, 0, 100) {
 		t.Fatal("no image")
 	}
-	pic := Raster(track, shown, []render.Gradient{th.G}, 1, 0, 100)(40*8, 2*16, 1)
+	pic := Raster(render.DefaultUI, track, shown, []render.Gradient{th.G}, 1, 0, 100)(40*8, 2*16, 1)
 	b := pic.Bounds()
 	if b.Dx() != 320 || b.Dy() != 32 {
 		t.Errorf("size %v", b)
@@ -410,7 +410,7 @@ func TestRasterize(t *testing.T) {
 	}
 	// the second row has no bar: background
 	r, g, bl, _ = pic.At(100, 28).RGBA()
-	if uint8(r>>8) != render.Bg.R || uint8(g>>8) != render.Bg.G || uint8(bl>>8) != render.Bg.B {
+	if uint8(r>>8) != render.DefaultUI.Bg.R || uint8(g>>8) != render.DefaultUI.Bg.G || uint8(bl>>8) != render.DefaultUI.Bg.B {
 		t.Errorf("empty row: %d,%d,%d", r>>8, g>>8, bl>>8)
 	}
 }
@@ -445,7 +445,7 @@ func TestDisplayName(t *testing.T) {
 		t.Errorf("hidden label drawn:\n%s", cv.Plain())
 	}
 	q.Mouse(tea.MouseMsg{X: 30, Y: 3, Action: tea.MouseActionMotion})
-	cv = render.NewCanvas(60, 14)
+	cv = render.NewCanvas(60, 14, render.DefaultUI)
 	q.Draw(cv, render.Rect{W: 60, H: 14}, ctx(th))
 	if !strings.Contains(cv.Plain(), "orders") {
 		t.Errorf("hover names the bar:\n%s", cv.Plain())

@@ -71,6 +71,8 @@ dashboards:
   - ~/work/dashboards
 ```
 
+`termetry settings edit` creates the file if you don't have one, opens it in your editor and checks it when you close the editor. `termetry settings` shows what it sets. The file is optional, and a key termetry doesn't know is ignored with a note rather than an error.
+
 ## Edit and check
 
 Edit the file in any editor while the dashboard is open: it reloads when you save. If the file has a mistake, the last good version stays on screen and the header shows the error.

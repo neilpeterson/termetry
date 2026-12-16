@@ -39,7 +39,7 @@ panes:
 |---|---|
 | `url` | The server's root, where `/api/v1/query` is found. Use `https://`. Plain `http://` works only for this machine, such as a `kubectl port-forward` to `http://localhost:9090`. |
 | `auth` | How to sign in. Leave it out when the server needs no sign-in. |
-| `scrapeInterval` | How often the server scrapes, as Grafana's data source setting: `15s` unless you set it, at least `1s`. It sets the smallest step and `$__rate_interval` (see Queries). |
+| `scrapeInterval` | How often the server scrapes its targets: `15s` unless you set it, at least `1s`. Set it to the server's own interval. It sets the smallest step and `$__rate_interval` (see Queries). |
 
 ## Signing in
 
@@ -64,7 +64,7 @@ Other clouds and on-premises sign-ins are on the way: Kubernetes, AWS, Google, p
 |---|---|
 | `kind` | `range`: a time series over the dashboard's range, for line, heatmap and stat panes. `instant`: one row per series at the end of the range, for table, bar, pie and stat panes. |
 | `promql` | The PromQL expression. |
-| `legend` | Names each series from its labels, as in Grafana: `"{{namespace}}/{{pod}}"`. Quote it, since YAML reads `{` as the start of a list. |
+| `legend` | Names each series from its labels: each `{{label}}` becomes that label's value, as in `"{{namespace}}/{{pod}}"`. Quote it, since YAML reads `{` as the start of a list. |
 
 **Range queries** are evaluated once per point of the chart: every minute over 1h, every 5 minutes over 4h, and so on, and never more often than the scrape interval. With no `legend`, a series is named by its labels.
 
@@ -80,7 +80,7 @@ Other clouds and on-premises sign-ins are on the way: Kubernetes, AWS, Google, p
 promql: sum by (namespace) (rate(container_cpu_usage_seconds_total[$__rate_interval]))
 ```
 
-They are computed from the connection's scrape interval, `15s` unless you set `scrapeInterval`, as Grafana's data source setting:
+They are computed from the connection's scrape interval, `15s` unless you set `scrapeInterval` to the server's own:
 
 ```yaml
 connections:
@@ -93,3 +93,5 @@ connections:
 **Instant queries** become a table: a column for each label, then `value`. With a `legend`, the labels are replaced by one `series` column.
 
 A query that matches no series shows no data, never zero. A value that isn't a number, such as `NaN`, is left out.
+
+A query shows at most 1,000 series (rows, for an instant query). When it returns more, the first 1,000 sorted by metric name and labels are kept and the caption ends `(truncated)`. Aggregate with `sum by (...)` or `topk()` to stay under it.

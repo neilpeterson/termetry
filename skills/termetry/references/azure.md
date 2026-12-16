@@ -1,6 +1,6 @@
 # The azure connection
 
-An `azure` connection signs in with the user's `az login` and never takes a key, token or password. Like every connection it is declared under `connections:` (a name, say `azure`, with `type: azure` under it) or in settings.yaml, and every query names it with `connection:`. It has two kinds of query.
+An `azure` connection signs in with the user's `az login` and never takes a key, token or password. Like every connection it is declared under `connections:` (a name, say `azure`, with `type: azure` under it) or in settings.yaml, and every query names it with `connection:`. It has three kinds of query.
 
 ## kind: metrics
 
@@ -44,6 +44,38 @@ az monitor diagnostic-settings list --resource <resource-id> -o json
 ```
 
 No diagnostic setting means no logs for that resource: a logs pane over it returns no rows (`check` says `no data`). Tell the user rather than guessing another table. Common tables: `AppRequests`, `AppDependencies`, `AppExceptions`, `AppTraces` (workspace-based Application Insights), `AppServiceHTTPLogs`, `ApiManagementGatewayLogs`, `ContainerLogV2`, `AzureDiagnostics` (resources in the legacy mode; filter it by `ResourceProvider` or `Category`).
+
+## kind: resource-graph
+
+An Azure Resource Graph query: inventory (resources by type, region or SKU, VMs by power state, untagged resources).
+
+| Key | Meaning |
+|---|---|
+| `kql` | The query, in Resource Graph's KQL (tables `Resources`, `ResourceContainers` and the like) |
+| `subscriptions` | Optional: a list of subscription IDs (`[<subscription-id>]`, or `[${subscription}]` with a parameter) |
+| `management-group` | Instead of `subscriptions`: one management group ID |
+
+Neither reads every subscription the user can see. Not `resource` or `workspace`: those are for logs.
+
+There is no time window: `_start`, `_end` and `_grain` aren't defined, the range doesn't change the result and a `stat` shows no `vs prev`. Always a table of rows: `summarize count() by type` makes a `bar` or `pie`, `summarize count()` a `stat`, `project …` a `table`. Up to 10,000 rows are read; past that the caption ends `(truncated)`. Nested properties are `properties.…`: wrap them in `tostring()` before grouping by them.
+
+Use it for what exists (inventory, configuration, counts of resources). Use `metrics` or `logs` for what happened over time.
+
+## Activity Log
+
+`kind: activity-log`: a subscription's control-plane operations (who changed what, and whether it worked), straight from Azure (90 days, no workspace).
+
+| Key | Meaning |
+|---|---|
+| `subscription` | Subscription ID (or `${subscription}`); or `resource` (a resource ID) instead, not both |
+| `resource-group`, `resource-type` | Narrow the scope (`resource-type`: a type or a provider such as `Microsoft.Compute`) |
+| `status`, `level`, `category`, `operation`, `caller` | Filters, matched without case; `operation` takes `*`. `level`: Critical, Error, Warning, Informational, Verbose. `category`: Administrative, ServiceHealth, ResourceHealth, Alert, Autoscale, Recommendation, Security, Policy |
+| `count: true` | Operations per time bucket (line, bar, stat, pie) instead of a table |
+| `split` | With `count`: status, operation, caller, level, category, resource, resourceGroup, resourceType |
+| `columns` | Without `count`: time, operation, operationName, status, subStatus, caller, level, category, resource, resourceGroup, resourceType, resourceId, correlationId |
+| `limit` | Events read, 1–5000 (default 200 table, 2000 count). Over 5000 is a load error (`limit must be 1 to 5000 (events read)`) |
+
+One row per operation with its latest status (Azure logs Started and Succeeded/Failed as separate events), so `status: Failed` is operations that failed. No KQL and no `kql` key. A busy subscription runs out of events on long ranges (`(truncated)`, and the chart starts where the read did): for counts over days, use `kind: logs` on the `AzureActivity` table of a workspace the Activity Log is exported to.
 
 ## Connections
 

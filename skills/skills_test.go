@@ -55,7 +55,6 @@ func TestLinks(t *testing.T) {
 // TestExamples: every dashboard example in the skill validates, and none
 // holds a real subscription ID (as for the user guides).
 func TestExamples(t *testing.T) {
-	catalog.Use()
 	block := regexp.MustCompile("(?s)```yaml\n(.*?)```")
 	realID := regexp.MustCompile(`(?i)/subscriptions/[0-9a-f]{8}-`)
 	n := 0
@@ -73,7 +72,7 @@ func TestExamples(t *testing.T) {
 				continue
 			}
 			n++
-			if _, err := config.Parse([]byte(m[1])); err != nil {
+			if _, err := config.Parse([]byte(m[1]), catalog.Catalog{}); err != nil {
 				t.Errorf("%s: example %q doesn't validate: %v", p, strings.SplitN(m[1], "\n", 2)[0], err)
 			}
 		}

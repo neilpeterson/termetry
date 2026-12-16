@@ -1,4 +1,4 @@
-package demo
+package azure
 
 import (
 	"fmt"
@@ -9,7 +9,6 @@ import (
 	"strings"
 	"time"
 
-	"github.com/neilpeterson/termetry/internal/connect/azure"
 	"github.com/neilpeterson/termetry/internal/data"
 	"github.com/neilpeterson/termetry/internal/frame"
 )
@@ -348,6 +347,11 @@ const (
 	colPod
 	colContainer
 	colExceptionType
+	// Resource Graph inventory (#350)
+	colResourceType
+	colResourceGroup
+	colSKU
+	colPowerState
 	colErrorMessage
 )
 
@@ -387,6 +391,14 @@ func kindOf(name string) colKind {
 		return colPod
 	case n == "container" || has(n, "containername"):
 		return colContainer
+	case n == "type" || has(n, "resourcetype"):
+		return colResourceType
+	case has(n, "resourcegroup"):
+		return colResourceGroup
+	case has(n, "sku", "tier", "vmsize"):
+		return colSKU
+	case has(n, "powerstate", "provisioningstate"):
+		return colPowerState
 	case has(n, "exceptiontype", "problemid"):
 		return colExceptionType
 	case has(n, "outermessage", "innermostmessage", "errormessage"):
@@ -426,7 +438,7 @@ func categories(name string) (frame.FieldType, []any, []float64) {
 		}
 		return frame.Number, []any{200.0, 304.0, 404.0, 500.0}, statusShares
 	case colRegion:
-		return frame.String, strs(regions...), []float64{0.5, 0.3, 0.2}
+		return frame.String, strs(demoRegions...), []float64{0.5, 0.3, 0.2}
 	case colURL:
 		return frame.String, strs(paths...), pathShares
 	case colMethod:
@@ -434,7 +446,7 @@ func categories(name string) (frame.FieldType, []any, []float64) {
 	case colLevel:
 		return frame.String, strs(levels...), levelShares
 	case colOperation:
-		return frame.String, strs(operations...), pathShares
+		return frame.String, strs(demoOperations...), pathShares
 	case colHost:
 		return frame.String, strs(hosts...), []float64{0.4, 0.35, 0.25}
 	case colBool:
@@ -447,20 +459,23 @@ func categories(name string) (frame.FieldType, []any, []float64) {
 		return frame.String, strs(containers...), podShares
 	case colExceptionType:
 		return frame.String, strs(exceptionTypes...), exceptionShares
+	case colResourceType, colResourceGroup, colSKU, colPowerState:
+		vs, sh := inventory(k)
+		return frame.String, strs(vs...), sh
 	}
 	return frame.String, strs("a", "b", "c"), []float64{0.5, 0.3, 0.2}
 }
 
 var (
-	paths        = []string{"/api/orders", "/api/products", "/api/users", "/api/cart", "/api/search", "/health"}
-	pathShares   = []float64{0.3, 0.22, 0.18, 0.12, 0.1, 0.08}
-	operations   = []string{"GET /api/orders", "GET /api/products", "POST /api/orders", "GET /api/users", "PUT /api/cart", "GET /health"}
-	methods      = []string{"GET", "POST", "PUT", "DELETE"}
-	methodShares = []float64{0.7, 0.2, 0.07, 0.03}
-	levels       = []string{"Information", "Warning", "Error"}
-	levelShares  = []float64{0.85, 0.12, 0.03}
-	hosts        = []string{"web-01", "web-02", "web-03"}
-	messages     = map[string][]string{
+	paths          = []string{"/api/orders", "/api/products", "/api/users", "/api/cart", "/api/search", "/health"}
+	pathShares     = []float64{0.3, 0.22, 0.18, 0.12, 0.1, 0.08}
+	demoOperations = []string{"GET /api/orders", "GET /api/products", "POST /api/orders", "GET /api/users", "PUT /api/cart", "GET /health"}
+	methods        = []string{"GET", "POST", "PUT", "DELETE"}
+	methodShares   = []float64{0.7, 0.2, 0.07, 0.03}
+	levels         = []string{"Information", "Warning", "Error"}
+	levelShares    = []float64{0.85, 0.12, 0.03}
+	hosts          = []string{"web-01", "web-02", "web-03"}
+	messages       = map[string][]string{
 		"Information": {"request completed", "cache hit", "token refreshed", "health probe ok"},
 		"Warning":     {"slow dependency call", "retrying request", "cache miss storm"},
 		"Error":       {"dependency timeout", "upstream returned 503", "connection reset"},
@@ -523,7 +538,7 @@ func cell(k colKind, name string, s uint64, t time.Time) (frame.FieldType, any) 
 	case colMethod:
 		return frame.String, methods[pick(u, methodShares)]
 	case colRegion:
-		return frame.String, regions[int(u*float64(len(regions)))]
+		return frame.String, demoRegions[int(u*float64(len(demoRegions)))]
 	case colLevel:
 		return frame.String, levels[pick(u, levelShares)]
 	case colMessage:
@@ -531,7 +546,7 @@ func cell(k colKind, name string, s uint64, t time.Time) (frame.FieldType, any) 
 		ms := messages[l]
 		return frame.String, ms[int(u*float64(len(ms)))]
 	case colOperation:
-		return frame.String, operations[pick(u, pathShares)]
+		return frame.String, demoOperations[pick(u, pathShares)]
 	case colHost:
 		return frame.String, hosts[int(u*float64(len(hosts)))]
 	case colIP:
@@ -549,16 +564,19 @@ func cell(k colKind, name string, s uint64, t time.Time) (frame.FieldType, any) 
 	case colErrorMessage:
 		ms := messages["Error"]
 		return frame.String, ms[int(u*float64(len(ms)))]
+	case colResourceType, colResourceGroup, colSKU, colPowerState:
+		vs, sh := inventory(k)
+		return frame.String, vs[pick(u, sh)]
 	}
 	return frame.String, []string{"a", "b", "c"}[int(u*3)]
 }
 
 // ---------- answering logs queries ----------
 
-// logs answers a logs query: a summarize gives one row per category (or
+// demoLogs answers a logs query: a summarize gives one row per category (or
 // one row with no by, or a time series with bin(TimeGenerated, _grain));
 // otherwise rows with the projected (or generic) columns.
-func logs(q query, w data.Window, now time.Time) frame.Frame {
+func demoLogs(q demoQuery, w data.Window, now time.Time) frame.Frame {
 	p := parseKQL(q.KQL)
 	if p.table == "" {
 		p.table = "logs"
@@ -579,14 +597,14 @@ func logs(q query, w data.Window, now time.Time) frame.Frame {
 
 // rows are the newest rows in the window, about one every 7 seconds,
 // newest first; each row's values come from its time.
-func rows(q query, p plan, w data.Window) frame.Frame {
+func rows(q demoQuery, p plan, w data.Window) frame.Frame {
 	cols := p.cols
 	if cols == nil {
 		cols = genericCols
 	}
 	n := defaultRows
 	if p.take > 0 {
-		n = min(p.take, azure.RowCap)
+		n = min(p.take, RowCap)
 	}
 	base := seed(q.Resource, q.Workspace, p.table)
 	const step = 7
@@ -653,7 +671,7 @@ type combo struct {
 
 // summarize answers a summarize: rows for every time bucket (when it bins
 // by time) and combination of categories, with each aggregate's value.
-func summarize(q query, p plan, w data.Window) frame.Frame {
+func summarize(q demoQuery, p plan, w data.Window) frame.Frame {
 	s := p.sum
 	combos := []combo{{share: 1}}
 	var catTypes []frame.FieldType
@@ -756,7 +774,7 @@ func summarize(q query, p plan, w data.Window) frame.Frame {
 }
 
 // aggValue is aggregate a's value for one combination over [t, t+grain).
-func aggValue(q query, p plan, a agg, c combo, t time.Time, grain time.Duration) float64 {
+func aggValue(q demoQuery, p plan, a agg, c combo, t time.Time, grain time.Duration) float64 {
 	s := seed(q.Resource, q.Workspace, p.table, a.fn, a.arg, c.key)
 	sh, how := shapeCount, "sum"
 	switch a.fn {
@@ -828,3 +846,28 @@ func sortRows(f *frame.Frame, col int, asc bool) {
 		f.Fields[j].Values = vals
 	}
 }
+
+// inventory are the made-up values of a Resource Graph column, and their
+// shares (#350).
+func inventory(k colKind) ([]string, []float64) {
+	switch k {
+	case colResourceType:
+		return resourceTypes, resourceTypeShares
+	case colResourceGroup:
+		return resourceGroups, resourceGroupShares
+	case colSKU:
+		return skus, skuShares
+	}
+	return powerStates, powerStateShares
+}
+
+var (
+	resourceTypes       = []string{"microsoft.network/networkinterfaces", "microsoft.compute/disks", "microsoft.compute/virtualmachines", "microsoft.storage/storageaccounts", "microsoft.network/publicipaddresses", "microsoft.web/sites", "microsoft.keyvault/vaults", "microsoft.insights/components"}
+	resourceTypeShares  = []float64{0.22, 0.2, 0.16, 0.12, 0.1, 0.09, 0.06, 0.05}
+	resourceGroups      = []string{"rg-web", "rg-data", "rg-network", "rg-monitoring"}
+	resourceGroupShares = []float64{0.4, 0.25, 0.2, 0.15}
+	skus                = []string{"Standard_D2s_v5", "Standard_D4s_v5", "Standard_B2ms", "Standard_E8s_v5"}
+	skuShares           = []float64{0.45, 0.3, 0.15, 0.1}
+	powerStates         = []string{"PowerState/running", "PowerState/deallocated", "PowerState/stopped"}
+	powerStateShares    = []float64{0.75, 0.2, 0.05}
+)

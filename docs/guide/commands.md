@@ -22,19 +22,21 @@ Opening a dashboard or the demo takes these flags, before or after the name (`te
 
 | Command | What it does |
 |---|---|
-| `termetry new <name>` | Write the [example](#the-example) as a starter dashboard in this folder |
+| `termetry new <name>` | [Start a dashboard](#start-a-dashboard): write one on sample data in this folder, open it, and start your coding agent beside it. `-no-agent` doesn't start the agent |
 | `termetry edit <name>` | Open a dashboard in `$VISUAL`, else `$EDITOR` (else `vi`, or `notepad` on Windows) |
 | `termetry skills install` | Install the [AI agent](agent.md) skill. `-dir` picks the folder. `termetry skills` alone shows the skill |
 
-## The example
-
-termetry has one example dashboard: a Kubernetes cluster on Prometheus, with gauges, stats, lines, a heatmap, a pie, bars and tables. `termetry demo` opens it on simulated data: a made-up cluster that streams a new point every 5 seconds on `15m`, with a bad deploy a few seconds after the welcome card closes. `termetry new` writes it as your starter file:
+## Start a dashboard
 
 ```bash
 termetry new mydash
 ```
 
-Set the connection's `url` in `mydash.yaml` to your Prometheus.
+`termetry new` writes `mydash.yaml`: a line chart and a table on [sample data](connections/README.md#sample-data), so something draws at once, with a `sample data` badge in the header. It opens the dashboard and starts your [coding agent](agent.md) beside it, which asks you to describe what you'd like to build, finds your data and replaces the sample panes with real ones. That happens in Rex, a terminal built on libghostty that termetry can split into panes; in other terminals, press `a` to start the agent. Without an agent, point the panes at a [connection](connections/README.md) yourself.
+
+## The example
+
+termetry has one example dashboard: a Kubernetes cluster on Prometheus, with gauges, stats, lines, a heatmap, a pie, bars and tables. `termetry demo` opens it on simulated data: a made-up cluster that streams a new point every 5 seconds on `15m`, with a bad deploy a few seconds after the welcome card closes.
 
 ## Check a dashboard
 
@@ -50,6 +52,15 @@ Both exit with an error code when something is wrong, so they work in CI. `check
 | `-json` | Print the report as JSON, for scripts and AI agents |
 | `-strict` | Treat warnings as errors |
 
+Before the panes, `check` lists the connections they use: the hosts each contacts and how it signs in. Read it before opening a file someone else wrote.
+
+```
+web-app.yaml · 4h (Dec 15 13:20 to Dec 15 17:20, 5m grain) · 3 panes
+connections: az (azure: management.azure.com, api.loganalytics.io, *.metrics.monitor.azure.com · az login)
+             prom (prometheus: prom.example.com · no sign-in)
+ok     1 requests                     line     1 query · 2 series · 96 rows · 0.8s
+```
+
 ## Export a picture
 
 | Command | What it does |
@@ -62,8 +73,8 @@ It fetches every pane the way the open dashboard would, then draws it as the [`x
 |---|---|---|
 | `-o` | `<name>.png`, or `<name>-<pane>.png`, in this folder | The file to write. `.png` or `.svg` picks the format. A file there is replaced; a link isn't followed |
 | `-pane` | the whole dashboard | The title of the one pane to draw, full screen |
-| `-width` | `120` | The screen's width in columns |
-| `-height` | `40` | The screen's height in rows. Panes are laid out for it, and every pane is drawn |
+| `-width` | `120` | The screen's width in columns, at most 4096 |
+| `-height` | `40` | The screen's height in rows, at most 4096. Panes are laid out for it, and every pane is drawn |
 | `-demo` | off | Use the demo's simulated data. The name can be `cluster`, the [example](#the-example) |
 
 ```bash
@@ -78,6 +89,7 @@ termetry export -demo cluster -o cluster.svg
 
 | Command | What it does |
 |---|---|
+| `termetry settings` | Show where your [settings file](dashboards.md#your-own-folders) is and what it sets. `termetry settings edit` opens it in your editor (creating it with commented examples if there isn't one) and checks it when you close the editor. `termetry settings delete` deletes it after asking (`-y` doesn't ask); the file is optional, and without it termetry uses its defaults |
 | `termetry cache` | Show the size and location of [cached results](how-it-works/refresh.md#cached-data). `termetry cache clear` deletes them |
 | `termetry audit` | Show where the [audit log](how-it-works/security.md#the-audit-log) is |
 | `termetry version` | Show the version (`-version` works too) |

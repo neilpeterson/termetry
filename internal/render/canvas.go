@@ -3,6 +3,7 @@ package render
 import (
 	"fmt"
 	"math"
+	"slices"
 	"strings"
 	"unicode"
 )
@@ -63,16 +64,25 @@ type Cell struct {
 type Canvas struct {
 	W, H  int
 	Cells []Cell
-	pre   map[int]string
+	// UI is the palette the canvas is drawn in (#359): its background and
+	// the colors near it. Everything that draws on the canvas reads it here.
+	UI  UI
+	pre map[int]string
 }
 
-// NewCanvas returns a canvas filled with the background color.
-func NewCanvas(w, h int) *Canvas {
-	c := &Canvas{W: w, H: h, Cells: make([]Cell, max(0, w*h))}
-	for i := range c.Cells {
-		c.Cells[i] = Cell{Ch: ' ', FG: Text, BG: Bg}
+// MaxSide bounds a canvas's width and height (cells), so a size from the
+// command line can't make an enormous or overflowing allocation.
+const MaxSide = 4096
+
+// NewCanvas returns a canvas filled with ui's background color; a side
+// below 0 is 0 and one above MaxSide is MaxSide.
+func NewCanvas(w, h int, ui UI) *Canvas {
+	w, h = min(max(w, 0), MaxSide), min(max(h, 0), MaxSide)
+	row := make([]Cell, w)
+	for i := range row {
+		row[i] = Cell{Ch: ' ', FG: Text, BG: ui.Bg}
 	}
-	return c
+	return &Canvas{W: w, H: h, Cells: slices.Repeat(row, h), UI: ui}
 }
 
 // At returns the cell at (x, y), or nil outside the canvas.
@@ -286,16 +296,16 @@ const BoxPad = 1
 // Box draws a rounded frame with the title inset in the top border, and a
 // dim caption in the bottom border. It returns the inside rectangle.
 func (c *Canvas) Box(r Rect, title, footer string) Rect {
-	c.Frame(r, Border)
+	c.Frame(r, c.UI.Border)
 	y1 := r.Y + r.H - 1
-	c.Set(r.X+2, r.Y, ' ', Border, false)
+	c.Set(r.X+2, r.Y, ' ', c.UI.Border, false)
 	nx := r.X + 3
 	tx := c.Text(nx, r.Y, Clip(title, r.W-(nx-r.X)-3), Title, true)
-	c.Set(tx, r.Y, ' ', Border, false)
+	c.Set(tx, r.Y, ' ', c.UI.Border, false)
 	if footer != "" {
-		c.Set(r.X+2, y1, ' ', Border, false)
+		c.Set(r.X+2, y1, ' ', c.UI.Border, false)
 		fx := c.Text(r.X+3, y1, Clip(footer, r.W-6), Dim, false)
-		c.Set(fx, y1, ' ', Border, false)
+		c.Set(fx, y1, ' ', c.UI.Border, false)
 	}
 	return Inner(r)
 }
@@ -348,7 +358,7 @@ func (c *Canvas) Meter(x, y, w int, frac float64, g Gradient) {
 		case float64(i) < full:
 			c.Set(x+i, y, eighthsH[int((full-float64(i))*8)], col, false)
 		default:
-			c.Set(x+i, y, '·', Border, false)
+			c.Set(x+i, y, '·', c.UI.Border, false)
 		}
 	}
 }

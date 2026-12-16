@@ -1,23 +1,23 @@
 ---
 name: termetry
-description: Write and edit termetry dashboards, the YAML files termetry renders as telemetry dashboards in the terminal (line, table, stat, gauge, bar, pie, heatmap and text panes over Azure Monitor metrics, Log Analytics KQL, GitHub issues, pull requests and Actions runs, SQL Server queries, PromQL on Prometheus, and KQL on Azure Data Explorer). Use when creating, changing, fixing or reviewing a termetry dashboard file, choosing a pane or query for it, when `termetry check` reports a problem, or when making pictures or scheduled snapshots of a dashboard (`termetry export`).
+description: Write and edit termetry dashboards, the YAML files termetry renders as telemetry dashboards in the terminal (line, table, stat, gauge, bar, pie, heatmap and text panes over Azure Monitor metrics, Log Analytics KQL, Azure Resource Graph inventory, the Azure Activity Log, GitHub issues, pull requests and Actions runs, SQL Server queries, PromQL on Prometheus, and KQL on Azure Data Explorer). Use when creating, changing, fixing or reviewing a termetry dashboard file, choosing a pane or query for it, when `termetry check` reports a problem, or when making pictures or scheduled snapshots of a dashboard (`termetry export`).
 ---
 
 # termetry dashboards
 
 termetry renders a dashboard file in the terminal: `termetry <name>` opens it, and an open dashboard reloads every time the file is saved. You edit the file; termetry only reads data (every request is read-only and audited). It never needs a key or token: the azure and sqlserver connections sign in with the user's `az login`, a github connection with their `gh auth login`, a prometheus connection with `az login` (`auth: type: azure`) or nothing, an adx connection with `az login`.
 
-Each source has a reference: [references/azure.md](references/azure.md) (metrics and KQL) [references/github.md](references/github.md) (issues, PRs and Actions runs) [references/sqlserver.md](references/sqlserver.md) (SQL queries on Azure SQL) [references/prometheus.md](references/prometheus.md) (PromQL) and [references/adx.md](references/adx.md) (KQL on Azure Data Explorer).
+Each source has a reference: [references/azure.md](references/azure.md) (metrics, KQL, Resource Graph and the Activity Log) [references/github.md](references/github.md) (issues, PRs and Actions runs) [references/sqlserver.md](references/sqlserver.md) (SQL queries on Azure SQL) [references/prometheus.md](references/prometheus.md) (PromQL) and [references/adx.md](references/adx.md) (KQL on Azure Data Explorer).
 
 ## The loop: edit, then check
 
-1. Find the file: `termetry list` shows the dashboards termetry can find, and where each lives. `termetry new <name>` writes a starter file: the example, a Kubernetes cluster on Prometheus.
+1. Find the file: `termetry list` shows the dashboards termetry can find, and where each lives. `termetry new <name>` writes a starter file: a line chart and a table on a `demo` connection called `sample`, which draws made-up data. A `demo` connection is a placeholder: point the panes at the real connection, then delete it. Never add one to a dashboard that has real data.
 2. Edit the YAML.
 3. **Run `termetry check <name> -json` after every edit**, and read the result before saying the pane works. It runs every pane's queries the way the open dashboard would and reports what each pane would show. Fix every `error`, and every `warn` you didn't intend, then check again. **Never finish while `check` reports an error**, however small the edit: a file that doesn't load shows nothing.
 4. `termetry validate <name>` checks only the file (offline, no sign-in): use it when the user can't reach Azure.
 5. To see a pane as the user will, `termetry export <name> -pane <title> -o /tmp/pane.png` draws it to a PNG you can look at. For pictures and snapshots on a schedule (cron, CI), see [references/export.md](references/export.md).
 
-`check` takes `-range 15m|1h|4h|1d|7d|30d` (default: the file's `range`) and `-param name=value`. It exits 1 on errors, and on warnings too with `-strict`. Per pane, the JSON report gives `status` (`ok`, `warn`, `error`), `rows`, `series`, `took_ms`, `problems` (the pane's own messages) and `queries` (each with `connection`, `caption`, `rows`, `series`, `first`/`last` time, `capped`, `took_ms`, `error`).
+`check` takes `-range 15m|1h|4h|1d|7d|30d` (default: the file's `range`) and `-param name=value`. It exits 1 on errors, and on warnings too with `-strict`. Per pane, the JSON report gives `status` (`ok`, `warn`, `error`), `rows`, `series`, `took_ms`, `problems` (the pane's own messages) and `queries` (each with `connection`, `caption`, `rows`, `series`, `first`/`last` time, `capped`, `took_ms`, `error`). The report's `connections` lists each connection the panes use, with the `hosts` it contacts and its `sign_in` (`name`, `type`, `hosts`, `sign_in`): if a host isn't one the user named or expects, say so.
 
 | `check` says | What to do |
 |---|---|
@@ -31,6 +31,7 @@ Each source has a reference: [references/azure.md](references/azure.md) (metrics
 | `this line pane can't show this data: …` | The data doesn't fit the widget: change the query's shape (the message says how) or the pane's `type` |
 | `no data: the queries returned no rows` | Wrong resource, a metric with no traffic, or (logs) no diagnostic setting sending that table; try a longer `-range` before changing the query |
 | `hit the 200-row cap` (tables) or `10000-row cap` (`_grain` queries) | Summarize, filter or `project` fewer rows; a table shows the first 200 |
+| `stopped at <n> events` or `<n> items (the query's limit)` | An `activity-log` or GitHub query read its `limit`: narrow what it matches or the range, or raise `limit` |
 | `slow (Ns)` | Make the query cheaper (see Performance); fine for a 30d pane if it must be |
 | `every category shows "…": add ${value} to its displayName` (bar, pie) | Put `${value}` in the field's `displayName` (`"${value} api"`), or remove `displayName` |
 | `not run: fill in <placeholder>` | Ask the user for the real value (a resource ID, a workspace); never invent one |

@@ -38,15 +38,30 @@ const (
 
 // Report is what `termetry check` prints (and, with -json, writes).
 type Report struct {
-	File   string    `json:"file"`
-	Range  string    `json:"range"`
-	Start  time.Time `json:"start"`
-	End    time.Time `json:"end"`
-	Grain  string    `json:"grain"`
-	Panes  []Pane    `json:"panes"`
-	Status Status    `json:"status"` // the worst pane's
+	File  string    `json:"file"`
+	Range string    `json:"range"`
+	Start time.Time `json:"start"`
+	End   time.Time `json:"end"`
+	Grain string    `json:"grain"`
+	// Connections are the connections the panes use, in the order the file
+	// first uses them, and where their requests go (#365).
+	Connections []Connection `json:"connections"`
+	Panes       []Pane       `json:"panes"`
+	Status      Status       `json:"status"` // the worst pane's
 	// Counts per status.
 	OK, Warnings, Errors int `json:"-"`
+}
+
+// Connection is one connection the file's panes use: its type, the hosts
+// it can contact and how it signs in (connect.Reacher), so a file from
+// someone else says where it will send requests before it's opened.
+type Connection struct {
+	Name string `json:"name"`
+	Type string `json:"type"`
+	// Hosts: empty for a connection that contacts nothing (demo), null for
+	// one that doesn't say.
+	Hosts  []string `json:"hosts"`
+	SignIn string   `json:"sign_in,omitempty"` // "" = no sign-in
 }
 
 // Pane is one pane's outcome.
@@ -73,7 +88,8 @@ type Query struct {
 	Series     int           `json:"series"`
 	First      *time.Time    `json:"first,omitempty"` // the time span its rows cover
 	Last       *time.Time    `json:"last,omitempty"`
-	Capped     int           `json:"capped,omitempty"` // the row cap it hit
+	Capped     int           `json:"capped,omitempty"`    // the cap it hit
+	CappedOf   string        `json:"capped_of,omitempty"` // what the cap counts, when not rows ("events")
 	Error      string        `json:"error,omitempty"`
 	Took       time.Duration `json:"-"` // Ms is what -json reports (#266)
 	Ms         int64         `json:"took_ms"`
@@ -97,6 +113,7 @@ func Run(ctx context.Context, d *config.Dashboard, o Options) Report {
 	}
 	r := Report{File: o.File, Range: o.Window.Label(), Start: o.Window.Start, End: o.Window.End, Grain: o.Window.Grain.String()}
 	conns := &opener{o: o, d: d, open: map[string]connect.Connection{}}
+	r.Connections = reach(d, conns)
 	r.Panes = make([]Pane, len(d.Panes))
 	var wg sync.WaitGroup
 	for i, spec := range d.Panes {
@@ -191,7 +208,7 @@ func Judge(p Pane, k widgets.Type, fields *config.Fields, results [][]frame.Fram
 		}
 		all = append(all, results[j]...)
 		if q.Capped > 0 {
-			p.problem(Warn, fmt.Sprintf("hit the %d-row cap: the pane shows only the first %d rows", q.Capped, q.Capped))
+			p.problem(Warn, capWarning(q))
 		}
 	}
 	p.Ms = p.Took.Milliseconds()
@@ -217,6 +234,35 @@ func Judge(p Pane, k widgets.Type, fields *config.Fields, results [][]frame.Fram
 		p.problem(Warn, fmt.Sprintf("slow (%ds): the caption says so; a first load waits up to %ds", int(p.Took.Seconds()), int(data.Timeout.Seconds())))
 	}
 	return p
+}
+
+// reach lists the connections d's data panes use, in the order the file
+// first uses them, and where each one's requests go.
+func reach(d *config.Dashboard, conns *opener) []Connection {
+	out := []Connection{}
+	seen := map[string]bool{}
+	for _, spec := range d.Panes {
+		if k, ok := catalog.Type(spec.Type); !ok || !k.Data {
+			continue
+		}
+		for _, q := range spec.AllQueries() {
+			name := q.ConnectionName()
+			if seen[name] {
+				continue
+			}
+			seen[name] = true
+			c := Connection{Name: name}
+			if cfg, ok := d.Connection(name); ok {
+				c.Type = cfg.Type
+			}
+			if r, ok := conns.get(name).(connect.Reacher); ok {
+				re := r.Reach()
+				c.Hosts, c.SignIn = append([]string{}, re.Hosts...), re.SignIn
+			}
+			out = append(out, c)
+		}
+	}
+	return out
 }
 
 // query runs q, giving up when ctx ends even if the connection doesn't.
@@ -250,7 +296,9 @@ func Describe(q Query, fs []frame.Frame, err error, took time.Duration) Query {
 	}
 	for _, f := range fs {
 		q.Rows += f.Len()
-		q.Capped = max(q.Capped, f.Meta.Capped)
+		if f.Meta.Capped > q.Capped {
+			q.Capped, q.CappedOf = f.Meta.Capped, f.Meta.CappedOf
+		}
 		for _, fl := range f.Fields {
 			if fl.Type == frame.Number {
 				q.Series++
@@ -310,4 +358,13 @@ func (c *opener) get(name string) connect.Connection {
 	conn := connect.Open(c.d, c.o.Connectors, name)
 	c.open[name] = conn
 	return conn
+}
+
+// capWarning says what a query's cap left out: rows, or the records the
+// source makes rows from (events, items), which it names (#379).
+func capWarning(q Query) string {
+	if q.CappedOf == "" {
+		return fmt.Sprintf("hit the %d-row cap: the pane shows only the first %d rows", q.Capped, q.Capped)
+	}
+	return fmt.Sprintf("stopped at %d %s (the query's limit): the pane leaves out the rest", q.Capped, q.CappedOf)
 }

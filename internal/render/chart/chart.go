@@ -223,7 +223,7 @@ func drawBraille(c *render.Canvas, gr render.Rect, lines []Line, sc Scale) [][]i
 				if row == lineRow {
 					a *= part // the line's cell is only partly under it
 				}
-				c.Paint(gr.X+cx, gr.Y+gr.H-1-row, render.Lerp(render.Bg, col, a))
+				c.Paint(gr.X+cx, gr.Y+gr.H-1-row, render.Lerp(c.UI.Bg, col, a))
 			}
 		}
 	}
@@ -294,7 +294,7 @@ func drawBlocks(c *render.Canvas, gr render.Rect, lines []Line, sc Scale) [][]in
 				}
 				t := (float64(row) + 0.5) / float64(gr.H)
 				near := float64(row+1) / float64(full+1)
-				col := render.Lerp(render.Bg, l.G.At(t), 0.25+0.75*near*near)
+				col := render.Lerp(c.UI.Bg, l.G.At(t), 0.25+0.75*near*near)
 				y := gr.Y + gr.H - 1 - row
 				c.Set(gr.X+cx, y, ch, col, false)
 				if ch == '█' {
