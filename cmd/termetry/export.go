@@ -161,7 +161,7 @@ func exportCommand(args []string, stdout, stderr io.Writer) int {
 		fail(stderr, err)
 		return 1
 	}
-	fmt.Fprintln(stdout, path)
+	fmt.Fprintln(stdout, oneLine(path))
 	return 0
 }
 

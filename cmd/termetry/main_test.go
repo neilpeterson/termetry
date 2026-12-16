@@ -171,3 +171,24 @@ func TestNewFrom(t *testing.T) {
 		}
 	}
 }
+
+// TestValidateSafe (#391): text from the file that validate prints (the
+// titles of panes waiting on a placeholder) has no control characters.
+func TestValidateSafe(t *testing.T) {
+	dir := t.TempDir()
+	t.Setenv("XDG_CONFIG_HOME", filepath.Join(dir, "cfg"))
+	t.Setenv("APPDATA", filepath.Join(dir, "cfg"))
+	wd, _ := os.Getwd()
+	defer os.Chdir(wd)
+	os.Chdir(dir)
+	src := "name: t\npanes:\n- {title: \"a\\e]0;x\\a\\nb\", type: line, metric: {resource: /subscriptions/<sub>/resourceGroups/g/providers/P.X/y/z, name: M, unit: ms}}\n"
+	os.WriteFile("t.yaml", []byte(src), 0o644)
+	var out, errb bytes.Buffer
+	if code := run([]string{"validate", "t"}, &out, &errb); code != 0 || !strings.Contains(out.String(), "<placeholders> for") {
+		t.Fatalf("validate: %d %q %q", code, out.String(), errb.String())
+	}
+	s := out.String()
+	if strings.ContainsAny(s, "\x1b\a") || strings.Count(s, "\n") != 1 {
+		t.Errorf("control characters reached the output: %q", s)
+	}
+}
