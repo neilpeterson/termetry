@@ -109,14 +109,14 @@ func (m *Model) drawAsk(c *render.Canvas, view render.Rect) render.Rect {
 	}
 	h := len(lines) + len(keys) + 5
 	r := render.Rect{X: view.X + (view.W-w)/2, Y: view.Y + max(1, (view.H-h)/2), W: w, H: min(h, view.H-1)}
-	c.Fill(r, render.TipBg)
+	c.Fill(r, c.UI.TipBg)
 	for y := r.Y; y < r.Y+r.H; y++ {
 		for x := r.X; x < r.X+r.W; x++ {
 			c.Set(x, y, ' ', render.Text, false)
 		}
 	}
 	g := m.baseTheme().G
-	c.Frame(r, render.Lerp(render.Border, g[1], 0.7))
+	c.Frame(r, render.Lerp(c.UI.Border, g[1], 0.7))
 	c.Text(r.X+2, r.Y, render.Clip(" install the termetry skill? ", r.W-4), render.Title, true)
 	c.Text(r.X+2, r.Y+r.H-1, render.Clip(" asked once a session ", r.W-4), render.Dim, false)
 	y, bottom := r.Y+2, r.Y+r.H-1

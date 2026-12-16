@@ -65,7 +65,7 @@ func DiscoBall(c *Canvas, area Rect, t, hue float64) Rect {
 		}
 		// soft rim so the sphere reads as round
 		if nz < 0.25 {
-			col = Lerp(col, Bg, 0.5)
+			col = Lerp(col, c.UI.Bg, 0.5)
 		}
 		return col, true
 	}
@@ -145,7 +145,7 @@ func sparkles(c *Canvas, in, skip Rect, t, spin, hue float64) {
 			continue
 		}
 		p := c.At(x, y)
-		if p == nil || !(p.Ch == ' ' || p.Ch == '─' && p.FG == Grid) {
+		if p == nil || !(p.Ch == ' ' || p.Ch == '─' && p.FG == c.UI.Grid) {
 			continue
 		}
 		tw := 0.5 + 0.5*math.Sin(t*4+float64(k)*1.7)

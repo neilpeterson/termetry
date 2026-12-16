@@ -18,10 +18,10 @@ func TestLegendSwatches(t *testing.T) {
 		{Label: "d", Color: render.Accent},
 	}
 	spans := []render.Rect{{X: 3, Y: 1, W: 8, H: 1}, {X: 14, Y: 1, W: 8, H: 1}, {X: 25, Y: 1, W: 8, H: 1}, {}}
-	got := LegendSwatches(entries, spans)
+	got := LegendSwatches(render.DefaultUI, entries, spans)
 	want := []pixels.Swatch{
 		{X: 3, Y: 1, Shape: pixels.Stroke, Color: render.Accent},
-		{X: 14, Y: 1, Shape: pixels.Stroke, Color: entries[1].Swatch()},
+		{X: 14, Y: 1, Shape: pixels.Stroke, Color: entries[1].Swatch(render.DefaultUI)},
 		{X: 25, Y: 1, Shape: pixels.Stroke, Color: render.Accent, W: 1},
 	}
 	if len(got) != len(want) {
@@ -32,7 +32,7 @@ func TestLegendSwatches(t *testing.T) {
 			t.Errorf("%d: got %+v, want %+v", i, got[i], want[i])
 		}
 	}
-	if entries[1].Swatch() == render.Accent {
+	if entries[1].Swatch(render.DefaultUI) == render.Accent {
 		t.Error("a hidden series' swatch fades")
 	}
 }

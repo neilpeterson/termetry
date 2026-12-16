@@ -88,7 +88,7 @@ func draw(t *testing.T, spec config.Pane, w data.Window, fs []frame.Frame, cw, c
 	}
 	p := wd.(*Pane)
 	p.SetData(w, fs, nil)
-	c := render.NewCanvas(cw, ch)
+	c := render.NewCanvas(cw, ch, render.DefaultUI)
 	p.Draw(c, render.Rect{W: cw, H: ch}, ctx)
 	if os.Getenv("HEATMAP_SHOW") != "" {
 		os.Stdout.WriteString(c.String() + "\n")
@@ -248,11 +248,11 @@ func TestColor(t *testing.T) {
 		t.Error("not clamped")
 	}
 	th := theme.Named[0]
-	if Color(th, 0.5, true) != render.Bg || Color(th, 1, false) != th.G[2] || Color(th, 0, false) == render.Bg {
+	if Color(render.DefaultUI, th, 0.5, true) != render.DefaultUI.Bg || Color(render.DefaultUI, th, 1, false) != th.G[2] || Color(render.DefaultUI, th, 0, false) == render.DefaultUI.Bg {
 		t.Error("color ends")
 	}
-	if Color(th, 1.0/3, false) != th.G[0] {
-		t.Errorf("bottom color at a third: %v", Color(th, 1.0/3, false))
+	if Color(render.DefaultUI, th, 1.0/3, false) != th.G[0] {
+		t.Errorf("bottom color at a third: %v", Color(render.DefaultUI, th, 1.0/3, false))
 	}
 
 	w := data.PresetWindow("1h", now)
@@ -267,7 +267,7 @@ func TestColor(t *testing.T) {
 	}
 	// the bottom bucket (10 → 5/35 of the way) is faint, the top (20) brighter
 	v := g.Fit(min(p.buckets, 2*p.graph.H), p.graph.W)
-	want := Color(th, Frac("linear", v.Buckets[0].Vals[0], 5, 40), false)
+	want := Color(render.DefaultUI, th, Frac("linear", v.Buckets[0].Vals[0], 5, 40), false)
 	if !hasColor(c, p.graph, want) {
 		t.Errorf("no cell colored %v", want)
 	}
@@ -343,20 +343,20 @@ func TestStates(t *testing.T) {
 	w := data.PresetWindow("4h", now)
 	wd, _ := New(config.Pane{Type: "heatmap"})
 	p := wd.(*Pane)
-	c := render.NewCanvas(60, 16)
+	c := render.NewCanvas(60, 16, render.DefaultUI)
 	p.Draw(c, render.Rect{W: 60, H: 16}, ctxFor(w))
 	if !strings.Contains(c.Plain(), "loading") {
 		t.Error("no loading")
 	}
 	p.SetData(w, nil, errors.New("boom"))
-	c = render.NewCanvas(60, 16)
+	c = render.NewCanvas(60, 16, render.DefaultUI)
 	p.Draw(c, render.Rect{W: 60, H: 16}, ctxFor(w))
 	if !strings.Contains(c.Plain(), "error: boom") {
 		t.Error("no error")
 	}
 	p.SetData(w, []frame.Frame{long(w, []any{0.0}, latency)}, nil)
 	p.SetData(w, nil, errors.New("boom"))
-	c = render.NewCanvas(60, 16)
+	c = render.NewCanvas(60, 16, render.DefaultUI)
 	p.Draw(c, render.Rect{W: 60, H: 16}, ctxFor(w))
 	if !strings.Contains(c.Plain(), "refresh failed: boom") || !strings.Contains(c.Plain(), "▀") {
 		t.Errorf("stale:\n%s", c.Plain())
@@ -388,7 +388,7 @@ func TestChart(t *testing.T) {
 	p.Mouse(tea.MouseMsg{X: gr.X + 2, Y: gr.Y + gr.H - 1, Action: tea.MouseActionMotion})
 	ctx := ctxFor(w)
 	ctx.Hover, ctx.Inspect = 0.05, true
-	c := render.NewCanvas(80, 16)
+	c := render.NewCanvas(80, 16, render.DefaultUI)
 	p.Draw(c, render.Rect{W: 80, H: 16}, ctx)
 	out := c.Plain()
 	if !strings.Contains(out, "Tue Dec 1") || !strings.Contains(out, "per 5m") || !strings.Contains(out, "0ms – 100ms") {
@@ -396,7 +396,7 @@ func TestChart(t *testing.T) {
 	}
 	// the shared crosshair from another pane: the column's total
 	p.mouse.on = false
-	c = render.NewCanvas(80, 16)
+	c = render.NewCanvas(80, 16, render.DefaultUI)
 	p.Draw(c, render.Rect{W: 80, H: 16}, ctx)
 	if !strings.Contains(c.Plain(), "total") {
 		t.Errorf("crosshair tooltip:\n%s", c.Plain())
@@ -405,7 +405,7 @@ func TestChart(t *testing.T) {
 	// drag
 	ctx = ctxFor(w)
 	ctx.Drag = &[2]float64{0.2, 0.5}
-	c = render.NewCanvas(80, 16)
+	c = render.NewCanvas(80, 16, render.DefaultUI)
 	p.Draw(c, render.Rect{W: 80, H: 16}, ctx)
 	if !strings.Contains(c.Plain(), "│") {
 		t.Errorf("selection:\n%s", c.Plain())
@@ -416,7 +416,7 @@ func TestChart(t *testing.T) {
 	z := data.ZoomWindow(a, a.Add(time.Hour))
 	ctx = ctxFor(z)
 	ctx.Parent = &w
-	c = render.NewCanvas(80, 16)
+	c = render.NewCanvas(80, 16, render.DefaultUI)
 	p.Draw(c, render.Rect{W: 80, H: 16}, ctx)
 	if p.tm.N != 12 || p.tm.Start.Before(a.Add(-w.Grain)) {
 		t.Errorf("preview: %+v", p.tm)
@@ -431,8 +431,8 @@ func TestChart(t *testing.T) {
 // empty cells as the background.
 func TestRasterize(t *testing.T) {
 	th := theme.Named[0]
-	cols := [][]render.RGB{{th.G[2], render.Bg}, {th.G[0], th.G[1]}}
-	img := Raster(cols, 2, 2)(40, 32, 1)
+	cols := [][]render.RGB{{th.G[2], render.DefaultUI.Bg}, {th.G[0], th.G[1]}}
+	img := Raster(render.DefaultUI, cols, 2, 2)(40, 32, 1)
 	at := func(x, y int) render.RGB {
 		r, g, b, _ := img.At(x, y).RGBA()
 		return render.RGB{R: uint8(r >> 8), G: uint8(g >> 8), B: uint8(b >> 8)}
@@ -441,7 +441,7 @@ func TestRasterize(t *testing.T) {
 	if got := at(10, 24); got != th.G[2] {
 		t.Errorf("cell: %v", got)
 	}
-	if got := at(30, 24); got != render.Bg {
+	if got := at(30, 24); got != render.DefaultUI.Bg {
 		t.Errorf("empty cell: %v", got)
 	}
 	if got := at(10, 8); got != th.G[0] {

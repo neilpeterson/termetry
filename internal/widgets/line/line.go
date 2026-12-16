@@ -556,7 +556,7 @@ func (p *Pane) Draw(c *render.Canvas, r render.Rect, ctx widgets.DrawContext) {
 	}
 	_, p.spans = chart.LegendSpans(c, in.X+side, legendY, in.X+in.W-render.Width(peak)-side-2, entries)
 	if pixels {
-		ctx.Pixels.Swatches(c, ctx.ID, widgets.LegendSwatches(entries, p.spans), ctx.OnScreen)
+		ctx.Pixels.Swatches(c, ctx.ID, widgets.LegendSwatches(c.UI, entries, p.spans), ctx.OnScreen)
 	}
 	c.RightText(in.X+in.W-side, legendY, peak, render.Dim, false)
 
@@ -578,7 +578,7 @@ func (p *Pane) Draw(c *render.Canvas, r render.Rect, ctx widgets.DrawContext) {
 		}
 		tops = chart.Draw(c, gr, grown, sc)
 	}
-	rules := thresholdRules(s, lines, unit, axisDec, ctx.Theme)
+	rules := thresholdRules(s, lines, unit, axisDec, c.UI)
 	chart.Rules(c, gr, sc, rules, tops)
 	chart.TimeAxis(c, gr, axisY, in.X+in.W-1, p.tm)
 
@@ -626,8 +626,8 @@ func levelColor(s Series, l chart.Line, t theme.Theme) (render.RGB, bool) {
 
 // thresholdRules are the warn and critical values of the drawn series'
 // thresholds, deduplicated by value (critical wins), as dotted rules in the
-// theme's Warn and Crit colors dimmed about half.
-func thresholdRules(s Series, lines []chart.Line, unit string, decimals int, t theme.Theme) []chart.Rule {
+// status colors faded halfway into ui's background.
+func thresholdRules(s Series, lines []chart.Line, unit string, decimals int, ui render.UI) []chart.Rule {
 	lvl := map[float64]widgets.Level{}
 	var vals []float64
 	add := func(v *float64, l widgets.Level) {
@@ -651,7 +651,7 @@ func thresholdRules(s Series, lines []chart.Line, unit string, decimals int, t t
 	out := make([]chart.Rule, 0, len(vals))
 	for _, v := range vals {
 		col, _ := widgets.LevelColor(lvl[v])
-		out = append(out, chart.Rule{Value: v, Label: render.ValueDecimals(v, unit, decimals), Color: render.Lerp(render.Bg, col, 0.5)})
+		out = append(out, chart.Rule{Value: v, Label: render.ValueDecimals(v, unit, decimals), Color: render.Lerp(ui.Bg, col, 0.5)})
 	}
 	return out
 }

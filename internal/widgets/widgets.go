@@ -315,7 +315,7 @@ func Border(c *render.Canvas, r render.Rect, ctx DrawContext) {
 		c.Recolor(r, ctx.Theme.G[1])
 	}
 	if ctx.Flash > 0 {
-		c.Recolor(r, render.Lerp(render.Border, ctx.Theme.G[1], ctx.Flash))
+		c.Recolor(r, render.Lerp(c.UI.Border, ctx.Theme.G[1], ctx.Flash))
 	}
 }
 
@@ -357,9 +357,9 @@ func Footer(c *render.Canvas, r render.Rect, caption string) {
 		return
 	}
 	y := r.Y + r.H - 1
-	c.Set(r.X+2, y, ' ', render.Border, false)
+	c.Set(r.X+2, y, ' ', c.UI.Border, false)
 	x := c.Text(r.X+3, y, render.Clip(caption, r.W-6), render.Dim, false)
-	c.Set(x, y, ' ', render.Border, false)
+	c.Set(x, y, ' ', c.UI.Border, false)
 }
 
 // CappedCaption is the queries' captions, ending "(truncated)" when a

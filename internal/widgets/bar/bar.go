@@ -392,9 +392,9 @@ func meter(c *render.Canvas, x, y, w int, v, lo, hi float64, set config.FieldCon
 	z := zeroCol(w, lo, hi)
 	end := widgets.Scale(set, v, lo, hi) * float64(w)
 	for i := 0; i < w; i++ {
-		c.Set(x+i, y, '·', render.Border, false)
+		c.Set(x+i, y, '·', c.UI.Border, false)
 		if lo < 0 && i == z && z < w {
-			c.Set(x+i, y, '│', render.Border, false)
+			c.Set(x+i, y, '│', c.UI.Border, false)
 		}
 	}
 	if v > 0 {
@@ -436,7 +436,7 @@ func labelOnTrack(c *render.Canvas, x, y, w int, label string) {
 		}
 		if cell.Ch == '█' {
 			bg := cell.FG
-			c.Set(x+i, y, ch, render.Bg, true)
+			c.Set(x+i, y, ch, c.UI.Bg, true)
 			c.Paint(x+i, y, bg)
 			continue
 		}
@@ -452,14 +452,14 @@ func (p *Pane) image(c *render.Canvas, ctx widgets.DrawContext, track render.Rec
 	for i, b := range shown {
 		fmt.Fprint(h, math.Float64bits(widgets.Scale(b.Settings, b.Value, lo, hi)), looks[i])
 	}
-	return ctx.Pixels.Image(c, ctx.ID, track, h.Sum64(), Raster(track, shown, looks, step, lo, hi), ctx.OnScreen)
+	return ctx.Pixels.Image(c, ctx.ID, track, h.Sum64(), Raster(c.UI, track, shown, looks, step, lo, hi), ctx.OnScreen)
 }
 
 // Raster draws bars over a track of track.H cell rows: anti-aliased bars
 // with rounded ends on a faint rounded track, the same gradient as the text
 // bars (from 0 outward) and a soft glow, and a hairline at 0 when the scale
 // goes negative. Bar i sits on row i*step.
-func Raster(track render.Rect, shown []widgets.Category, looks []render.Gradient, step int, lo, hi float64) pixels.Raster {
+func Raster(ui render.UI, track render.Rect, shown []widgets.Category, looks []render.Gradient, step int, lo, hi float64) pixels.Raster {
 	type bar struct {
 		row  int
 		frac [2]float64 // from, to across the track (0..1)
@@ -472,7 +472,6 @@ func Raster(track render.Rect, shown []widgets.Category, looks []render.Gradient
 		bars[i] = bar{row: i * step, frac: [2]float64{math.Min(z, f), math.Max(z, f)}, g: looks[i]}
 	}
 	rows, neg := track.H, lo < 0
-	ui := render.CurrentUI() // taken now: the closure runs in the background (#266)
 	return func(W, H int, s float64) image.Image {
 		buf := pixels.NewBuffer(W, H, ui.Bg)
 		cellH := float64(H) / float64(rows)
@@ -525,8 +524,8 @@ func (p *Pane) tooltip(c *render.Canvas, in render.Rect) render.Rect {
 			y = max(in.Y, rw.y-h)
 		}
 		box := render.Rect{X: x, Y: y, W: w, H: h}
-		c.Fill(box, render.TipBg)
-		c.Frame(box, render.Border)
+		c.Fill(box, c.UI.TipBg)
+		c.Frame(box, c.UI.Border)
 		c.Text(x+2, y+1, render.Clip(rw.c.Name(), w-4), render.Title, true)
 		c.Text(x+2, y+2, render.Clip(val, w-4), render.Text, false)
 		if share != "" {

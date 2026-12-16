@@ -17,6 +17,7 @@ import (
 	"github.com/neilpeterson/termetry/internal/catalog"
 	"github.com/neilpeterson/termetry/internal/config"
 	"github.com/neilpeterson/termetry/internal/data"
+	"github.com/neilpeterson/termetry/internal/render"
 )
 
 // exportHelp is termetry export -h.
@@ -60,6 +61,10 @@ func exportCommand(args []string, stdout, stderr io.Writer) int {
 	}
 	if *width < app.MinW || *height < app.MinH {
 		failf(stderr, "-width and -height: at least %d by %d", app.MinW, app.MinH)
+		return 2
+	}
+	if *width > render.MaxSide || *height > render.MaxSide {
+		failf(stderr, "-width and -height: at most %d", render.MaxSide)
 		return 2
 	}
 	path := *out

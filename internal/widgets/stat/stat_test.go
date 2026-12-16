@@ -74,7 +74,7 @@ func flat(n int, v float64) []float64 {
 
 func draw(t *testing.T, p *Pane, w data.Window, cw, ch int) *render.Canvas {
 	t.Helper()
-	c := render.NewCanvas(cw, ch)
+	c := render.NewCanvas(cw, ch, render.DefaultUI)
 	p.Draw(c, render.Rect{W: cw, H: ch}, widgets.DrawContext{Window: w, Theme: theme.Default, Hover: -1})
 	return c
 }
@@ -359,7 +359,7 @@ func TestRecolor(t *testing.T) {
 	p := mustNew(t, config.Pane{})
 	p.SetData(w, series(w, "sum", map[string][]float64{"": {1, 5, 3, 8}}), nil)
 	for _, th := range theme.Named[:3] {
-		c := render.NewCanvas(40, 11)
+		c := render.NewCanvas(40, 11, render.DefaultUI)
 		p.Draw(c, render.Rect{W: 40, H: 11}, widgets.DrawContext{Window: w, Theme: th, Hover: -1})
 		if colored(c, th.G.At(1-0.8/5), "▀▄") == 0 || colored(c, th.G.At(0), string(bars)) == 0 {
 			t.Errorf("%s: not drawn in the theme's colors", th.Name)
@@ -415,11 +415,11 @@ func TestFill(t *testing.T) {
 			t.Errorf("%s: fill %v, want %v", v.Label, got, want[v.Label])
 		}
 	}
-	cv := render.NewCanvas(90, 11)
+	cv := render.NewCanvas(90, 11, render.DefaultUI)
 	p.Draw(cv, render.Rect{W: 90, H: 11}, ctx)
 	// the tiles are filled: the middle of each third has a non-background fill
 	for i := range 3 {
-		if bg := fillAt(cv, 1+88*i/3+15, 3); bg == render.Bg {
+		if bg := fillAt(cv, 1+88*i/3+15, 3); bg == render.DefaultUI.Bg {
 			t.Errorf("tile %d not filled", i)
 		}
 	}

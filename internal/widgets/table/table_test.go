@@ -59,7 +59,7 @@ func draw(p *Pane, w data.Window, W, H int) string {
 }
 
 func drawCtx(p *Pane, ctx widgets.DrawContext, W, H int) string {
-	c := render.NewCanvas(W, H)
+	c := render.NewCanvas(W, H, render.DefaultUI)
 	ctx.Theme, ctx.Hover = theme.Default, -1
 	if ctx.Desc == nil {
 		ctx.Desc = desc
@@ -340,7 +340,7 @@ func thresholdTable(fields *config.Fields) (*render.Canvas, theme.Theme) {
 		tb.Rows = append(tb.Rows, []any{[]string{"alpha", "bravo", "charlie"}[i], v, v * 10})
 	}
 	p.SetData(w, frames(tb), nil)
-	c := render.NewCanvas(100, 16)
+	c := render.NewCanvas(100, 16, render.DefaultUI)
 	th := theme.Default
 	p.Draw(c, render.Rect{W: 100, H: 16}, widgets.DrawContext{Window: w, Theme: th, Hover: -1, Desc: desc})
 	return c, th
@@ -870,19 +870,19 @@ func TestRaster(t *testing.T) {
 		r, g, b, _ := img.At(x, y).RGBA()
 		return render.RGB{R: uint8(r >> 8), G: uint8(g >> 8), B: uint8(b >> 8)}
 	}
-	zebra := render.Lerp(render.Bg, render.Grid, 0.55)
+	zebra := render.Lerp(render.DefaultUI.Bg, render.DefaultUI.Grid, 0.55)
 	near := func(a, b render.RGB) bool {
 		d := func(x, y uint8) int { return max(int(x)-int(y), int(y)-int(x)) }
 		return d(a.R, b.R) < 40 && d(a.G, b.G) < 40 && d(a.B, b.B) < 40
 	}
 	for _, odd := range []bool{false, true} {
-		img := raster(gr, cells, odd)(160, 48, 1)
+		img := raster(render.DefaultUI, gr, cells, odd)(160, 48, 1)
 		if b := img.Bounds(); b.Dx() != 160 || b.Dy() != 48 {
 			t.Fatalf("size %v", b)
 		}
-		bg0, bg1 := render.Bg, zebra
+		bg0, bg1 := render.DefaultUI.Bg, zebra
 		if odd {
-			bg0, bg1 = zebra, render.Bg
+			bg0, bg1 = zebra, render.DefaultUI.Bg
 		}
 		if got := at(img, 150, 1); got != bg0 {
 			t.Errorf("odd %v: row 0 background %v, want %v", odd, got, bg0)

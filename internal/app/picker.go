@@ -201,13 +201,13 @@ func (m *Model) drawPicker(c *render.Canvas, view render.Rect) render.Rect {
 	w := min(view.W-4, 72)
 	h := min(view.H-2, max(len(p.pickerRows(p.all)), 3)+7)
 	r := render.Rect{X: view.X + (view.W-w)/2, Y: view.Y + 1, W: w, H: max(8, h)}
-	c.Fill(r, render.TipBg)
+	c.Fill(r, c.UI.TipBg)
 	for y := r.Y; y < r.Y+r.H; y++ {
 		for x := r.X; x < r.X+r.W; x++ {
 			c.Set(x, y, ' ', render.Text, false)
 		}
 	}
-	c.Frame(r, render.Lerp(render.Border, m.baseTheme().G[1], 0.7))
+	c.Frame(r, render.Lerp(c.UI.Border, m.baseTheme().G[1], 0.7))
 	c.Text(r.X+2, r.Y, " dashboards ", render.Title, true)
 	foot := " type to filter · enter open · esc close "
 	if m.o.Path == "" {
@@ -257,7 +257,7 @@ func (m *Model) drawPicker(c *render.Canvas, view render.Rect) render.Rect {
 		sel := l.idx == p.idx
 		if sel {
 			for xx := r.X + 1; xx < r.X+r.W-1; xx++ {
-				c.Paint(xx, y, render.Lerp(render.TipBg, render.Accent, 0.25))
+				c.Paint(xx, y, render.Lerp(c.UI.TipBg, render.Accent, 0.25))
 			}
 			c.Text(r.X+2, y, "›", render.Accent, true)
 		}

@@ -39,7 +39,7 @@ func draw(t *testing.T, content string, w, h int, ctx widgets.DrawContext) (*Pan
 	if ctx.Theme.Name == "" {
 		ctx.Theme = ember()
 	}
-	c := render.NewCanvas(w, h)
+	c := render.NewCanvas(w, h, render.DefaultUI)
 	p.Draw(c, render.Rect{W: w, H: h}, ctx)
 	return p, c
 }
@@ -170,7 +170,7 @@ func TestScroll(t *testing.T) {
 	}
 	p.Key("j")
 	p.Key("G")
-	c = render.NewCanvas(40, 10)
+	c = render.NewCanvas(40, 10, render.DefaultUI)
 	p.Draw(c, render.Rect{W: 40, H: 10}, widgets.DrawContext{Theme: ember()})
 	if p.Scroll() != 14 || strings.Contains(c.Plain(), "more ─") || !strings.Contains(c.Plain(), "item t") || !strings.Contains(c.Plain(), "↑ 14 more") {
 		t.Errorf("scroll %d:\n%s", p.Scroll(), c.Plain())

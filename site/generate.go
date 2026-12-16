@@ -213,11 +213,10 @@ func writeThemes(root string) error {
 	var names []string
 	for _, t := range theme.Named {
 		names = append(names, t.Name)
-		render.SetBackground(t.Bg)
+		ui := render.NewUI(t.Bg)
 		fmt.Fprintf(&b, "[data-theme=%s]{--bg:%v;--tip:%v;--border:%v;--grid:%v;--cross:%v;--g1:%v;--g2:%v;--g3:%v}\n",
-			t.Name, render.Bg, render.TipBg, render.Border, render.Grid, render.Cross, t.G[0], t.G[1], t.G[2])
+			t.Name, ui.Bg, ui.TipBg, ui.Border, ui.Grid, ui.Cross, t.G[0], t.G[1], t.G[2])
 	}
-	render.SetBackground(theme.Default.Bg)
 	j, err := json.Marshal(names)
 	if err != nil {
 		return err

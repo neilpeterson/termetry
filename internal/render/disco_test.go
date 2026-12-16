@@ -3,7 +3,7 @@ package render
 import "testing"
 
 func TestDiscoBall(t *testing.T) {
-	c := NewCanvas(120, 30)
+	c := NewCanvas(120, 30, DefaultUI)
 	area := Rect{X: 0, Y: 0, W: 120, H: 30}
 	c.Box(area, "chart", "")
 	c.Text(5, 5, "data", Text, false)
@@ -31,7 +31,7 @@ func TestDiscoBall(t *testing.T) {
 		t.Error("no light thrown")
 	}
 	for _, w := range []int{22, 60, 80, 200} { // 6 to 14 cells, scaling with the pane
-		c := NewCanvas(w, 40)
+		c := NewCanvas(w, 40, DefaultUI)
 		b := DiscoBall(c, Rect{W: w, H: 40}, 0, 0)
 		want := min(14, max(6, (w-2)*3/20))
 		want -= want % 2
@@ -39,7 +39,7 @@ func TestDiscoBall(t *testing.T) {
 			t.Errorf("pane %d wide: ball %d cells, want %d", w, b.W, want)
 		}
 	}
-	if DiscoBall(NewCanvas(10, 5), Rect{W: 10, H: 5}, 0, 0) != (Rect{}) {
+	if DiscoBall(NewCanvas(10, 5, DefaultUI), Rect{W: 10, H: 5}, 0, 0) != (Rect{}) {
 		t.Error("too small for a ball")
 	}
 }

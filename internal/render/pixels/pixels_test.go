@@ -22,7 +22,7 @@ func TestNoStretch(t *testing.T) {
 	sc := chart.Scale{Lo: 0, Top: 5}
 	frame := func(gr render.Rect) []request {
 		c.BeginFrame()
-		cv := render.NewCanvas(200, 60)
+		cv := render.NewCanvas(200, 60, render.DefaultUI)
 		if _, ok := c.Draw(cv, 0, gr, lines, sc, true); !ok && c.pics[idBase] != nil {
 			t.Fatal("with an image on hand, Draw reports drawn")
 		}
@@ -62,10 +62,10 @@ func TestResend(t *testing.T) {
 		c := New(true, 8, 16) // no Send: drawn inline
 		c.Resend = resend
 		c.BeginFrame()
-		c.Draw(render.NewCanvas(60, 20), 0, gr, lines, sc, true)
+		c.Draw(render.NewCanvas(60, 20, render.DefaultUI), 0, gr, lines, sc, true)
 		c.pics[idBase].at = time.Now().Add(-time.Second) // drawn a while ago
 		c.BeginFrame()
-		cv := render.NewCanvas(60, 20)
+		cv := render.NewCanvas(60, 20, render.DefaultUI)
 		c.Draw(cv, 0, gr, lines, sc, true)
 		c.Place(cv, 0, render.Rect{W: 60, H: 20}, nil)
 		if sent := strings.Contains(cv.String(), "a=t,"); sent != resend {
@@ -84,7 +84,7 @@ func TestBlankUntilFirstImage(t *testing.T) {
 	c.Send = func(m tea.Msg) { sent <- m.(ReadyMsg) }
 	lines := []chart.Line{{Key: "total", Vals: []float64{1, 3, 2, 5}, G: render.Flat(render.Accent)}}
 	gr := render.Rect{X: 2, Y: 2, W: 40, H: 10}
-	cv := render.NewCanvas(60, 20)
+	cv := render.NewCanvas(60, 20, render.DefaultUI)
 	cv.Set(5, 5, 'x', render.Text, false)
 	c.BeginFrame()
 	if _, ok := c.Draw(cv, 0, gr, lines, chart.Scale{Lo: 0, Top: 5}, true); !ok {

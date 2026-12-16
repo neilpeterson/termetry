@@ -168,13 +168,18 @@ Only the azure connector (`internal/connect/azure`) and `cmd/termetry` use these
 ### Rendering (`internal/render`, `chart`, `pixels`)
 
 ```go
-type Canvas struct{ ... }                       // cells with rune, fg, bg, bold; String() → truecolor ANSI
+type UI struct{ Bg, TipBg, Border, Grid, Cross RGB } // the background and the colors drawn near it
+func NewUI(bg RGB) UI                           // the palette on a theme's background
+type Canvas struct{ ...; UI UI }                // cells with rune, fg, bg, bold; String() → truecolor ANSI
+func NewCanvas(w, h int, ui UI) *Canvas
 func (c *Canvas) Box(r Rect, title, footer string) Rect
 func (c *Canvas) Meter(x, y, w int, frac float64, g Gradient)
 
 type Line struct { Key string; Vals []float64; Gradient Gradient; Fill bool }
 func Draw(c *Canvas, gr Rect, lines []Line, sc Scale) (tops [][]int) // chart.Draw, the text path; tops feed the hover markers
 ```
+
+Colors are values, never mutable package state (#359). The fixed colors (`Title`, `Text`, `Dim`, `Accent`, the status colors) are package values nobody writes. The background-relative ones are a `render.UI`, computed once per frame from the dashboard's theme and carried on the canvas: everything that draws reads `c.UI`, and a background rasterizer takes the value when its closure is built. So two dashboards on different backgrounds can draw at once in one process (a test does, under `-race`).
 
 Charts draw as `pixels` when the terminal supports Kitty graphics, else as text with `chart.Draw` (#154). The pixels path reserves the graph area and returns an image request; the `pixels.Compositor`, owned by `app`, rasterizes in the background, then transmits and places images on the header row after each frame (see spec, Chart styles, for why).
 
