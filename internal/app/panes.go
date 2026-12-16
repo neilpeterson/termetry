@@ -349,7 +349,7 @@ func (m *Model) chooseNote(name string) string {
 		cl, listed := m.choices[name]
 		if !listed || cl.waiting { // its list waits on an earlier one: say why that has none
 			for _, e := range m.params {
-				if e.Name != name && slices.Contains(r.Refs, e.Name) && config.CheckValue(e.Value) != nil {
+				if e.Name != name && slices.Contains(r.Refs, e.Name) && e.Pending() {
 					return m.chooseNote(e.Name)
 				}
 			}

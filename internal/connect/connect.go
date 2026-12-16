@@ -33,6 +33,16 @@ type Connector interface {
 	Open(name string, cfg json.RawMessage, env Env) (Connection, error)
 }
 
+// ValueFormatter is a connector whose queries can take several values of a
+// parameter (#249): ValueFormat is how ${name} of a multi parameter is
+// written into a query of kind by default, one of config.Formats (csv,
+// pipe, regex, quoted, doublequoted), or "" when that kind can't take
+// several. A connector without it takes several only through an explicit
+// ${name:<format>}.
+type ValueFormatter interface {
+	ValueFormat(kind string) string
+}
+
 // CacheFiler is a connector that keeps files of its own in the cache folder
 // (azure: resources' regions). `termetry cache clear` removes them with
 // the data cache (#268).

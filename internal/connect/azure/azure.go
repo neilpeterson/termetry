@@ -66,6 +66,14 @@ func Offline() *Connection { return &Connection{name: Type} }
 
 func (*Connector) Type() string { return Type }
 
+// ValueFormat quotes several values in a KQL query, for in (${ns}) (#249).
+func (*Connector) ValueFormat(kind string) string {
+	if kind == "logs" || kind == "resource-graph" {
+		return "quoted"
+	}
+	return ""
+}
+
 // ConfigSchema: an azure connection signs in with az login and takes one
 // optional setting, the workspace its logs queries use by default.
 func (*Connector) ConfigSchema() json.RawMessage {

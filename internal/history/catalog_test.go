@@ -7,9 +7,10 @@ import "github.com/neilpeterson/termetry/internal/config"
 // types these tests use and accepts their options, settings and queries.
 type stubCatalog struct{}
 
-func (stubCatalog) PaneTypes() []string                              { return []string{"line", "table"} }
-func (stubCatalog) ConnectionTypes() []string                        { return []string{"azure"} }
-func (stubCatalog) CheckPane(config.Pane) error                      { return nil }
-func (stubCatalog) CheckConnection(config.Connection) error          { return nil }
-func (stubCatalog) CheckQuery(config.Connection, config.Query) error { return nil }
-func (stubCatalog) MinHeight(string) int                             { return 0 }
+func (stubCatalog) PaneTypes() []string                                { return []string{"line", "table"} }
+func (stubCatalog) ConnectionTypes() []string                          { return []string{"azure"} }
+func (stubCatalog) CheckPane(config.Pane) error                        { return nil }
+func (stubCatalog) CheckConnection(config.Connection) error            { return nil }
+func (stubCatalog) CheckQuery(config.Connection, config.Query) error   { return nil }
+func (stubCatalog) MinHeight(string) int                               { return 0 }
+func (stubCatalog) ValueFormat(config.Connection, config.Query) string { return "" }

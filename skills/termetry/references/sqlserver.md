@@ -81,6 +81,7 @@ panes:
 ```
 
 - **Quote it:** `'${team}'`. Names such as `SC Platform` have spaces, and outside quotes their words become SQL; `check` warns `${team} can have spaces: put it in quotes`. Values can't hold a quote, so a quoted value can't end the string.
+- **Several:** with `multi: true`, write `WHERE Team IN (${team})`: termetry writes `'SC Platform','Other'`, quotes included, so spaces are fine there.
 - Values that break the value rule (more than single spaces between words, `,`, `'`, `:`) aren't offered.
 
 ## When `check` reports a problem

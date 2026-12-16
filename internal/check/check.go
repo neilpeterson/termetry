@@ -70,9 +70,12 @@ type Connection struct {
 // Param is one query parameter's listing (#241): what the p panel would
 // offer.
 type Param struct {
-	Name    string        `json:"name"`
-	Status  Status        `json:"status"`
-	Choices int           `json:"choices"`
+	Name    string `json:"name"`
+	Status  Status `json:"status"`
+	Choices int    `json:"choices"`
+	// Value is its value: a string, a list for a multi parameter, or "All"
+	// (#249). A <placeholder> is one still to be chosen or listed.
+	Value   any           `json:"value,omitempty"`
 	Problem string        `json:"problem,omitempty"`
 	Took    time.Duration `json:"-"`
 	Ms      int64         `json:"took_ms"`
@@ -176,6 +179,17 @@ func Run(ctx context.Context, d *config.Dashboard, o Options) Report {
 	return r
 }
 
+// value is r's value for -json: a list for a multi parameter (#249).
+func value(r config.Resolved) any {
+	switch {
+	case r.Value == config.AllToken:
+		return config.AllName
+	case r.Multi && !r.Pending():
+		return config.Picked(r.Value)
+	}
+	return r.Value
+}
+
 // params runs each query parameter's listing as the p panel would, one
 // after another (a listing is small), and judges it: an error if it fails
 // or lists nothing usable, a warning if its value isn't in the list.
@@ -185,7 +199,7 @@ func params(ctx context.Context, conns *opener, o Options) []Param {
 		if r.Query == nil {
 			continue
 		}
-		p := Param{Name: r.Name, Status: OK}
+		p := Param{Name: r.Name, Status: OK, Value: value(r)}
 		q := connect.FromConfig(*r.Query)
 		if wait, ok := config.WaitingOn(o.Params[:i], r.Refs); ok {
 			p.Status, p.Problem = Warn, "not listed: choose "+wait.Name+" first (-param "+wait.Name+"=…)"
@@ -208,11 +222,19 @@ func params(ctx context.Context, conns *opener, o Options) []Param {
 			continue
 		}
 		in := false
+		var listed []string
 		for _, c := range cs {
 			if config.CheckValue(c.Value) == nil {
 				p.spaced = p.spaced || strings.Contains(c.Value, " ")
 				p.Choices++
 				in = in || c.Value == r.Value
+				listed = append(listed, c.Value)
+			}
+		}
+		missing := ""
+		for _, v := range config.Picked(r.Value) { // each of several (#249)
+			if config.CheckValue(v) == nil && !slices.Contains(listed, v) && missing == "" {
+				missing = v
 			}
 		}
 		switch {
@@ -220,8 +242,8 @@ func params(ctx context.Context, conns *opener, o Options) []Param {
 			p.Status, p.Problem = Error, config.ErrNoValidValue.Error()
 		case p.Choices == 0:
 			p.Status, p.Problem = Warn, "lists no choices"
-		case !in && config.CheckValue(r.Value) == nil:
-			p.Status, p.Problem = Warn, fmt.Sprintf("%s isn't in the list", r.Value)
+		case missing != "" && !in:
+			p.Status, p.Problem = Warn, fmt.Sprintf("%s isn't in the list", missing)
 		}
 		out = append(out, p)
 	}
@@ -282,7 +304,9 @@ func unquoted(r *Report, o Options) {
 // FirstListed picks, for each query parameter with no default and no
 // value in sel, its first listed value, in order, so later lists and the
 // panes use it (#241); sel gains them. A list that can't run or lists
-// nothing usable leaves its parameter unset: params reports why.
+// nothing usable leaves its parameter unset: params reports why. A query
+// parameter set to All gets its listed values too, which All stands for
+// (#249).
 func FirstListed(ctx context.Context, d *config.Dashboard, sel map[string]string, o Options) {
 	if o.Timeout == 0 {
 		o.Timeout = Timeout
@@ -299,7 +323,9 @@ func FirstListed(ctx context.Context, d *config.Dashboard, sel map[string]string
 		conns := &opener{o: o, d: res, open: map[string]connect.Connection{}}
 		var r config.Resolved
 		i := slices.IndexFunc(rs, func(r config.Resolved) bool { return r.Name == p.Name })
-		if r = rs[i]; !r.FirstListed || r.Query == nil || sel[r.Name] != "" {
+		r = rs[i]
+		first := r.FirstListed && sel[r.Name] == ""
+		if r.Query == nil || !first && !r.NeedsListing() {
 			continue
 		}
 		if _, wait := config.WaitingOn(rs[:i], r.Refs); wait {
@@ -313,11 +339,20 @@ func FirstListed(ctx context.Context, d *config.Dashboard, sel map[string]string
 			continue
 		}
 		cs, _ := connect.Choices(fs, r.ValueColumn, r.LabelColumn)
+		var listed []string
 		for _, c := range cs {
 			if config.CheckValue(c.Value) == nil {
-				sel[r.Name] = c.Value
-				break
+				listed = append(listed, c.Value)
 			}
+		}
+		if len(listed) == 0 {
+			continue
+		}
+		if r.All { // All stands for every listed value (#249)
+			sel[config.ListedKey(r.Name)] = config.Join(listed)
+		}
+		if first {
+			sel[r.Name] = listed[0]
 		}
 	}
 }

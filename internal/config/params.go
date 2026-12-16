@@ -20,7 +20,14 @@ type Parameter struct {
 	Label string `yaml:"label,omitempty" json:"label,omitempty"`
 	// Choices are a choice parameter's values; the first is its default.
 	Choices []string `yaml:"choices,omitempty" json:"choices,omitempty"`
-	Default string   `yaml:"default,omitempty" json:"default,omitempty"`
+	// Default is its starting value: one value, or for a multi parameter a
+	// list of them, or All (#249).
+	Default Default `yaml:"default,omitempty" json:"default,omitempty"`
+	// Multi lets it hold several values; All adds an All choice, which
+	// stands for every listed value, or AllValue when set (#249).
+	Multi    bool   `yaml:"multi,omitempty" json:"multi,omitempty"`
+	All      bool   `yaml:"all,omitempty" json:"all,omitempty"`
+	AllValue string `yaml:"all-value,omitempty" json:"all-value,omitempty"`
 	// Query lists a query parameter's choices (#241): an ordinary query on
 	// any connection, whose first text column is the values and second, if
 	// any, their labels. It may use earlier parameters.
@@ -93,9 +100,11 @@ func checkDefault(v string) error {
 	return CheckValue(v)
 }
 
-// substitute replaces each ${name} in s with vals[name]; $${ writes a
-// literal ${. An unknown name, or a ${ with no name, is an error.
-func substitute(s string, vals map[string]string) (string, error) {
+// substitute replaces each ${name} in s with vals[name], formatted (#249):
+// by the reference's own :format, else, for a multi parameter, def (the
+// connector's default; "" when it has none). $${ writes a literal ${. An
+// unknown name, or a ${ with no name, is an error.
+func substitute(s string, vals Vals, def string) (string, error) {
 	if !strings.Contains(s, "${") {
 		return s, nil
 	}
@@ -110,7 +119,7 @@ func substitute(s string, vals map[string]string) (string, error) {
 			if end < 0 {
 				return "", fmt.Errorf("%q: ${ with no closing }; write $${ for a literal ${", s)
 			}
-			name := s[i+2 : i+2+end]
+			name, f := parseRef(s[i+2 : i+2+end])
 			v, ok := vals[name]
 			if !ok {
 				if !nameRE.MatchString(name) {
@@ -118,7 +127,11 @@ func substitute(s string, vals map[string]string) (string, error) {
 				}
 				return "", fmt.Errorf("${%s}: no parameter named %s", name, name)
 			}
-			b.WriteString(v)
+			out, err := v.write(name, f, def)
+			if err != nil {
+				return "", err
+			}
+			b.WriteString(out)
 			i += 2 + end + 1
 		default:
 			b.WriteByte(s[i])
@@ -140,7 +153,8 @@ func refs(s string) []string {
 			if end < 0 {
 				return out
 			}
-			out = append(out, s[i+2:i+2+end])
+			name, _ := parseRef(s[i+2 : i+2+end])
+			out = append(out, name)
 			i += 2 + end + 1
 		default:
 			i++
@@ -162,25 +176,30 @@ func overrideNames(f *Fields) []*string {
 }
 
 // substituteAny substitutes into every string inside v (maps and lists
-// included), returning a new value.
-func substituteAny(v any, vals map[string]string) (any, error) {
+// included), returning a new value. A list element that is exactly ${name}
+// of a multi parameter becomes one element per value (#249).
+func substituteAny(v any, vals Vals, def string) (any, error) {
 	switch x := v.(type) {
 	case string:
-		return substitute(x, vals)
+		return substitute(x, vals, def)
 	case []any:
-		out := make([]any, len(x))
-		for i, e := range x {
-			s, err := substituteAny(e, vals)
+		out := make([]any, 0, len(x))
+		for _, e := range x {
+			if es, ok := expand(e, vals); ok {
+				out = append(out, es...)
+				continue
+			}
+			s, err := substituteAny(e, vals, def)
 			if err != nil {
 				return nil, err
 			}
-			out[i] = s
+			out = append(out, s)
 		}
 		return out, nil
 	case map[string]any:
 		out := make(map[string]any, len(x))
 		for k, e := range x {
-			s, err := substituteAny(e, vals)
+			s, err := substituteAny(e, vals, def)
 			if err != nil {
 				return nil, err
 			}
@@ -235,32 +254,38 @@ func anyStrings(v any) []string {
 
 // spacedUnquoted refuses a value with a space where q uses its ${name}
 // outside quotes: there its words would become part of the query (#241).
-func spacedUnquoted(q Query, vals map[string]string) error {
+// A reference whose format quotes each value counts as quoted (#249).
+func spacedUnquoted(q Query, vals Vals, def string) error {
 	spaced := map[string]bool{}
 	for n, v := range vals {
-		spaced[n] = strings.Contains(v, " ")
+		if v.Multi && quoting(def) {
+			continue // ${n} gets the connector's quotes
+		}
+		spaced[n] = slices.ContainsFunc(v.Values, func(s string) bool { return strings.Contains(s, " ") })
 	}
 	if names := Unquoted(q, spaced); len(names) > 0 {
 		n := names[0]
-		return fmt.Errorf("${%s} is %q, which has a space: put ${%s} in quotes in the query", n, vals[n], n)
+		return fmt.Errorf("${%s} is %q, which has a space: put ${%s} in quotes in the query", n, strings.Join(vals[n].Values, ","), n)
 	}
 	return nil
 }
 
 // substituteQuery returns a copy of q with vals substituted into its
-// connection and fields.
-func substituteQuery(q Query, vals map[string]string) (Query, error) {
-	if err := spacedUnquoted(q, vals); err != nil {
-		return q, err
-	}
+// connection and fields; def is its connector's default format for a multi
+// parameter (#249), given the substituted connection's name.
+func substituteQuery(q Query, vals Vals, def func(conn string, q Query) string) (Query, error) {
 	c := q.Clone()
-	v, err := substitute(c.Connection, vals)
+	v, err := substitute(c.Connection, vals, "")
 	if err != nil {
 		return c, fmt.Errorf("connection: %w", err)
 	}
 	c.Connection = v
+	f := def(v, c)
+	if err := spacedUnquoted(q, vals, f); err != nil {
+		return q, err
+	}
 	for k := range c.Params {
-		v, err := substituteAny(c.Params[k].Value, vals)
+		v, err := substituteAny(c.Params[k].Value, vals, f)
 		if err != nil {
 			return c, fmt.Errorf("%s: %w", c.Params[k].Key, err)
 		}
@@ -302,7 +327,12 @@ func (d *Dashboard) queryParamErrors(cat Catalog) []error {
 // parameters before it, and its current value.
 type Resolved struct {
 	Parameter
+	// Value is its value: one, or (multi) several joined by commas, or
+	// AllToken (#249), or a <placeholder> still to be chosen or listed.
 	Value string
+	// Listed are the values All stands for: a choice's choices, or a query
+	// parameter's listed values once listed (#249).
+	Listed []string
 	// Refs are the parameters a query parameter's query uses by ${name},
 	// in its connection or its fields (#241): its list waits on them.
 	Refs []string
@@ -328,7 +358,7 @@ func Refs(q Query) []string {
 				if end < 0 {
 					return
 				}
-				if n := x[i+2 : i+2+end]; !seen[n] {
+				if n, _ := parseRef(x[i+2 : i+2+end]); !seen[n] {
 					seen[n] = true
 					out = append(out, n)
 				}
@@ -371,7 +401,7 @@ func (d *Dashboard) Param(name string) (Parameter, bool) {
 // value rule for choices and defaults (after substitution).
 func checkParameters(ps []Parameter) []error {
 	var errs []error
-	vals := map[string]string{}
+	vals := Vals{}
 	for i, p := range ps {
 		at := fmt.Sprintf("parameters[%d]", i+1)
 		if p.Name != "" {
@@ -405,12 +435,21 @@ func checkParameters(ps []Parameter) []error {
 					return ""
 				}
 			}
-			out, err := substitute(s, vals)
+			out, err := substitute(s, vals, formatJoin)
 			if err != nil {
 				pe("%s: %v", key, err)
 				return ""
 			}
 			return out
+		}
+		if p.Type == ParamText && p.Multi {
+			pe("multi is only for type choice and query")
+		}
+		if p.Type == ParamText && p.All {
+			pe("all is only for type choice and query")
+		}
+		if p.AllValue != "" && !p.All {
+			pe("all-value is only with all: true")
 		}
 		if p.Type != ParamChoice && len(p.Choices) > 0 {
 			pe("choices is only for type choice")
@@ -441,7 +480,7 @@ func checkParameters(ps []Parameter) []error {
 				}
 			}
 		}
-		val := ""
+		var val Val
 		switch p.Type {
 		case ParamChoice:
 			if len(p.Choices) == 0 {
@@ -461,31 +500,47 @@ func checkParameters(ps []Parameter) []error {
 				seen[c] = true
 				cs = append(cs, c)
 			}
-			val = cs[0]
-			if p.Default != "" {
-				d := sub("default", p.Default)
-				if !seen[d] {
-					pe("default %q is not one of the choices", d)
+			val = one(cs[0])
+			switch {
+			case p.Default != "":
+				d := sub("default", string(p.Default))
+				if v, ok := checkDefaults(p, d, pe); ok {
+					for _, x := range v.Values {
+						if !seen[x] {
+							pe("default %q is not one of the choices", x)
+						}
+					}
+					val = v
+					val.Values = cs
+					if !v.All {
+						val.Values = v.Values
+					}
 				}
-				val = d
+			case p.All:
+				val = Val{Multi: p.Multi, All: true, AllValue: p.AllValue, Values: cs}
 			}
+			val.Multi = p.Multi
 		case ParamText, ParamQuery:
 			if p.Default == "" && p.Type == ParamQuery {
-				val = "<" + p.Name + ">" // its first listed value (#241)
+				val = Val{Pending: "<" + p.Name + ">", Multi: p.Multi} // its first listed value (#241), or All
 				break
 			}
 			if p.Default == "" {
 				pe("default is required for type %s", p.Type)
 				break
 			}
-			val = sub("default", p.Default)
-			if err := checkDefault(val); err != nil && val != "" {
-				pe("default: %v", err)
+			d := sub("default", string(p.Default))
+			if v, ok := checkDefaults(p, d, pe); ok {
+				val = v
+				if v.All && p.AllValue == "" {
+					val = Val{Pending: "<" + p.Name + ">", Multi: p.Multi} // All of a list not listed yet
+				}
 			}
 		}
 		if p.Label != "" {
 			sub("label", p.Label)
 		}
+		val.Multi = p.Multi
 		if p.Name != "" {
 			if _, dup := vals[p.Name]; !dup {
 				vals[p.Name] = val
@@ -493,6 +548,41 @@ func checkParameters(ps []Parameter) []error {
 		}
 	}
 	return errs
+}
+
+// checkDefaults checks a default d (substituted): All needs all: true,
+// several values need multi: true, and each value passes the value rule
+// (a whole <placeholder> may stand for one).
+func checkDefaults(p Parameter, d string, pe func(string, ...any)) (Val, bool) {
+	if d == "" {
+		return Val{}, false
+	}
+	if d == AllName && p.All || d == AllToken {
+		if !p.All {
+			pe("default: All needs all: true")
+			return Val{}, false
+		}
+		return Val{Multi: p.Multi, All: true, AllValue: p.AllValue}, true
+	}
+	vs := splitValues(d)
+	if len(vs) > 1 && !p.Multi {
+		pe("default: several values need multi: true")
+		return Val{}, false
+	}
+	ok := true
+	for i, x := range vs {
+		if err := checkDefault(x); err != nil {
+			pe("default: %v", err)
+			ok = false
+		} else if slices.Contains(vs[:i], x) {
+			pe("default: %q is listed twice", x)
+			ok = false
+		}
+	}
+	if len(vs) == 1 && wholePlaceholderRE.MatchString(vs[0]) {
+		return Val{Pending: vs[0], Multi: p.Multi}, ok
+	}
+	return Val{Values: vs, Multi: p.Multi}, ok
 }
 
 func containsName(ps []Parameter, name string) bool {
@@ -510,23 +600,26 @@ func containsName(ps []Parameter, name string) bool {
 // whole <placeholder>), and a choice parameter's value must be one of its
 // choices.
 func (d *Dashboard) ResolveParams(sel map[string]string) ([]Resolved, error) {
-	vals := map[string]string{}
+	vals := Vals{}
 	out := make([]Resolved, 0, len(d.Parameters))
 	for _, p := range d.Parameters {
 		var err error
 		r := Resolved{Parameter: p}
 		r.Choices = nil
 		for _, c := range p.Choices {
-			c, err = substitute(c, vals)
+			c, err = substitute(c, vals, formatJoin)
 			if err != nil {
 				return nil, fmt.Errorf("parameter %s: %w", p.Name, err)
 			}
 			r.Choices = append(r.Choices, c)
 		}
-		for _, f := range []*string{&r.Default, &r.Label} {
-			if *f, err = substitute(*f, vals); err != nil {
-				return nil, fmt.Errorf("parameter %s: %w", p.Name, err)
-			}
+		def, err := substitute(string(r.Default), vals, formatJoin)
+		if err != nil {
+			return nil, fmt.Errorf("parameter %s: %w", p.Name, err)
+		}
+		r.Default = Default(def)
+		if r.Label, err = substitute(r.Label, vals, formatDisplay); err != nil {
+			return nil, fmt.Errorf("parameter %s: %w", p.Name, err)
 		}
 		if p.Query != nil {
 			r.Refs = Refs(*p.Query)
@@ -537,28 +630,40 @@ func (d *Dashboard) ResolveParams(sel map[string]string) ([]Resolved, error) {
 					}
 				}
 			}
-			q, err := substituteQuery(*p.Query, vals)
+			q, err := substituteQuery(*p.Query, vals, d.valueFormat)
 			if err != nil {
 				return nil, fmt.Errorf("parameter %s: query %w", p.Name, err)
 			}
 			r.Query = &q
 		}
+		if r.All && (r.Default == AllName || r.Default == "") {
+			r.Default = AllToken // with all: true and no default, All (#249)
+		}
 		if r.Default == "" && len(r.Choices) > 0 {
-			r.Default = r.Choices[0]
+			r.Default = Default(r.Choices[0])
 		}
 		if r.Default == "" && p.Type == ParamQuery { // the first listed value, once listed
-			r.Default, r.FirstListed = "<"+p.Name+">", true
+			r.Default, r.FirstListed = Default("<"+p.Name+">"), true
 		}
-		r.Value = r.Default
+		r.Listed = r.Choices
+		if p.Type == ParamQuery {
+			r.Listed = splitValues(sel[ListedKey(p.Name)])
+		}
+		r.Value = string(r.Default)
 		if v, ok := sel[p.Name]; ok {
+			if v == AllName && r.All {
+				v = AllToken
+			}
 			if err := r.Check(v); err != nil {
 				return nil, err
 			}
 			r.Value = v
-		} else if err := checkDefault(r.Value); err != nil {
-			return nil, fmt.Errorf("parameter %s: %w", p.Name, err)
+		} else if !wholePlaceholderRE.MatchString(r.Value) {
+			if err := r.Check(r.Value); err != nil {
+				return nil, err
+			}
 		}
-		vals[p.Name] = r.Value
+		vals[p.Name] = r.Val()
 		out = append(out, r)
 	}
 	return out, nil
@@ -568,7 +673,7 @@ func (d *Dashboard) ResolveParams(sel map[string]string) ([]Resolved, error) {
 // is still a <placeholder> (#241): a list waits for it to be chosen.
 func WaitingOn(earlier []Resolved, refs []string) (Resolved, bool) {
 	for _, r := range earlier {
-		if slices.Contains(refs, r.Name) && CheckValue(r.Value) != nil {
+		if slices.Contains(refs, r.Name) && r.Pending() {
 			return r, true
 		}
 	}
@@ -598,9 +703,9 @@ func Unquoted(q Query, names map[string]bool) []string {
 				if end < 0 {
 					return
 				}
-				name := x[i+2 : i+2+end]
+				name, f := parseRef(x[i+2 : i+2+end])
 				after := i + 2 + end + 1
-				quoted := i > 0 && after < len(x) && (x[i-1] == '\'' || x[i-1] == '"') && x[after] == x[i-1]
+				quoted := quoting(f) || (i > 0 && after < len(x) && (x[i-1] == '\'' || x[i-1] == '"') && x[after] == x[i-1])
 				if names[name] && !quoted && !seen[name] {
 					seen[name] = true
 					out = append(out, name)
@@ -640,6 +745,9 @@ func Unpicked(rs []Resolved, ph string) (Resolved, bool) {
 // or a choice list): the value rule, and for a choice parameter, that it's
 // one of the choices.
 func (r Resolved) Check(v string) error {
+	if r.Multi || v == AllToken || strings.Contains(v, ",") {
+		return r.checkMulti(v)
+	}
 	if err := CheckValue(v); err != nil {
 		return fmt.Errorf("parameter %s: %w", r.Name, err)
 	}
@@ -647,6 +755,25 @@ func (r Resolved) Check(v string) error {
 		return fmt.Errorf("parameter %s: %q is not one of %s", r.Name, v, strings.Join(r.Choices, ", "))
 	}
 	return nil
+}
+
+// vals are the resolved parameters' values as references see them.
+func vals(rs []Resolved) Vals {
+	m := make(Vals, len(rs))
+	for _, r := range rs {
+		m[r.Name] = r.Val()
+	}
+	return m
+}
+
+// valueFormat is the default format for a multi parameter in q on the
+// connection named conn (#249): its connector's, "" when it has none.
+func (d *Dashboard) valueFormat(conn string, q Query) string {
+	c, ok := d.Connection(conn)
+	if !ok || d.cat == nil {
+		return ""
+	}
+	return d.cat.ValueFormat(c, q)
 }
 
 // Values maps each resolved parameter's name to its value.
@@ -667,17 +794,17 @@ func (d *Dashboard) Resolve(sel map[string]string) (*Dashboard, error) {
 	if err != nil {
 		return nil, err
 	}
-	return d.resolveWith(Values(rs))
+	return d.resolveWith(vals(rs))
 }
 
-func (d *Dashboard) resolveWith(vals map[string]string) (*Dashboard, error) {
+func (d *Dashboard) resolveWith(vals Vals) (*Dashboard, error) {
 	c := d.Clone()
 	var errs []error
 	for name, conn := range c.Connections {
 		if conn.Settings == nil {
 			continue
 		}
-		s, err := substituteAny(conn.Settings, vals)
+		s, err := substituteAny(conn.Settings, vals, d.valueFormat(name, Query{}))
 		if err != nil {
 			errs = append(errs, fmt.Errorf("connection %s: %w", name, err))
 			continue
@@ -688,7 +815,7 @@ func (d *Dashboard) resolveWith(vals map[string]string) (*Dashboard, error) {
 	for i := range c.Panes {
 		p := &c.Panes[i]
 		w := where(i, d.Panes[i])
-		t, err := substitute(p.Title, vals)
+		t, err := substitute(p.Title, vals, formatDisplay)
 		if err != nil {
 			errs = append(errs, fmt.Errorf("%s: title: %w", w, err))
 		}
@@ -696,7 +823,7 @@ func (d *Dashboard) resolveWith(vals map[string]string) (*Dashboard, error) {
 		// field display names: ${value} is the split value, kept for the
 		// widget to fill in (#209)
 		if p.Fields != nil {
-			fv := map[string]string{splitValue: "${" + splitValue + "}"}
+			fv := Vals{splitValue: {Pending: "${" + splitValue + "}"}}
 			for k, v := range vals {
 				if k != splitValue {
 					fv[k] = v
@@ -706,7 +833,7 @@ func (d *Dashboard) resolveWith(vals map[string]string) (*Dashboard, error) {
 				if n == nil {
 					return
 				}
-				v, err := substitute(*n, fv)
+				v, err := substitute(*n, fv, formatDisplay)
 				if err != nil {
 					errs = append(errs, fmt.Errorf("%s: %s.displayName: %w", w, at, err))
 				}
@@ -722,23 +849,12 @@ func (d *Dashboard) resolveWith(vals map[string]string) (*Dashboard, error) {
 			qs = []Query{*p.Query}
 		}
 		for j := range qs {
-			if err := spacedUnquoted(qs[j], vals); err != nil {
-				errs = append(errs, fmt.Errorf("%s: %w", w, err))
+			q, err := substituteQuery(qs[j], vals, d.valueFormat)
+			if err != nil {
+				errs = append(errs, fmt.Errorf("%s: query %w", w, err))
 				continue
 			}
-			v, err := substitute(qs[j].Connection, vals)
-			if err != nil {
-				errs = append(errs, fmt.Errorf("%s: query connection: %w", w, err))
-			}
-			qs[j].Connection = v
-			for k := range qs[j].Params {
-				v, err := substituteAny(qs[j].Params[k].Value, vals)
-				if err != nil {
-					errs = append(errs, fmt.Errorf("%s: query %s: %w", w, qs[j].Params[k].Key, err))
-					continue
-				}
-				qs[j].Params[k].Value = v
-			}
+			qs[j] = q
 		}
 		if p.Query != nil {
 			*p.Query = qs[0]
@@ -775,6 +891,11 @@ func checkConnectionChoices(d *Dashboard, cat Catalog) []error {
 			for _, prm := range d.Parameters {
 				if !oneOf(prm.Name, used) {
 					continue
+				}
+				if prm.Type == ParamChoice && (prm.Multi || prm.All) {
+					qe("connection: ${%s} can hold several values; only one can pick a connection", prm.Name)
+					ok = false
+					break
 				}
 				if prm.Type != ParamChoice {
 					qe("connection: ${%s} is a %s parameter; only a choice can pick a connection", prm.Name, prm.Type)
@@ -836,7 +957,7 @@ func (d *Dashboard) Uses(name string) bool {
 		if p.Name == name {
 			continue
 		}
-		for _, s := range append([]string{p.Default, p.Label}, p.Choices...) {
+		for _, s := range append([]string{string(p.Default), p.Label}, p.Choices...) {
 			if has(refs(s)) {
 				return true
 			}

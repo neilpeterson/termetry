@@ -139,7 +139,7 @@ termetry keeps each dashboard's last 200 versions. If you delete the file, its h
 | `?` | Show every key |
 | `q`, `ctrl+c` | Quit, closing the [coding agent](agent.md) termetry opened beside the dashboard in Rex |
 
-In a parameter's choices, type to filter, `↑` `↓` move, `pgup` `pgdn` move a page, `home` `end` go to the first or last, `enter` picks and `esc` backs out.
+In a parameter's choices, type to filter, `↑` `↓` move, `pgup` `pgdn` move a page, `home` `end` go to the first or last, `enter` picks and `esc` backs out. For a parameter that takes several values, `space` ticks or unticks a choice and `enter` applies them.
 
 In the dashboard list, type to filter. `↑` `↓` (also `tab` `shift+tab` and `ctrl+n` `ctrl+p`) move, `pgup` `pgdn` move ten, `home` `end` go to the first or last, and `enter` opens.
 

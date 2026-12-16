@@ -55,6 +55,10 @@ func New() *Connector { return &Connector{} }
 
 func (*Connector) Type() string { return Type }
 
+// ValueFormat joins several values as a regex alternation, for a label
+// matcher's =~"${ns}" (#249).
+func (*Connector) ValueFormat(string) string { return "regex" }
+
 // settings are a connection's settings.
 type settings struct {
 	URL            string          `json:"url"`
