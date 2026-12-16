@@ -256,3 +256,41 @@ panes:
 		t.Errorf("sql %v", r.Panes[0].Query.Params)
 	}
 }
+
+// TestMultiSpacedExplicitFormat (#390): a connector that quotes multi values
+// by default doesn't cover a reference that picks an unquoted format; that
+// reference is checked for spaces like any other.
+func TestMultiSpacedExplicitFormat(t *testing.T) {
+	src := `name: m
+parameters:
+  - name: t
+    type: choice
+    choices: [One, SC Platform, Other]
+    multi: true
+connections:
+  db: {type: sqlserver, server: s.database.windows.net, database: d}
+panes:
+  - title: rows
+    type: table
+    query: {connection: db, kind: sql, sql: 'SELECT 1 WHERE t IN (${t}) OR u IN (${t:FORMAT})'}
+`
+	for _, f := range []string{"csv", "pipe", "raw"} {
+		d, err := config.Parse([]byte(strings.Replace(src, "FORMAT", f, 1)), catalog.Catalog{})
+		if err != nil {
+			t.Fatalf("%s: %v", f, err)
+		}
+		if _, err := d.Resolve(map[string]string{"t": "SC Platform"}); err == nil || !strings.Contains(err.Error(), "which has a space") {
+			t.Errorf("${t:%s} with a spaced value: %v, want refused", f, err)
+		}
+		if _, err := d.Resolve(map[string]string{"t": "One"}); err != nil {
+			t.Errorf("${t:%s} without a space: %v", f, err)
+		}
+	}
+	d, err := config.Parse([]byte(strings.Replace(src, " OR u IN (${t:FORMAT})", " OR u IN (${t:quoted})", 1)), catalog.Catalog{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := d.Resolve(map[string]string{"t": "SC Platform,Other"}); err != nil {
+		t.Errorf("quoted references: %v", err)
+	}
+}
