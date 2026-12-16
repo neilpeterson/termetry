@@ -9,7 +9,7 @@ termetry only reads, whatever your role allows. Every web request must match a l
 
 For GitHub, that leaves only `GET` requests for searches and Actions runs. For Prometheus, only `GET` queries (`/api/v1/query` and `/api/v1/query_range`) on the connection's own server. For Azure Data Explorer, only queries (`POST /v2/rest/query`) on the connection's cluster: control commands are refused, and termetry asks the cluster to refuse anything that writes.
 
-A dashboard file can't change this: it has no commands in it. It does name the hosts some sources read from (a Prometheus `url`, a GitHub Enterprise `host`, a SQL `server`, a Data Explorer `cluster`), so open files from people you trust. termetry writes only its own files, which are dashboards, their history, cached results, the audit log and the pictures you export.
+A dashboard file can't change this: it has no commands in it. It does name the hosts some sources read from (a Prometheus `url`, a GitHub Enterprise `host`, a SQL `server`, a Data Explorer `cluster`), so open files from people you trust. To see where a file will send requests before you open it, run `termetry check <file>`: its first lines list each connection the panes use, the hosts it contacts and how it signs in. termetry writes only its own files, which are dashboards, their history, cached results, the audit log and the pictures you export.
 
 As a backstop, sign in with an identity that can only read.
 
@@ -64,7 +64,7 @@ Whatever termetry draws, from a log row, an issue title or a dashboard file, is 
 
 ## Links
 
-termetry never opens links itself. Your terminal does, when you click one in a text pane. Only `https:` links work, and each shows where it goes.
+termetry never opens links itself. Your terminal does, when you click one in a text pane. Only `https:` links work, and each shows where it goes: a link whose text isn't its address is followed by its host, dimmed (`runbook (wiki.example.com)`).
 
 ## Exported pictures
 

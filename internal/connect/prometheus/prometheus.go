@@ -245,7 +245,17 @@ var (
 	_ connect.Connection = (*Connection)(nil)
 	_ connect.Describer  = (*Connection)(nil)
 	_ connect.Keyer      = (*Connection)(nil)
+	_ connect.Reacher    = (*Connection)(nil)
 )
+
+// Reach (connect.Reacher): its url's host (and port), signed in as auth says.
+func (c *Connection) Reach() connect.Reach {
+	r := connect.Reach{Hosts: []string{c.base.Host}}
+	if c.auth == "azure" {
+		r.SignIn = "az login"
+	}
+	return r
+}
 
 func (c *Connection) Name() string { return c.name }
 

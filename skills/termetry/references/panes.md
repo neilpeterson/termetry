@@ -152,7 +152,7 @@ A distribution over time (latency): time across, buckets up the side, color by c
 
 ## text
 
-Markdown notes: headings, paragraphs, lists, `**bold**`, `` `code` ``, `>` quotes, `---`, and `https:` links. No query.
+Markdown notes: headings, paragraphs, lists, `**bold**`, `` `code` ``, `>` quotes, `---`, and `https:` links (a link whose text isn't its address shows its host after it, so write `[runbook](https://…)` and let termetry add the host). No query.
 
 ```yaml
 name: runbook

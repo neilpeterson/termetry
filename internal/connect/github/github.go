@@ -362,7 +362,14 @@ var (
 	_ connect.Keyer                  = (*Connection)(nil)
 	_ connect.Describer              = (*Connection)(nil)
 	_ connect.Incremental            = (*Connection)(nil)
+	_ connect.Reacher                = (*Connection)(nil)
 )
+
+// Reach (connect.Reacher): its REST API host, signed in with gh.
+func (c *Connection) Reach() connect.Reach {
+	api, _ := apiHost(c.s.Host)
+	return connect.Reach{Hosts: []string{api}, SignIn: loginCommand(c.s.Host)}
+}
 
 // Connection runs issues, prs and runs queries against one host.
 type Connection struct {

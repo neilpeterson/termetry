@@ -240,6 +240,11 @@ func (c *Connection) Name() string { return c.name }
 // Key (connect.Keyer) is the type and a hash of the settings.
 func (c *Connection) Key() string { return c.key }
 
+// Reach (connect.Reacher): its server, signed in with az login.
+func (c *Connection) Reach() connect.Reach {
+	return connect.Reach{Hosts: []string{serverHost(c.s.Server)}, SignIn: "az login"}
+}
+
 // target is where queries go, for the audit log and messages.
 func (c *Connection) target() string { return c.s.Server + "/" + c.s.Database }
 

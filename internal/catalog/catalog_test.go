@@ -13,6 +13,7 @@ import (
 
 	"github.com/neilpeterson/termetry/internal/catalog"
 	"github.com/neilpeterson/termetry/internal/config"
+	"github.com/neilpeterson/termetry/internal/connect"
 	"github.com/neilpeterson/termetry/internal/frame"
 	"github.com/neilpeterson/termetry/internal/theme"
 )
@@ -200,5 +201,43 @@ func TestQueryLabelSchema(t *testing.T) {
 	json.Compact(&c, catalog.Schema())
 	if !strings.Contains(c.String(), `"label":{"description":"names this query's series`) {
 		t.Error("the schema has no query label")
+	}
+}
+
+// TestReach (#365): every connector's connections say which hosts they
+// contact and how they sign in, from their settings, for termetry check.
+func TestReach(t *testing.T) {
+	for _, c := range []struct {
+		typ, cfg string
+		hosts    []string
+		signIn   string
+	}{
+		{"azure", `{}`, []string{"management.azure.com", "api.loganalytics.io", "*.metrics.monitor.azure.com"}, "az login"},
+		{"github", `{}`, []string{"api.github.com"}, "gh auth login"},
+		{"github", `{"host":"ghe.example.com"}`, []string{"ghe.example.com"}, "gh auth login --hostname ghe.example.com"},
+		{"prometheus", `{"url":"http://localhost:9090"}`, []string{"localhost:9090"}, ""},
+		{"prometheus", `{"url":"https://ws.eastus.prometheus.monitor.azure.com","auth":{"type":"azure"}}`, []string{"ws.eastus.prometheus.monitor.azure.com"}, "az login"},
+		{"adx", `{"cluster":"https://help.kusto.windows.net"}`, []string{"help.kusto.windows.net"}, "az login"},
+		{"sqlserver", `{"server":"db.database.windows.net,1433","database":"app"}`, []string{"db.database.windows.net"}, "az login"},
+		{"demo", `{}`, nil, ""},
+	} {
+		var conn connect.Connection
+		for _, k := range catalog.Connectors() {
+			if k.Type() == c.typ {
+				var err error
+				if conn, err = k.Open("x", json.RawMessage(c.cfg), connect.Env{}); err != nil {
+					t.Fatalf("%s %s: %v", c.typ, c.cfg, err)
+				}
+			}
+		}
+		r, ok := conn.(connect.Reacher)
+		if !ok {
+			t.Errorf("%s: its connection doesn't say where it goes (connect.Reacher)", c.typ)
+			continue
+		}
+		got := r.Reach()
+		if !reflect.DeepEqual(got.Hosts, c.hosts) && (len(got.Hosts) > 0 || len(c.hosts) > 0) || got.SignIn != c.signIn {
+			t.Errorf("%s %s: %+v, want %v %q", c.typ, c.cfg, got, c.hosts, c.signIn)
+		}
 	}
 }
