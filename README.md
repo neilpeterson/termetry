@@ -2,7 +2,7 @@
 
 [![ci](https://github.com/neilpeterson/termetry/actions/workflows/ci.yml/badge.svg)](https://github.com/neilpeterson/termetry/actions/workflows/ci.yml) [![OpenSSF Scorecard](https://api.scorecard.dev/projects/github.com/neilpeterson/termetry/badge)](https://scorecard.dev/viewer/?uri=github.com/neilpeterson/termetry)
 
-Beautiful, fast terminal dashboards for your telemetry: smooth charts, tables, stats and gauges over multiple data sources, from dashboards you keep as YAML files. termetry is a single Go binary built on [Bubble Tea](https://github.com/charmbracelet/bubbletea) and [Lip Gloss](https://github.com/charmbracelet/lipgloss). It needs a truecolor terminal, and is best in one with the Kitty graphics protocol, such as Ghostty, Kitty, WezTerm or Rex, where charts are real anti-aliased images rather than text. It takes no credentials of its own (it signs in with the tools you already use, such as `az login` and `gh auth login`) and sends no telemetry. The [full documentation](https://neilpeterson.github.io/termetry/) covers every pane, source and key.
+Beautiful, fast terminal dashboards for your telemetry: smooth charts, tables, stats and gauges over multiple data sources, from dashboards you keep as YAML files. termetry is a single Go binary built on [Bubble Tea](https://github.com/charmbracelet/bubbletea) and [Lip Gloss](https://github.com/charmbracelet/lipgloss). It needs a truecolor terminal, and is best in one with the Kitty graphics protocol, such as Ghostty, Kitty, WezTerm or Rex (a terminal built on libghostty, Ghostty's core), where charts are real anti-aliased images rather than text. It takes no credentials of its own (it signs in with the tools you already use, such as `az login` and `gh auth login`) and sends no telemetry. The [full documentation](https://neilpeterson.github.io/termetry/) covers every pane, source and key.
 
 ![termetry demo: a streaming Kubernetes cluster dashboard](docs/media/demo.gif)
 
@@ -21,6 +21,32 @@ termetry demo
 ```
 
 Then hover a chart for exact values, drag across one to zoom every pane, select a pane with `]` and press `enter` for full screen, and press `?` for every key. For your own data, see [Your first dashboard](#your-first-dashboard).
+
+### A dashboard file
+
+A dashboard is a YAML file: connections to read from, and panes that draw what they return. This one charts a GitHub repository's CI runs and lists its open pull requests. Save it as `repo.yaml`, sign in with `gh auth login`, and run `termetry repo.yaml`:
+
+```yaml
+name: repo
+range: 1d
+connections:
+  gh:
+    type: github
+    repo: neilpeterson/termetry
+panes:
+  - title: CI runs
+    type: line
+    query:
+      connection: gh
+      kind: runs
+      count: created
+      split: conclusion
+  - title: open pull requests
+    type: table
+    query:
+      connection: gh
+      kind: prs
+```
 
 ## What it does
 
@@ -46,12 +72,11 @@ Smooth line charts with a gradient fill that fades into the background, a hairli
 - **History:** every change is a version. `u` `U` undo and redo, `h` goes back to any earlier one, up to 200 per dashboard.
 - **Dashboard picker:** `l` switches dashboards (type to filter); plain `termetry` starts there.
 - **Parameters:** `p` picks a dashboard's environment, subscription or resource group while it's open; `-param` sets one from the command line.
-- **AI agent:** ask any agent that edits files (Claude Code, GitHub Copilot, Codex) to add or change panes. The termetry skill teaches it the file format and to run `termetry check` after each edit, and the open dashboard reloads as it saves (see [With an AI agent](docs/guide/agent.md)).
+- **AI agent:** ask any agent that edits files (Claude Code, GitHub Copilot, Codex) to add or change panes. `termetry skills install` gives it the termetry skill, which teaches it the file format, KQL that charts well and to run `termetry check` after each edit. The open dashboard reloads as it saves (see [With an AI agent](docs/guide/agent.md)).
 
 ### Check and automate
 
 - **`termetry check`** runs every pane's queries the way the dashboard would and reports what each would show: rows and series, errors, no data, a row cap, slow queries. `-json` for scripts and agents; it exits 1 on errors (and warnings, with `-strict`). `termetry validate` checks a file without running anything, for CI.
-- **An agent skill:** `termetry skills install` teaches your AI agent the file format, KQL that charts well and to run `termetry check` after each edit (see [With an AI agent](docs/guide/agent.md)).
 
 ### Sources
 
@@ -94,7 +119,7 @@ The [tutorial](docs/guide/tutorial.md) builds a dashboard on your own data, Azur
 
 ## Dashboards: widgets and connections
 
-Each pane on a dashboard combines a **widget**, which draws the data, with **queries** on a **connection**, which fetches it. The `azure` connection reads Azure Monitor metrics, Log Analytics logs (a resource's, a whole workspace's (`workspace:`) or an Application Insights component's) Resource Graph inventory and the Activity Log. Neither side knows about the other, so a line can chart several metrics from different resources, a table can show any KQL, and new widgets and data sources slot in as they're added. **Field settings** (`fields:`) say how values read: units, display and HTTP status coloring.
+Each pane on a dashboard combines a **widget**, which draws the data, with **queries** on a **connection**, which fetches it. Any widget works with any connection, so a line can chart several metrics from different resources and a table can show any KQL. The `azure` connection reads Azure Monitor metrics, Log Analytics logs (from a resource, a whole workspace with `workspace:`, or an Application Insights component), Resource Graph inventory and the Activity Log. **Field settings** (`fields:`) say how values read: units, display and HTTP status coloring.
 
 **Widget types** (a pane's `type:`): [`line`](docs/guide/panes/line.md), [`table`](docs/guide/panes/table.md), [`stat`](docs/guide/panes/stat.md), [`gauge`](docs/guide/panes/gauge.md), [`bar`](docs/guide/panes/bar.md), [`pie`](docs/guide/panes/pie.md), [`heatmap`](docs/guide/panes/heatmap.md) and [`text`](docs/guide/panes/text.md). Each page says what it shows, the data it takes and its options, with a whole dashboard to paste.
 

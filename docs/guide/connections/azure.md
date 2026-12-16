@@ -212,7 +212,7 @@ Inventory is what exists now, so the time range doesn't change it and a `stat` s
 | `count` | `true` to count operations over time instead of listing them. |
 | `split` | With `count`: `status`, `operation`, `caller`, `level`, `category`, `resource`, `resourceGroup` or `resourceType`. |
 | `columns` | Without `count`: the table's columns (below). |
-| `limit` | How many events to read, up to 5000: 200 for a table, 2000 for a count by default. |
+| `limit` | How many events to read, from 1 to 5000: 200 for a table, 2000 for a count by default. A value over 5000 is an error when the dashboard loads. |
 
 Azure logs several events for one operation (Started, then Succeeded or Failed); termetry shows one row per operation, with its latest status, as the portal does. A table's columns are `time`, `operation`, `operationName`, `status`, `subStatus`, `caller`, `level`, `category`, `resource`, `resourceGroup`, `resourceType`, `resourceId` and `correlationId`; it shows `time`, `operation`, `status`, `resource` and `caller` unless you pick.
 
