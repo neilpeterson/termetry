@@ -82,8 +82,8 @@ func TestGolden(t *testing.T) {
 	}
 }
 
-// TestLinks: only https links are hyperlinks, always followed by the host;
-// every other scheme stays as written.
+// TestLinks: only https links are hyperlinks, followed by the host unless
+// the text is the URL or the host; every other scheme stays as written.
 func TestLinks(t *testing.T) {
 	_, c := draw(t, "[runbook](https://wiki.example/rb?a=1) [x](http://a.example) [y](file:///etc/passwd) [z](mailto:a@b.example) [w](https://user:pw@evil.example/)", 120, 5, widgets.DrawContext{})
 	out := c.String()
@@ -105,6 +105,36 @@ func TestLinks(t *testing.T) {
 	for _, bad := range []string{"https://a.example/\x1b]8;;evil", "https://a.example/\x07", "https://a.example/ x", "https:///path", "https:x", "https://exämple.com/"} {
 		if u, ok := safeURL(bad); ok {
 			t.Errorf("%q accepted as %v", bad, u)
+		}
+	}
+}
+
+// TestLinkHost: a link whose text isn't its URL or host is followed by
+// the host, in the dim tone; one whose text says where it goes isn't
+// (#365).
+func TestLinkHost(t *testing.T) {
+	for _, c := range []struct {
+		md, want string
+		host     bool
+	}{
+		{"[runbook](https://wiki.example.com/rb)", "runbook (wiki.example.com)", true},
+		{"[https://good.example](https://evil.example/)", "https://good.example (evil.example)", true},
+		{"[wiki.example.com](https://wiki.example.com.evil.example/)", "wiki.example.com (wiki.example.com.evil.example)", true},
+		{"[https://wiki.example.com/rb](https://wiki.example.com/rb)", "https://wiki.example.com/rb", false},
+		{"[wiki.example.com](https://wiki.example.com/)", "wiki.example.com", false},
+		{"[Wiki.Example.com/](https://wiki.example.com)", "Wiki.Example.com/", false},
+	} {
+		rs := inline(c.md, body)
+		var plain string
+		hosts := 0
+		for _, r := range rs {
+			plain += r.text
+			if r.role == host { // drawn in the dim label tone
+				hosts++
+			}
+		}
+		if plain != c.want || (hosts == 1) != c.host {
+			t.Errorf("%s: got %q (%d hosts), want %q (host %v)", c.md, plain, hosts, c.want, c.host)
 		}
 	}
 }

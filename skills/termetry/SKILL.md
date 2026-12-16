@@ -17,7 +17,7 @@ Each source has a reference: [references/azure.md](references/azure.md) (metrics
 4. `termetry validate <name>` checks only the file (offline, no sign-in): use it when the user can't reach Azure.
 5. To see a pane as the user will, `termetry export <name> -pane <title> -o /tmp/pane.png` draws it to a PNG you can look at. For pictures and snapshots on a schedule (cron, CI), see [references/export.md](references/export.md).
 
-`check` takes `-range 15m|1h|4h|1d|7d|30d` (default: the file's `range`) and `-param name=value`. It exits 1 on errors, and on warnings too with `-strict`. Per pane, the JSON report gives `status` (`ok`, `warn`, `error`), `rows`, `series`, `took_ms`, `problems` (the pane's own messages) and `queries` (each with `connection`, `caption`, `rows`, `series`, `first`/`last` time, `capped`, `took_ms`, `error`).
+`check` takes `-range 15m|1h|4h|1d|7d|30d` (default: the file's `range`) and `-param name=value`. It exits 1 on errors, and on warnings too with `-strict`. Per pane, the JSON report gives `status` (`ok`, `warn`, `error`), `rows`, `series`, `took_ms`, `problems` (the pane's own messages) and `queries` (each with `connection`, `caption`, `rows`, `series`, `first`/`last` time, `capped`, `took_ms`, `error`). The report's `connections` lists each connection the panes use, with the `hosts` it contacts and its `sign_in` (`name`, `type`, `hosts`, `sign_in`): if a host isn't one the user named or expects, say so.
 
 | `check` says | What to do |
 |---|---|

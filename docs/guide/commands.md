@@ -52,6 +52,15 @@ Both exit with an error code when something is wrong, so they work in CI. `check
 | `-json` | Print the report as JSON, for scripts and AI agents |
 | `-strict` | Treat warnings as errors |
 
+Before the panes, `check` lists the connections they use: the hosts each contacts and how it signs in. Read it before opening a file someone else wrote.
+
+```
+web-app.yaml · 4h (Dec 15 13:20 to Dec 15 17:20, 5m grain) · 3 panes
+connections: az (azure: management.azure.com, api.loganalytics.io, *.metrics.monitor.azure.com · az login)
+             prom (prometheus: prom.example.com · no sign-in)
+ok     1 requests                     line     1 query · 2 series · 96 rows · 0.8s
+```
+
 ## Export a picture
 
 | Command | What it does |

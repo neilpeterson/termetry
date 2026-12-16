@@ -62,7 +62,11 @@ var (
 	_ connect.Connection = (*Connection)(nil)
 	_ connect.Describer  = (*Connection)(nil)
 	_ connect.Chooser    = (*Connection)(nil)
+	_ connect.Reacher    = (*Connection)(nil)
 )
+
+// Reach (connect.Reacher): made-up data, so no host and no sign-in.
+func (c *Connection) Reach() connect.Reach { return connect.Reach{} }
 
 // Subscriptions and ResourceGroups are what demo mode lists for
 // subscription and resource-group parameters: made-up names and

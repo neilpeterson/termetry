@@ -46,6 +46,8 @@ A connector that keeps files of its own in the cache folder (azure: `regions.jso
 
 Series frames: times are bucket starts in UTC. A missing bucket may be absent or `nil`; termetry fills it (0 for sums and counts, the last value carried forward otherwise).
 
+A source that answers with records (issues, runs, Activity Log operations) rather than numbers builds its frames with `connect.Table` (a table of chosen columns) and `connect.Count` (records per bucket of the grain, with an optional split), as the github and azure `activity-log` kinds do.
+
 ## No data and errors
 
 - **No data** is a frame of the right kind with no rows. The pane says `no data for this range`.
@@ -73,7 +75,7 @@ type Connection interface {
 }
 ```
 
-Optional, found by type assertion on the connection: `Describer` (a query's short name for the title, a caption, and an empty message), `Keyer` (a hash of the resolved settings, part of the cache key: cover every setting that changes results, never a secret), `Choices` (a parameter's choices), `Incremental` (which queries a live refresh may fetch only the newest buckets of, spliced onto the cache: answer true only when each bucket's value depends on that bucket's rows alone) and `Batcher` (`QueryMany`: answer several queries in one call, a result per query in order; the loader calls it once per group of a round's due queries on the connection with the same window).
+Optional, found by type assertion on the connection: `Describer` (a query's short name for the title, a caption, and an empty message), `Keyer` (a hash of the resolved settings, part of the cache key: cover every setting that changes results, never a secret), `Choices` (a parameter's choices), `Incremental` (which queries a live refresh may fetch only the newest buckets of, spliced onto the cache: answer true only when each bucket's value depends on that bucket's rows alone) and `Batcher` (`QueryMany`: answer several queries in one call, a result per query in order; the loader calls it once per group of a round's due queries on the connection with the same window) and `Reacher` (`Reach`: the hosts the connection contacts and how it signs in, from its settings; `termetry check` lists them so a shared file says where it sends requests, #365. Every connector implements it: a test in internal/catalog checks).
 
 `type` and `cache` (#225: `cache: false` keeps a connection's results off disk) are termetry's own keys: neither is in the `cfg` your connector gets, and the dashboard schema adds both, so don't declare or check them.
 

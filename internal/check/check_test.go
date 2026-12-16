@@ -152,6 +152,49 @@ func TestTimeout(t *testing.T) {
 	}
 }
 
+// reacher is a fake connection that says where it goes.
+type reacher struct {
+	*connect.Fake
+	r connect.Reach
+}
+
+func (c reacher) Reach() connect.Reach { return c.r }
+
+// TestReach (#365): the report lists each connection the panes use, once,
+// in the order the file first uses it, with its hosts and sign-in; a
+// connection that contacts nothing has no hosts, one that doesn't say has
+// null; a text pane's isn't listed.
+func TestReach(t *testing.T) {
+	catalog.Use()
+	d, err := config.Parse([]byte(`name: reach
+connections:
+  prom: {type: prometheus, url: https://prom.example.com}
+  sample: {type: demo}
+panes:
+  - {title: a, type: line, query: {connection: prom, kind: range, promql: up}}
+  - {title: b, type: table, query: {connection: sample, kind: logs, kql: T}}
+  - {title: c, type: line, query: {connection: prom, kind: range, promql: up}}
+  - {title: d, type: line, query: {kind: metrics, resource: ` + res + `, metric: RequestCount, aggregation: sum}}
+  - {title: e, type: text, options: {content: hi}}
+`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	w := data.PresetWindow("1h", time.Date(2026, 12, 9, 12, 0, 0, 0, time.UTC))
+	r := check.Run(context.Background(), d, check.Options{
+		File: "reach.yaml", Window: w, Connectors: catalog.Connectors(),
+		Connections: map[string]connect.Connection{
+			"azure": fake(),
+			"prom":  reacher{fake(), connect.Reach{Hosts: []string{"prom.example.com"}}},
+		},
+	})
+	got, _ := json.Marshal(r.Connections)
+	want := `[{"name":"prom","type":"prometheus","hosts":["prom.example.com"]},{"name":"sample","type":"demo","hosts":[]},{"name":"azure","type":"azure","hosts":null}]`
+	if string(got) != want {
+		t.Errorf("connections:\n got %s\nwant %s", got, want)
+	}
+}
+
 type detailed struct{}
 
 func (detailed) Error() string       { return "bad request: BadArgumentError" }
