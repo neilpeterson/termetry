@@ -476,9 +476,9 @@ func (c *Connection) Describe(q connect.Query) connect.Description {
 	name := resourceName(v.Resource)
 	switch v.Kind {
 	case "metrics":
-		return connect.Description{Name: name, Caption: MetricsCaption(v.Metric, v.Aggregation, v.Split), From: "Azure Monitor"}
+		return connect.Description{Name: name, Caption: metricsCaption(v.Metric, v.Aggregation, v.Split), From: "Azure Monitor"}
 	case "logs":
-		d := connect.Description{Caption: LogsCaption(v.KQL), From: "Log Analytics"}
+		d := connect.Description{Caption: logsCaption(v.KQL), From: "Log Analytics"}
 		id, ws, err := c.target(v)
 		switch {
 		case err != nil:
@@ -492,7 +492,7 @@ func (c *Connection) Describe(q connect.Query) connect.Description {
 		return d
 	}
 	if v.Kind == "resource-graph" {
-		d := connect.Description{Caption: GraphCaption(v.KQL), From: "Resource Graph", Empty: "no resources match", Snapshot: true}
+		d := connect.Description{Caption: graphCaption(v.KQL), From: "Resource Graph", Empty: "no resources match", Snapshot: true}
 		switch {
 		case v.ManagementGroup != "":
 			d.Name = v.ManagementGroup
@@ -511,14 +511,14 @@ func (c *Connection) Describe(q connect.Query) connect.Description {
 	return connect.Description{Name: name, Caption: v.Kind, From: "Azure"}
 }
 
-// GraphCaption is a resource-graph query's caption: resource graph · <its
+// graphCaption is a resource-graph query's caption: resource graph · <its
 // first table>.
-func GraphCaption(kql string) string {
-	return "resource graph · " + strings.TrimPrefix(LogsCaption(kql), "logs · ")
+func graphCaption(kql string) string {
+	return "resource graph · " + strings.TrimPrefix(logsCaption(kql), "logs · ")
 }
 
-// MetricsCaption is a metrics query's caption: Requests (sum) by code.
-func MetricsCaption(metric, agg, split string) string {
+// metricsCaption is a metrics query's caption: Requests (sum) by code.
+func metricsCaption(metric, agg, split string) string {
 	if agg == "" {
 		agg = "sum"
 	}
@@ -529,8 +529,8 @@ func MetricsCaption(metric, agg, split string) string {
 	return caption
 }
 
-// LogsCaption is a logs query's caption: logs · <its first table>.
-func LogsCaption(kql string) string {
+// logsCaption is a logs query's caption: logs · <its first table>.
+func logsCaption(kql string) string {
 	table := "logs"
 	if f := strings.Fields(kql); len(f) > 0 {
 		table = f[0]

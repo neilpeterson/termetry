@@ -266,11 +266,11 @@ func (c *Connection) Key() string { return c.key }
 // Describe: the connection's name, a summary of the expression (Caption)
 // and the service.
 func (c *Connection) Describe(q connect.Query) connect.Description {
-	return Describe(c.name, q.Fields)
+	return describe(c.name, q.Fields)
 }
 
-// Describe describes a query on a connection called name.
-func Describe(name string, fields json.RawMessage) connect.Description {
+// describe describes a query on a connection called name.
+func describe(name string, fields json.RawMessage) connect.Description {
 	var v query
 	json.Unmarshal(fields, &v)
 	return connect.Description{

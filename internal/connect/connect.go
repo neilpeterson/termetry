@@ -13,6 +13,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"time"
 
 	"github.com/neilpeterson/termetry/internal/config"
 	"github.com/neilpeterson/termetry/internal/data"
@@ -44,6 +45,31 @@ type CacheFiler interface {
 // CheckQuery when the connector has it.
 type ConnectionQueryChecker interface {
 	CheckQueryOn(cfg, fields json.RawMessage) error
+}
+
+// Demoer is a connector that makes up data for its own queries, for the
+// demo connection (`termetry demo`, a file's `demo` connection, the docs'
+// pictures) (#358). The demo connection imports no connector: it is given
+// the Demoers and sends each query to the first whose CheckQuery accepts
+// it. Made-up values are a function of the query and the window's buckets,
+// never of the clock or a random seed, so refreshes, zooms and tests see
+// the same numbers. Found by type assertion on the connector: no
+// connection is opened, and a Demoer needs no settings.
+type Demoer interface {
+	Connector
+	// Demo answers q for w with made-up frames, of the kinds and columns
+	// the real connection returns for q.
+	Demo(q Query, w data.Window, s DemoState) ([]frame.Frame, error)
+	// DemoDescribe describes q as the real connection would, without
+	// settings or <placeholder> brackets. The demo connection sets From.
+	DemoDescribe(q Query) Description
+}
+
+// DemoState is what made-up data may depend on besides the query and the
+// window.
+type DemoState struct {
+	Now      time.Time // stamps frames (Meta.Fetched); values never depend on it
+	Incident time.Time // when the demo's made-up incident starts; zero for none
 }
 
 // Env is what termetry hands a connector when it opens a connection. Empty

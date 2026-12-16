@@ -264,13 +264,6 @@ func (c *Connection) activity(ctx context.Context, v query, w data.Window) ([]fr
 	return activityFrames(v, events, w, time.Now(), capped), nil
 }
 
-// ActivityFrames is what an activity-log query (its fields) returns for
-// events read in w. The demo connection builds its answers with it.
-func ActivityFrames(fields json.RawMessage, events []az.Event, w data.Window, now time.Time) []frame.Frame {
-	v, _ := decodeQuery(connect.Query{Fields: fields})
-	return activityFrames(v, events, w, now, 0)
-}
-
 func activityFrames(v query, events []az.Event, w data.Window, now time.Time, capped int) []frame.Frame {
 	var ops []operation
 	for _, o := range operations(events) {
@@ -363,14 +356,6 @@ func activityCount(v query, ops []operation, w data.Window) frame.Frame {
 	}.Frame(ops, w)
 }
 
-// ActivityDescription describes an activity-log query: named for its
-// resource, resource group or subscription; captioned with its filters
-// and split.
-func ActivityDescription(fields json.RawMessage) connect.Description {
-	v, _ := decodeQuery(connect.Query{Fields: fields})
-	return activityDescription(v)
-}
-
 func activityDescription(v query) connect.Description {
 	d := connect.Description{Caption: activityCaption(v),
 		From: "the Activity Log", Empty: "no activity in this range"}
@@ -424,9 +409,9 @@ var (
 	demoNames   = []string{"vm-web-01", "app-orders", "stweblogs", "kv-shop-prod", "vm-data-01", "nsg-web"}
 )
 
-// DemoEvents are made-up Activity Log events for an activity-log query in
+// demoEvents are made-up Activity Log events for an activity-log query in
 // w: a few operations per bucket, each a Started event and its end.
-func DemoEvents(fields json.RawMessage, w data.Window) []az.Event {
+func demoEvents(fields json.RawMessage, w data.Window) []az.Event {
 	v, _ := decodeQuery(connect.Query{Fields: fields})
 	seed := noise.Seed("activity-log", v.Subscription, v.ResourceGroup, v.Status, v.Category)
 	g := w.Grain

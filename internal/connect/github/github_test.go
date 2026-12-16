@@ -321,7 +321,7 @@ func TestFrames(t *testing.T) {
 	}
 	// Items outside the window, or at its end, aren't counted.
 	items := []Item{{Created: w.Start.Add(-time.Second)}, {Created: w.End}, {Created: w.Start}}
-	f = Frames(json.RawMessage(`{"kind":"issues","count":"created"}`), items, w, now)[0]
+	f = frames(mustDecode(t, `{"kind":"issues","count":"created"}`), items, w, now, 0)[0]
 	if f.Len() != 1 {
 		t.Errorf("%d buckets", f.Len())
 	}
@@ -515,4 +515,13 @@ func TestHarden(t *testing.T) {
 	if err == nil || strings.Contains(err.Error(), "https://") || !strings.Contains(err.Error(), "connection refused") {
 		t.Errorf("error: %v", err)
 	}
+}
+
+func mustDecode(t *testing.T, s string) query {
+	t.Helper()
+	v, err := decode(json.RawMessage(s))
+	if err != nil {
+		t.Fatal(err)
+	}
+	return v
 }

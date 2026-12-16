@@ -395,7 +395,7 @@ func TestLegendClash(t *testing.T) {
 // value, the same each time.
 func TestDemo(t *testing.T) {
 	now := window.End
-	r, err := DemoFrames(json.RawMessage(`{"kind":"range","promql":"sum by (namespace) (rate(x[5m]))","legend":"{{namespace}}"}`), window, now, time.Time{})
+	r, err := demoFrames(json.RawMessage(`{"kind":"range","promql":"sum by (namespace) (rate(x[5m]))","legend":"{{namespace}}"}`), window, now, time.Time{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -403,11 +403,11 @@ func TestDemo(t *testing.T) {
 	if len(r[0].Fields) < 4 || r[0].Fields[1].Labels["legend"] != "checkout" {
 		t.Errorf("%+v", r[0].Fields[1].Labels)
 	}
-	again, _ := DemoFrames(json.RawMessage(`{"kind":"range","promql":"sum by (namespace) (rate(x[5m]))","legend":"{{namespace}}"}`), window, now, time.Time{})
+	again, _ := demoFrames(json.RawMessage(`{"kind":"range","promql":"sum by (namespace) (rate(x[5m]))","legend":"{{namespace}}"}`), window, now, time.Time{})
 	if r[0].Fields[2].Values[7] != again[0].Fields[2].Values[7] {
 		t.Error("demo values change between runs")
 	}
-	i, err := DemoFrames(json.RawMessage(`{"kind":"instant","promql":"sum(up)"}`), window, now, time.Time{})
+	i, err := demoFrames(json.RawMessage(`{"kind":"instant","promql":"sum(up)"}`), window, now, time.Time{})
 	if err != nil || i[0].Meta.Type != frame.Table || i[0].Len() != 1 {
 		t.Errorf("%+v %v", i, err)
 	}
