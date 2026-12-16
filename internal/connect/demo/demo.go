@@ -144,6 +144,11 @@ func (c *Connection) Describe(q connect.Query) connect.Description {
 	if v.Kind == "resource-graph" {
 		return connect.Description{Name: "all subscriptions", Caption: azure.GraphCaption(v.KQL), From: From, Snapshot: true}
 	}
+	if v.Kind == "activity-log" {
+		d := azure.ActivityDescription(q.Fields)
+		d.From = From
+		return d
+	}
 	caption := v.Kind
 	switch {
 	case v.Metric != "":
@@ -181,6 +186,9 @@ func (c *Connection) Query(_ context.Context, q connect.Query, w data.Window) ([
 	}
 	if v.Kind == "resource-graph" {
 		return []frame.Frame{inventoryFrame(v, now)}, nil
+	}
+	if v.Kind == "activity-log" {
+		return azure.ActivityFrames(q.Fields, azure.DemoEvents(q.Fields, w), w, now), nil
 	}
 	if v.Metric != "" || v.Kind == "metrics" {
 		return []frame.Frame{metrics(v, w, now)}, nil

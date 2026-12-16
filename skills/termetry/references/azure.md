@@ -61,6 +61,22 @@ There is no time window: `_start`, `_end` and `_grain` aren't defined, the range
 
 Use it for what exists (inventory, configuration, counts of resources). Use `metrics` or `logs` for what happened over time.
 
+## Activity Log
+
+`kind: activity-log`: a subscription's control-plane operations (who changed what, and whether it worked), straight from Azure (90 days, no workspace).
+
+| Key | Meaning |
+|---|---|
+| `subscription` | Subscription ID (or `${subscription}`); or `resource` (a resource ID) instead, not both |
+| `resource-group`, `resource-type` | Narrow the scope (`resource-type`: a type or a provider such as `Microsoft.Compute`) |
+| `status`, `level`, `category`, `operation`, `caller` | Filters, matched without case; `operation` takes `*`. `level`: Critical, Error, Warning, Informational, Verbose. `category`: Administrative, ServiceHealth, ResourceHealth, Alert, Autoscale, Recommendation, Security, Policy |
+| `count: true` | Operations per time bucket (line, bar, stat, pie) instead of a table |
+| `split` | With `count`: status, operation, caller, level, category, resource, resourceGroup, resourceType |
+| `columns` | Without `count`: time, operation, operationName, status, subStatus, caller, level, category, resource, resourceGroup, resourceType, resourceId, correlationId |
+| `limit` | Events read, 1–5000 (default 200 table, 2000 count) |
+
+One row per operation with its latest status (Azure logs Started and Succeeded/Failed as separate events), so `status: Failed` is operations that failed. No KQL and no `kql` key. A busy subscription runs out of events on long ranges (`(truncated)`, and the chart starts where the read did): for counts over days, use `kind: logs` on the `AzureActivity` table of a workspace the Activity Log is exported to.
+
 ## Connections
 
 Name connections when queries share a workspace, or to tell environments apart:

@@ -24,7 +24,8 @@ func TestAllowlist(t *testing.T) {
 		{"POST", "https://api.loganalytics.io/v1" + guardRes + "/query"},
 		{"POST", "https://api.loganalytics.io/v1/workspaces/abc/query"},
 		{"POST", "https://westus2.metrics.monitor.azure.com/subscriptions/s/metrics:getBatch"},
-		{"POST", "https://management.azure.com/providers/Microsoft.ResourceGraph/resources?api-version=2022-10-01"}, // #350
+		{"POST", "https://management.azure.com/providers/Microsoft.ResourceGraph/resources?api-version=2022-10-01"},                              // #350
+		{"GET", "https://management.azure.com/subscriptions/s/providers/Microsoft.Insights/eventtypes/management/values?api-version=2015-04-01"}, // #352
 	}
 	for _, c := range allow {
 		u, _ := url.Parse(c.u)

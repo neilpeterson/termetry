@@ -75,7 +75,8 @@ func ShapeOf(f Frame) (Shape, error) {
 }
 
 // Pivot turns a long frame into a time series: a time field on a grid of
-// the frame's grain starting at start truncated to the grain, then one
+// the frame's grain starting at start (or the frame's From, when later)
+// truncated to the grain, then one
 // number field per value column and split (labeled with the split
 // columns' values). Rows with the same time and labels are summed; trailing
 // buckets with no rows are trimmed. A missing bucket is 0 for count and sum
@@ -89,6 +90,9 @@ func Pivot(f Frame, start time.Time) (Frame, error) {
 		return Frame{}, err
 	}
 	g := f.Meta.Grain
+	if f.Meta.From.After(start) {
+		start = f.Meta.From // a capped read: the grid starts where its data does
+	}
 	start = start.Truncate(g)
 	var tf Field
 	var vals, splits []Field

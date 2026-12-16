@@ -193,3 +193,62 @@ panes:
 ```
 
 Inventory is what exists now, so the time range doesn't change it and a `stat` shows no change from the previous range. A query reads up to 10,000 rows; past that, the caption ends `(truncated)`.
+
+## Activity Log
+
+`kind: activity-log` reads a subscription's Activity Log: who created, changed, deleted or restarted what, and whether it worked. It needs no workspace: Azure keeps the last 90 days.
+
+| Key | Meaning |
+|---|---|
+| `subscription` | The subscription ID to read. |
+| `resource` | Or one resource's ID, instead of `subscription`. |
+| `resource-group` | Only this resource group. |
+| `resource-type` | Only this type (`Microsoft.Compute/virtualMachines`) or provider (`Microsoft.Compute`). |
+| `status` | Only operations that ended this way: `Succeeded`, `Failed`, `Accepted`… |
+| `level` | `Critical`, `Error`, `Warning`, `Informational` or `Verbose`. |
+| `category` | `Administrative`, `ServiceHealth`, `ResourceHealth`, `Alert`, `Autoscale`, `Recommendation`, `Security` or `Policy`. |
+| `operation` | An operation, by name or display name; `*` matches anything (`Microsoft.Web/sites/*`). |
+| `caller` | Who started it: a user, an app or a service principal. |
+| `count` | `true` to count operations over time instead of listing them. |
+| `split` | With `count`: `status`, `operation`, `caller`, `level`, `category`, `resource`, `resourceGroup` or `resourceType`. |
+| `columns` | Without `count`: the table's columns (below). |
+| `limit` | How many events to read, up to 5000: 200 for a table, 2000 for a count by default. |
+
+Azure logs several events for one operation (Started, then Succeeded or Failed); termetry shows one row per operation, with its latest status, as the portal does. A table's columns are `time`, `operation`, `operationName`, `status`, `subStatus`, `caller`, `level`, `category`, `resource`, `resourceGroup`, `resourceType`, `resourceId` and `correlationId`; it shows `time`, `operation`, `status`, `resource` and `caller` unless you pick.
+
+```yaml
+name: changes
+connections:
+  azure:
+    type: azure
+panes:
+  - title: recent changes
+    type: table
+    width: full
+    query:
+      connection: azure
+      kind: activity-log
+      subscription: <subscription-id>
+      category: Administrative
+
+  - title: failed operations
+    type: line
+    query:
+      connection: azure
+      kind: activity-log
+      subscription: <subscription-id>
+      status: Failed
+      count: true
+      split: operation
+
+  - title: changes by group
+    type: bar
+    query:
+      connection: azure
+      kind: activity-log
+      subscription: <subscription-id>
+      count: true
+      split: resourceGroup
+```
+
+When more events match than `limit`, the newest are read and the caption ends `(truncated)`; a count's chart then starts where the events it read do. A busy subscription logs thousands of events a day, so for counts over days or weeks, send the Activity Log to a workspace (a diagnostic setting on the subscription) and query the `AzureActivity` table with `kind: logs`.

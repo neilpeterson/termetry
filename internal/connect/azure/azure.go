@@ -76,7 +76,7 @@ func (*Connector) ConfigSchema() json.RawMessage {
 // workspaceDoc describes a workspace key (JSON text).
 const workspaceDoc = `"Log Analytics workspace: its ARM ID or its Workspace ID (GUID); an address, not a credential"`
 
-// QuerySchema is one metrics, logs or resource-graph query.
+// QuerySchema is one metrics, logs, resource-graph or activity-log query.
 func (*Connector) QuerySchema() json.RawMessage {
 	return json.RawMessage(`{"oneOf":[` +
 		`{"type":"object","additionalProperties":false,"required":["kind","resource","metric"],"properties":{` +
@@ -90,7 +90,22 @@ func (*Connector) QuerySchema() json.RawMessage {
 		`"kind":{"const":"resource-graph"},"kql":{"type":"string","description":"a Resource Graph query (its KQL dialect)"},` +
 		`"subscriptions":{"type":"array","items":{"type":"string"},"description":"subscription IDs to read; none: every subscription the sign-in can see"},` +
 		`"management-group":{"type":"string","description":"a management group ID to read, instead of subscriptions"}},` +
-		`"not":{"required":["subscriptions","management-group"]}}]}`)
+		`"not":{"required":["subscriptions","management-group"]}},` +
+		`{"type":"object","additionalProperties":false,"required":["kind"],"properties":{` +
+		`"kind":{"const":"activity-log"},"subscription":{"type":"string","description":"the subscription ID whose Activity Log to read"},` +
+		`"resource-group":{"type":"string","description":"only this resource group's operations"},` +
+		`"resource":{"type":"string","description":"only this resource's operations (an Azure resource ID; it names the subscription)"},` +
+		`"resource-type":{"type":"string","description":"only this resource type (Microsoft.Compute/virtualMachines) or provider (Microsoft.Compute)"},` +
+		`"status":{"type":"string","description":"only operations whose latest status is this: Succeeded, Failed, Started, Accepted…"},` +
+		`"level":{"type":"string","description":"Critical, Error, Warning, Informational or Verbose"},` +
+		`"category":{"type":"string","description":"Administrative, ServiceHealth, ResourceHealth, Alert, Autoscale, Recommendation, Security or Policy"},` +
+		`"operation":{"type":"string","description":"an operation name or display name; * matches anything (Microsoft.Compute/virtualMachines/*)"},` +
+		`"caller":{"type":"string","description":"who started the operation: a user, an app or a service principal"},` +
+		`"count":{"type":"boolean","description":"count operations per time bucket instead of listing them"},` +
+		`"split":{"enum":["status","operation","caller","level","category","resource","resourceGroup","resourceType"]},` +
+		`"columns":{"type":"array","items":{"enum":["time","operation","operationName","status","subStatus","caller","level","category","resource","resourceGroup","resourceType","resourceId","correlationId"]}},` +
+		`"limit":{"type":"integer","minimum":1,"maximum":5000,"description":"how many events to read (default 200 for a table, 2000 for a count)"}},` +
+		`"anyOf":[{"required":["subscription"]},{"required":["resource"]}]}]}`)
 }
 
 // Aggregations are a metrics query's aggregations; sum is the default.
@@ -184,9 +199,10 @@ func (*Connector) CheckQuery(fields json.RawMessage) error {
 		"metrics":        {"kind", "resource", "metric", "aggregation", "split"},
 		"logs":           {"kind", "resource", "workspace", "kql"},
 		"resource-graph": {"kind", "kql", "subscriptions", "management-group"},
+		"activity-log":   ActivityKeys,
 	}[kind]
 	if allowed == nil {
-		return fmt.Errorf("kind %q: use metrics, logs or resource-graph", kind)
+		return fmt.Errorf("kind %q: use metrics, logs, resource-graph or activity-log", kind)
 	}
 	keys := make([]string, 0, len(raw))
 	for k := range raw {
@@ -196,6 +212,9 @@ func (*Connector) CheckQuery(fields json.RawMessage) error {
 	for _, k := range keys {
 		if !slices.Contains(allowed, k) {
 			return fmt.Errorf("unknown key %q for a %s query: use %s", k, kind, strings.Join(allowed[1:], ", "))
+		}
+		if kind == "activity-log" {
+			continue // checkActivity checks the types
 		}
 		if k == "subscriptions" {
 			var subs []string
@@ -209,11 +228,18 @@ func (*Connector) CheckQuery(fields json.RawMessage) error {
 			return fmt.Errorf("%s must be text", k)
 		}
 	}
+	if kind == "activity-log" {
+		if err := checkActivityTypes(raw); err != nil {
+			return err
+		}
+	}
 	v, err := decodeQuery(connect.Query{Fields: fields})
 	if err != nil {
 		return err
 	}
 	switch kind {
+	case "activity-log":
+		return checkActivity(raw, v)
 	case "metrics":
 		if !resourceRE.MatchString(v.Resource) {
 			return fmt.Errorf("resource %q is not an Azure resource ID", v.Resource)
@@ -276,7 +302,7 @@ func (c *Connector) Open(name string, cfg json.RawMessage, env connect.Env) (con
 		if err != nil {
 			c.err = err
 			f := failing{err}
-			c.Clients = &az.Clients{Metrics: f, Logs: f, Graph: f, Discovery: f}
+			c.Clients = &az.Clients{Metrics: f, Logs: f, Graph: f, Activity: f, Discovery: f}
 			return
 		}
 		c.Clients = cl
@@ -320,6 +346,10 @@ func (f failing) QueryWorkspace(context.Context, string, string, time.Time, time
 
 func (f failing) Resources(context.Context, az.GraphQuery) (az.GraphResponse, error) {
 	return az.GraphResponse{}, f.err
+}
+
+func (f failing) Events(context.Context, az.ActivityQuery) ([]az.Event, bool, error) {
+	return nil, false, f.err
 }
 
 func (f failing) Subscriptions(context.Context) ([]az.Named, error) { return nil, f.err }
@@ -391,6 +421,18 @@ type query struct {
 	// resource-graph (#350)
 	Subscriptions   []string `json:"subscriptions"`
 	ManagementGroup string   `json:"management-group"`
+	// activity-log (#352); split and resource are shared with metrics
+	Subscription  string   `json:"subscription"`
+	ResourceGroup string   `json:"resource-group"`
+	ResourceType  string   `json:"resource-type"`
+	Status        string   `json:"status"`
+	Level         string   `json:"level"`
+	Category      string   `json:"category"`
+	Operation     string   `json:"operation"`
+	Caller        string   `json:"caller"`
+	Count         bool     `json:"count"`
+	Columns       []string `json:"columns"`
+	Limit         int      `json:"limit"`
 }
 
 // decodeQuery reads a query's fields strictly: an unknown field is an error.
@@ -451,6 +493,9 @@ func (c *Connection) Describe(q connect.Query) connect.Description {
 			d.Name = "all subscriptions"
 		}
 		return d
+	}
+	if v.Kind == "activity-log" {
+		return activityDescription(v)
 	}
 	return connect.Description{Name: name, Caption: v.Kind, From: "Azure"}
 }
@@ -553,8 +598,10 @@ func (c *Connection) Query(ctx context.Context, q connect.Query, w data.Window) 
 			f.Meta.Capped = len(resp.Rows)
 		}
 		return []frame.Frame{f}, nil
+	case "activity-log":
+		return c.activity(ctx, v, w)
 	}
-	return nil, fmt.Errorf("unknown azure query kind %q (metrics, logs or resource-graph)", v.Kind)
+	return nil, fmt.Errorf("unknown azure query kind %q (metrics, logs, resource-graph or activity-log)", v.Kind)
 }
 
 // Incremental (connect.Incremental): a metrics query always (each bucket

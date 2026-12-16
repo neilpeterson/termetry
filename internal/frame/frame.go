@@ -40,6 +40,11 @@ type Meta struct {
 	Grain time.Duration `json:"grain,omitempty"`
 	// Capped is the row cap a query hit (0 = all rows came back).
 	Capped int `json:"capped,omitempty"`
+	// From is where a capped read's data starts, when it didn't reach back
+	// to the window's start: a time series' grid starts here, so the time
+	// it didn't read is left out rather than drawn as 0 (zero = the
+	// window's start) (#352).
+	From time.Time `json:"from,omitzero"`
 }
 
 // Field is one column. Values hold one entry per row, of the field's type,
