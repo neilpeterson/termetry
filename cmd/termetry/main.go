@@ -69,6 +69,7 @@ var commandHelp = []helpSection{
 	{"dashboards", []helpRow{
 		{"list", "[folder]", "the dashboards termetry can find, or a folder's"},
 		{"new", "<name>", "write the example as a starter dashboard in this folder"},
+		{"import", "<export.json>", "convert a Grafana dashboard with your coding agent"},
 		{"edit", "<dashboard>", "open a dashboard file in $EDITOR"},
 		{"demo", "", "the example on simulated data, with nothing saved"},
 	}},
@@ -232,6 +233,8 @@ func run(args []string, stdout, stderr io.Writer) int {
 		return need(rest, stderr, func(n string) int { return validate(n, stdout, stderr) })
 	case "new":
 		return newCommand(rest[1:], stdout, stderr)
+	case "import":
+		return importCommand(rest[1:], stdout, stderr)
 	case "check":
 		return checkCommand(rest[1:], stdout, stderr)
 	case "export":
@@ -280,7 +283,7 @@ func run(args []string, stdout, stderr io.Writer) int {
 
 // commands are the words that aren't a dashboard's name.
 var commands = map[string]bool{
-	"help": true, "version": true, "list": true, "validate": true, "new": true, "check": true, "export": true,
+	"help": true, "version": true, "list": true, "validate": true, "new": true, "import": true, "check": true, "export": true,
 	"skills": true, "edit": true, "audit": true, "cache": true, "settings": true, "demo": true,
 }
 
@@ -414,7 +417,7 @@ func newCommand(args []string, stdout, stderr io.Writer) int {
 		usageError(stderr, "termetry new <name>", "termetry new")
 		return 2
 	}
-	path, code := newDashboard(pos[0], examples.Named{Name: "starter", File: "starter.yaml", YAML: examples.Starter}, stdout, stderr)
+	path, code := newDashboard(pos[0], examples.Named{Name: "starter", File: "starter.yaml", YAML: examples.Starter}, "", stdout, stderr)
 	if code != 0 || !isatty.IsTerminal(os.Stdout.Fd()) {
 		return code
 	}
@@ -431,7 +434,8 @@ func openNew(path string, agent bool, stderr io.Writer) int {
 	return open(path, flags{pixels: "auto", startAgent: agent, agentBrief: examples.StarterBrief}, stderr)
 }
 
-func newDashboard(name string, s examples.Named, stdout, stderr io.Writer) (string, int) {
+// note follows "wrote <path>:" ("" = new's).
+func newDashboard(name string, s examples.Named, note string, stdout, stderr io.Writer) (string, int) {
 	base := strings.TrimSuffix(strings.TrimSuffix(filepath.Base(name), ".yaml"), ".yml")
 	if strings.Trim(base, ". ") == "" || base == string(filepath.Separator) {
 		failf(stderr, "%q isn't a dashboard name: use letters, such as web-app", name)
@@ -462,7 +466,10 @@ func newDashboard(name string, s examples.Named, stdout, stderr io.Writer) (stri
 		return "", 1
 	}
 	st := styleFor(stdout)
-	fmt.Fprintf(stdout, "%swrote %s: %s %s\n", st.mark("ok"), st.bold(path), st.dim("its panes show sample data until you point them at yours; open it with"), "termetry "+base)
+	if note == "" {
+		note = "its panes show sample data until you point them at yours; open it with"
+	}
+	fmt.Fprintf(stdout, "%swrote %s: %s %s\n", st.mark("ok"), st.bold(path), st.dim(note), "termetry "+base)
 	return path, 0
 }
 

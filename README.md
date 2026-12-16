@@ -115,6 +115,14 @@ Start one on sample data. termetry opens it and starts your coding agent beside 
 termetry new mydash
 ```
 
+Coming from Grafana? Export a dashboard's JSON and your agent converts it, setting up its connections with you first:
+
+```bash
+termetry import my-dashboard.json
+```
+
+See [Import from Grafana](docs/guide/import.md) for what carries over.
+
 The [tutorial](docs/guide/tutorial.md) builds a dashboard on your own data, Azure, SQL Server or GitHub, step by step.
 
 ## Dashboards: widgets and connections

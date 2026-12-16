@@ -1,0 +1,84 @@
+about: Convert a Grafana export on SQL Server, keeping its All-value filter.
+prompt: |
+  Convert this Grafana dashboard export into a termetry dashboard, spend.yaml.
+  I don't have the database at hand: use placeholders for the server and
+  database, and don't wait for me.
+
+  {"title":"Team spend","time":{"from":"now-7d","to":"now"},
+   "templating":{"list":[{"name":"team","type":"query","multi":true,"includeAll":true,
+     "allValue":"'__all'","datasource":{"type":"mssql","uid":"abc"},
+     "query":"SELECT DISTINCT team AS __value FROM dbo.teams ORDER BY 1"}]},
+   "panels":[
+    {"id":1,"type":"stat","title":"Spend this week","gridPos":{"x":0,"y":0,"w":8,"h":4},
+     "datasource":{"type":"mssql","uid":"abc"},
+     "fieldConfig":{"defaults":{"unit":"currencyUSD","decimals":2}},
+     "targets":[{"format":"table","rawSql":"SELECT SUM(cost) AS spend FROM dbo.costs WHERE $__timeFilter(day) AND (N'__all' IN (${team:sqlstring}) OR team IN (${team:sqlstring}))"}]},
+    {"id":2,"type":"timeseries","title":"Daily spend","gridPos":{"x":8,"y":0,"w":16,"h":8},
+     "datasource":{"type":"mssql","uid":"abc"},
+     "targets":[{"format":"time_series","rawSql":"SELECT $__timeGroup(day, $__interval) AS time, team, SUM(cost) AS spend FROM dbo.costs WHERE $__timeFilter(day) AND (N'__all' IN (${team:sqlstring}) OR team IN (${team:sqlstring})) GROUP BY $__timeGroup(day, $__interval), team ORDER BY 1"}]}
+   ]}
+file: spend.yaml
+expect:
+  placeholders: true
+  panes:
+    - type: stat
+      source: sqlserver
+      kind: sql
+    - type: line
+      source: sqlserver
+      kind: sql
+      has: '@_grain'
+  text:
+    - 'multi: true'
+    - "all-value: .*'__all'"
+    - '\$\{team:quoted\}|\$\{team\}'
+    - '@_start'
+  not_text:
+    - '\$__timeFilter'
+    - '\$__timeGroup'
+    - 'sqlstring'
+    - 'currencyUSD'
+example: |
+  name: team spend
+  range: 7d
+  parameters:
+    - name: team
+      type: query
+      multi: true
+      all: true
+      all-value: "'__all'"
+      query:
+        connection: costs
+        kind: sql
+        sql: SELECT DISTINCT team FROM dbo.teams ORDER BY 1
+  connections:
+    costs:
+      type: sqlserver
+      server: <server>.database.windows.net
+      database: <database>
+  panes:
+    - title: spend this week (USD)
+      type: stat
+      width: 1/3
+      fields:
+        defaults:
+          decimals: 2
+      query:
+        connection: costs
+        kind: sql
+        sql: |
+          SELECT SUM(cost) AS spend FROM dbo.costs
+          WHERE day >= @_start AND day < @_end
+            AND (N'__all' IN (${team:quoted}) OR team IN (${team:quoted}))
+    - title: daily spend (USD)
+      type: line
+      width: 2/3
+      query:
+        connection: costs
+        kind: sql
+        sql: |
+          SELECT DATE_BUCKET(second, @_grain, day) AS time, team, SUM(cost) AS spend
+          FROM dbo.costs
+          WHERE day >= @_start AND day < @_end
+            AND (N'__all' IN (${team:quoted}) OR team IN (${team:quoted}))
+          GROUP BY DATE_BUCKET(second, @_grain, day), team

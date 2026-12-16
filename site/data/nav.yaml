@@ -8,6 +8,7 @@
     - { path: /docs/commands, title: Commands }
     - { path: /docs/keys, title: Keys }
     - { path: /docs/agent, title: With an AI agent }
+    - { path: /docs/import, title: Import from Grafana }
     - { path: /docs/export, title: Export pictures }
 - title: Dashboards
   pages:
