@@ -27,7 +27,7 @@ You return frames as the query made them; termetry prepares them per widget. `li
 
 Pick the kind from what the query asked for, not from what came back: a query that bins by the grain is a series even when it returns no rows.
 
-Other `Meta` fields: `Fetched` (when the data was read; required), `Grain` (a series' bucket size, the one the source actually used: at least the window's) and `Capped` (the row cap the query hit, 0 for none).
+Other `Meta` fields: `Fetched` (when the data was read; required), `Grain` (a series' bucket size, the one the source actually used: at least the window's) `Capped` (the row cap the query hit, 0 for none) and `From` (where a capped time series' data starts, when it didn't reach back to the window's start: the pivot starts its grid there instead of drawing the time it didn't read as 0; zero for none).
 
 A field's `Config.Aggregation` (`sum`, `avg`, `min`, `max`, `count`) is how each value was made, separate from the kind: widgets total sums and counts over a range and show the last value of the others, a field with no aggregation included. Every widget applies this one rule (`widgets.Totals`, #265). The connector sets it: the core reads nothing from a field's name, and a field without one is `last` (#268). A connector whose query language names columns as KQL does can call `connect.AggregationsFromNames` (azure logs and sqlserver do: `count_`, `sum_*`, `avg_*`, `min_*`, `max_*`, `percentile*`). `Config.Unit` is the unit as the source reports it, from termetry's list (`count`, `ms`, `seconds`, `percent`, `bytes`, `bytes/s`, `count/s`, `ratio`).
 

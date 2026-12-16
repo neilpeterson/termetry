@@ -127,3 +127,20 @@ func (f *FakeGraph) Resources(_ context.Context, q GraphQuery) (GraphResponse, e
 	f.Calls = append(f.Calls, q)
 	return f.Resp, f.Err
 }
+
+// FakeActivity answers Activity Log reads with Resp (or Err), recording
+// each query.
+type FakeActivity struct {
+	mu        sync.Mutex
+	Resp      []Event
+	Truncated bool
+	Err       error
+	Calls     []ActivityQuery
+}
+
+func (f *FakeActivity) Events(_ context.Context, q ActivityQuery) ([]Event, bool, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.Calls = append(f.Calls, q)
+	return append([]Event(nil), f.Resp...), f.Truncated, f.Err
+}
