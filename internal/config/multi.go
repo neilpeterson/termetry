@@ -105,15 +105,6 @@ func one(v string) Val {
 	return Val{Values: []string{v}}
 }
 
-// plain makes Vals of single values.
-func plain(m map[string]string) Vals {
-	out := make(Vals, len(m))
-	for k, v := range m {
-		out[k] = one(v)
-	}
-	return out
-}
-
 // parseRef splits a reference's inside, name[:format].
 func parseRef(in string) (name, format string) {
 	name, format, _ = strings.Cut(in, ":")
