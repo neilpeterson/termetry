@@ -49,10 +49,11 @@ const AgentRemoved = "agent: is no longer used (termetry has no built-in agent s
 // SettingsPath is the user settings file.
 func SettingsPath() string { return filepath.Join(ConfigDir(), "settings.yaml") }
 
-// LoadSettings reads the settings file and checks its connections; a
-// missing file gives defaults. It doesn't share the connections: SetShared
-// does that.
-func LoadSettings() (Settings, error) {
+// LoadSettings reads the settings file and checks its connections against
+// cat (pass catalog.Catalog{}; nil panics); a missing file gives defaults.
+// It doesn't share the connections: SetShared does that.
+func LoadSettings(cat Catalog) (Settings, error) {
+	mustCatalog(cat, "LoadSettings")
 	var s Settings
 	data, err := os.ReadFile(SettingsPath())
 	if errors.Is(err, os.ErrNotExist) {
@@ -79,7 +80,7 @@ func LoadSettings() (Settings, error) {
 	if s.Version < 0 {
 		return Settings{}, fmt.Errorf("%s: version: use a whole number (%d)", SettingsPath(), SettingsVersion)
 	}
-	if errs := checkConnections(s.Connections); len(errs) > 0 {
+	if errs := checkConnections(s.Connections, cat); len(errs) > 0 {
 		return s, fmt.Errorf("%s: %w", SettingsPath(), errors.Join(errs...))
 	}
 	for i, dir := range s.Dashboards {

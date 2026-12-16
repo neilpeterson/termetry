@@ -86,7 +86,7 @@ func TestSpliceRoundTrip(t *testing.T) {
 	}
 	for _, f := range files {
 		raw, _ := os.ReadFile(f)
-		d, err := Parse(raw)
+		d, err := parse(raw, nil)
 		if err != nil {
 			continue // a fixture that's invalid on purpose
 		}

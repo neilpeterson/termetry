@@ -6,6 +6,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/neilpeterson/termetry/internal/catalog"
 	"github.com/neilpeterson/termetry/internal/config"
 )
 
@@ -83,7 +84,7 @@ func TestSettingsStarterLoads(t *testing.T) {
 	isolate(t)
 	os.MkdirAll(config.ConfigDir(), 0o755)
 	os.WriteFile(config.SettingsPath(), []byte(settingsStarter), 0o644)
-	if s, err := config.LoadSettings(); err != nil || len(s.Notes) != 0 {
+	if s, err := config.LoadSettings(catalog.Catalog{}); err != nil || len(s.Notes) != 0 {
 		t.Fatalf("%v %q", err, s.Notes)
 	}
 }

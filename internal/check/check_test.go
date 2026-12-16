@@ -99,8 +99,7 @@ func fake() *connect.Fake {
 
 func run(t *testing.T, timeout time.Duration) check.Report {
 	t.Helper()
-	catalog.Use()
-	d, err := config.Parse([]byte(Dashboard))
+	d, err := config.Parse([]byte(Dashboard), catalog.Catalog{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -166,7 +165,6 @@ func (c reacher) Reach() connect.Reach { return c.r }
 // connection that contacts nothing has no hosts, one that doesn't say has
 // null; a text pane's isn't listed.
 func TestReach(t *testing.T) {
-	catalog.Use()
 	d, err := config.Parse([]byte(`name: reach
 connections:
   prom: {type: prometheus, url: https://prom.example.com}
@@ -175,9 +173,9 @@ panes:
   - {title: a, type: line, query: {connection: prom, kind: range, promql: up}}
   - {title: b, type: table, query: {connection: sample, kind: logs, kql: T}}
   - {title: c, type: line, query: {connection: prom, kind: range, promql: up}}
-  - {title: d, type: line, query: {kind: metrics, resource: ` + res + `, metric: RequestCount, aggregation: sum}}
+  - {title: d, type: line, query: {kind: metrics, resource: `+res+`, metric: RequestCount, aggregation: sum}}
   - {title: e, type: text, options: {content: hi}}
-`))
+`), catalog.Catalog{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -212,7 +210,6 @@ func TestDescribeDetail(t *testing.T) {
 // TestJudgeLint (#213): a bar or pie whose categories would all show one
 // displayName is a warning; distinct names are fine.
 func TestJudgeLint(t *testing.T) {
-	catalog.Use()
 	w := data.PresetWindow("1h", time.Date(2026, 12, 9, 12, 0, 0, 0, time.UTC))
 	fs := []frame.Frame{{Meta: frame.Meta{Type: frame.Table}, Fields: []frame.Field{
 		{Name: "ApiId", Type: frame.String, Values: []any{"orders", "users"}},

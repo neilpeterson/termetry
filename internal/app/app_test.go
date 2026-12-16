@@ -13,6 +13,7 @@ import (
 	"time"
 
 	tea "github.com/charmbracelet/bubbletea"
+	"github.com/neilpeterson/termetry/internal/catalog"
 	"github.com/neilpeterson/termetry/internal/config"
 	"github.com/neilpeterson/termetry/internal/connect"
 	"github.com/neilpeterson/termetry/internal/data"
@@ -107,7 +108,7 @@ func conns(c *connect.Fake) map[string]connect.Connection {
 }
 
 func sample(t *testing.T) *config.Dashboard {
-	d, err := config.Load(filepath.Join("..", "..", "testdata", "dashboards", "edge.yaml"))
+	d, err := config.Load(filepath.Join("..", "..", "testdata", "dashboards", "edge.yaml"), catalog.Catalog{})
 	if err != nil && d == nil {
 		t.Fatal(err)
 	}
@@ -524,7 +525,7 @@ func TestUndoHistory(t *testing.T) {
 	d := sample(t)
 	raw, _ := config.Marshal(d)
 	os.WriteFile(path, raw, 0o644)
-	st := &history.Store{Dir: filepath.Join(dir, "state")}
+	st := &history.Store{Dir: filepath.Join(dir, "state"), Catalog: catalog.Catalog{}}
 	st.SaveBytes(path, raw, history.ByStart, "opened")
 	m := New(Options{Path: path, Dashboard: d, Connections: conns(conn(5)), History: st})
 	m.Update(tea.WindowSizeMsg{Width: 160, Height: 50})

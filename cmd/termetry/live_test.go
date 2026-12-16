@@ -29,7 +29,7 @@ func TestLiveSample(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	d, err := config.Parse(raw)
+	d, err := config.Parse(raw, catalog.Catalog{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -41,8 +41,7 @@ func TestLiveSample(t *testing.T) {
 		}
 		p.Query.Set("resource", id)
 	}
-	catalog.Use()
-	if errs := config.Validate(d); len(errs) > 0 {
+	if errs := config.Validate(d, catalog.Catalog{}); len(errs) > 0 {
 		t.Fatal(errs)
 	}
 	conn, err := (&connazure.Connector{}).Open(connazure.Type, nil, connect.Env{}) // clients from az login; if they can't be built, each query says why

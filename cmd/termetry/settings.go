@@ -12,6 +12,7 @@ import (
 
 	"github.com/mattn/go-isatty"
 
+	"github.com/neilpeterson/termetry/internal/catalog"
 	"github.com/neilpeterson/termetry/internal/config"
 )
 
@@ -73,7 +74,7 @@ func showSettings(stdout, stderr io.Writer) int {
 		fmt.Fprintf(stdout, "%s  %s\n%s\n", st.dim("file"), st.bold(tilde(path)), st.dim("Not created yet: termetry settings edit makes one."))
 		return 0
 	}
-	s, err := config.LoadSettings()
+	s, err := config.LoadSettings(catalog.Catalog{})
 	fmt.Fprintf(stdout, "%s          %s\n", st.dim("file"), st.bold(tilde(path)))
 	if err != nil {
 		fail(stderr, err, "termetry settings edit opens it")
@@ -157,7 +158,7 @@ func editSettings(stdout, stderr io.Writer) int {
 			fail(stderr, err)
 			return 1
 		}
-		s, err := config.LoadSettings()
+		s, err := config.LoadSettings(catalog.Catalog{})
 		if err == nil {
 			fmt.Fprintf(stdout, "%s%s loads\n", st.mark("ok"), st.bold(tilde(path)))
 			for _, n := range s.Notes {

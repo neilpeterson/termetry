@@ -101,7 +101,7 @@ func exportCommand(args []string, stdout, stderr io.Writer) int {
 		o = dm.options(flags{rng: *rng})
 		o.Dashboards, o.Open = nil, nil
 	} else {
-		if _, err := config.LoadSettings(); err != nil {
+		if _, err := config.LoadSettings(catalog.Catalog{}); err != nil {
 			fail(stderr, err)
 			return 1
 		}

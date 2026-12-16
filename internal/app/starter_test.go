@@ -9,6 +9,7 @@ import (
 
 	tea "github.com/charmbracelet/bubbletea"
 
+	"github.com/neilpeterson/termetry/internal/catalog"
 	"github.com/neilpeterson/termetry/internal/config"
 )
 
@@ -16,7 +17,7 @@ import (
 // demo connection, and not once none does.
 func TestSampleBadge(t *testing.T) {
 	m := newModel(t, 160, 50, 1)
-	d, err := config.Parse([]byte("name: s\nconnections:\n  sample:\n    type: demo\npanes:\n  - title: r\n    type: line\n    query:\n      connection: sample\n      kind: logs\n      kql: T | summarize count() by bin(TimeGenerated, _grain)\n"))
+	d, err := config.Parse([]byte("name: s\nconnections:\n  sample:\n    type: demo\npanes:\n  - title: r\n    type: line\n    query:\n      connection: sample\n      kind: logs\n      kql: T | summarize count() by bin(TimeGenerated, _grain)\n"), catalog.Catalog{})
 	if err != nil {
 		t.Fatal(err)
 	}

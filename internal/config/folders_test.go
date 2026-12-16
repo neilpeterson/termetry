@@ -7,6 +7,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/neilpeterson/termetry/internal/catalog"
 	"github.com/neilpeterson/termetry/internal/config"
 )
 
@@ -100,13 +101,13 @@ func TestSettingsDashboards(t *testing.T) {
 		}
 	}
 	write("dashboards: [~/team, '" + team + "', '~']\n")
-	s, err := config.LoadSettings()
+	s, err := config.LoadSettings(catalog.Catalog{})
 	if err != nil || !slices.Equal(s.Dashboards, []string{team, team, home}) {
 		t.Errorf("dashboards = %v, %v", s.Dashboards, err)
 	}
 	for _, bad := range []string{"team", "./team", "''"} {
 		write("dashboards: [" + bad + "]\n")
-		if _, err := config.LoadSettings(); err == nil || !strings.Contains(err.Error(), "use a full path") {
+		if _, err := config.LoadSettings(catalog.Catalog{}); err == nil || !strings.Contains(err.Error(), "use a full path") {
 			t.Errorf("dashboards: [%s]: %v", bad, err)
 		}
 	}

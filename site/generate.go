@@ -46,7 +46,6 @@ var wide = map[string]int{"layout": 150}
 // site/data/themes.json). All of it is gitignored.
 func generate(root string) error {
 	time.Local = time.UTC
-	catalog.Use()
 	dir := filepath.Join(root, "site", "static", "pictures")
 	if err := os.RemoveAll(dir); err != nil {
 		return err
@@ -123,7 +122,7 @@ func guideExamples(root string) ([]example, error) {
 			if !strings.HasPrefix(m[1], "name: ") || !strings.Contains(m[1], "\npanes:") {
 				continue
 			}
-			dash, err := config.Parse([]byte(m[1]))
+			dash, err := config.Parse([]byte(m[1]), catalog.Catalog{})
 			if err != nil {
 				return fmt.Errorf("%s: %w", p, err)
 			}
@@ -161,7 +160,7 @@ func exampleRows(d *config.Dashboard) int {
 // shot draws a dashboard on demo data, as a terminal with Kitty graphics
 // shows it, and returns it as an SVG. crop leaves out the header.
 func shot(raw []byte, cols, rows int, crop bool) ([]byte, error) {
-	d, err := config.Parse(raw)
+	d, err := config.Parse(raw, catalog.Catalog{})
 	if err != nil {
 		return nil, err
 	}
@@ -187,7 +186,7 @@ func open(d *config.Dashboard, rng string, cols, rows int) func(cols, rows int) 
 	px.Resend = true                                         // every frame, since it may be drawn again
 	m := app.New(app.Options{
 		Path: "picture.yaml", Dashboard: d, Demo: conn, Loader: data.NewLoader(""),
-		Range: rng, History: history.Memory(), Now: now, Pixels: px,
+		Range: rng, History: history.Memory(catalog.Catalog{}), Now: now, Pixels: px,
 	})
 	m.Update(tea.WindowSizeMsg{Width: cols, Height: rows})
 	m.LoadAll()
