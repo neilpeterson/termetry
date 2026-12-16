@@ -18,7 +18,7 @@ Please keep the problem private until the advisory is published.
 
 termetry makes two promises, and anything that breaks either is a security issue:
 
-- **Read-only.** termetry never changes the systems it reads, whatever the signed-in user's role allows. A way to make it write, delete or run an action against Azure (or any other source) is in scope.
+- **Read-only.** termetry never changes the systems it reads, whatever the signed-in user's role allows. A way to make it write, delete or run an action against Azure (or any other source) is in scope. For SQL Server, which has no HTTP guard, termetry checks that each query is a single `SELECT`, and the database's permissions are the guarantee (sign in with `db_datareader`); a way past that check is still in scope.
 - **No credentials.** termetry never asks for, stores, caches or logs a password, key, token or connection string; sign-in belongs to other tools (`az login` and the like). A way to make termetry leak or persist one, in the dashboard file, settings, the cache, the history or the audit log, is in scope.
 
 Also in scope: a dashboard file or query result that makes termetry run code or read files it shouldn't.

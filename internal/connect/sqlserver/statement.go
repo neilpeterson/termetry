@@ -93,9 +93,9 @@ func tokens(sql string) ([]token, error) {
 		case c == ' ' || c == '\t' || c == '\n' || c == '\r' || c == '\f' || c == '\v':
 			i++
 		case c == '-' && i+1 < len(sql) && sql[i+1] == '-':
-			for i < len(sql) && sql[i] != '\n' {
-				i++
-			}
+			i = commentEnd(sql, i) // #389: any line break ends it, so what follows is checked
+		case c >= '0' && c <= '9' || c == '.' && i+1 < len(sql) && sql[i+1] >= '0' && sql[i+1] <= '9':
+			out, i = append(out, token{sym: '0'}), numberEnd(sql, i) // #389: 1e and 0x end where T-SQL ends them
 		case c == '/' && i+1 < len(sql) && sql[i+1] == '*':
 			depth := 0
 			for {
@@ -156,6 +156,57 @@ func tokens(sql string) ([]token, error) {
 		}
 	}
 	return out, nil
+}
+
+// commentEnd returns where a -- comment that starts at i ends: at the first
+// line break of any kind (#389). Ending early is the strict side: the text
+// after it is checked, whichever break the server takes.
+func commentEnd(sql string, i int) int {
+	for i < len(sql) {
+		switch c := sql[i]; {
+		case c == '\n' || c == '\r' || c == '\v' || c == '\f':
+			return i
+		case c >= utf8.RuneSelf:
+			r, size := utf8.DecodeRuneInString(sql[i:])
+			if r == '\u0085' || r == '\u2028' || r == '\u2029' {
+				return i
+			}
+			i += size
+		default:
+			i++
+		}
+	}
+	return i
+}
+
+// numberEnd returns where a number that starts at i ends, read the way T-SQL
+// reads it (#389): 0x and hex digits; or digits, a fraction and an exponent
+// (e, then a sign and digits only if a digit follows). A letter after it
+// starts a new word, as it does for the server: 1eDROP is 1e then DROP.
+func numberEnd(sql string, i int) int {
+	digits := func(j int, ok func(byte) bool) int {
+		for j < len(sql) && ok(sql[j]) {
+			j++
+		}
+		return j
+	}
+	dec := func(c byte) bool { return c >= '0' && c <= '9' }
+	hex := func(c byte) bool { return dec(c) || c >= 'a' && c <= 'f' || c >= 'A' && c <= 'F' }
+	if sql[i] == '0' && i+1 < len(sql) && (sql[i+1] == 'x' || sql[i+1] == 'X') {
+		return digits(i+2, hex)
+	}
+	j := digits(i, dec)
+	if j < len(sql) && sql[j] == '.' {
+		j = digits(j+1, dec)
+	}
+	if j < len(sql) && (sql[j] == 'e' || sql[j] == 'E') {
+		j++
+		if j+1 < len(sql) && (sql[j] == '+' || sql[j] == '-') && dec(sql[j+1]) {
+			j++
+		}
+		j = digits(j, dec)
+	}
+	return j
 }
 
 // closeQuote finds the end of a quoted run opened at i, where a doubled
