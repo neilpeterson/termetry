@@ -6,6 +6,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/neilpeterson/termetry/internal/catalog"
 	"github.com/neilpeterson/termetry/internal/config"
 )
 
@@ -15,7 +16,7 @@ func TestWatch(t *testing.T) {
 	good := "name: w\npanes:\n- {title: a, type: table, query: {resource: /subscriptions/s/resourceGroups/g/providers/P.X/y/z, kql: T}}\n"
 	os.WriteFile(p, []byte(good), 0o644)
 	got := make(chan error, 4)
-	stop, err := config.Watch(p, func(d *config.Dashboard, raw []byte, err error) {
+	stop, err := config.Watch(p, catalog.Catalog{}, func(d *config.Dashboard, raw []byte, err error) {
 		if err == nil && d.Name != "w2" {
 			err = os.ErrInvalid
 		}

@@ -99,8 +99,7 @@ func fake() *connect.Fake {
 
 func run(t *testing.T, timeout time.Duration) check.Report {
 	t.Helper()
-	catalog.Use()
-	d, err := config.Parse([]byte(Dashboard))
+	d, err := config.Parse([]byte(Dashboard), catalog.Catalog{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -169,7 +168,6 @@ func TestDescribeDetail(t *testing.T) {
 // TestJudgeLint (#213): a bar or pie whose categories would all show one
 // displayName is a warning; distinct names are fine.
 func TestJudgeLint(t *testing.T) {
-	catalog.Use()
 	w := data.PresetWindow("1h", time.Date(2026, 12, 9, 12, 0, 0, 0, time.UTC))
 	fs := []frame.Frame{{Meta: frame.Meta{Type: frame.Table}, Fields: []frame.Field{
 		{Name: "ApiId", Type: frame.String, Values: []any{"orders", "users"}},

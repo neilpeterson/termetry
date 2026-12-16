@@ -22,7 +22,7 @@ import (
 
 func parse(t *testing.T, src string) *config.Dashboard {
 	t.Helper()
-	d, err := config.Parse([]byte(src))
+	d, err := config.Parse([]byte(src), catalog.Catalog{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -216,7 +216,6 @@ panes:
 // TestPreviousWindow: only widgets that compare (stat) fetch the previous
 // window, cached under its own key, and their delta shows once it lands.
 func TestPreviousWindow(t *testing.T) {
-	catalog.Use()
 	d := parse(t, `name: x
 panes:
   - title: chart
@@ -474,7 +473,6 @@ func TestFilledTilesSpread(t *testing.T) {
 // TestSnapshotNoPrevious (#350): a stat over a query whose result doesn't
 // depend on the window (an inventory) fetches no previous window.
 func TestSnapshotNoPrevious(t *testing.T) {
-	catalog.Use()
 	d := parse(t, `name: x
 panes:
   - title: resources

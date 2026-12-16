@@ -163,8 +163,7 @@ func startParams(d *config.Dashboard, ps paramFlag) (map[string]string, error) {
 }
 
 func run(args []string, stdout, stderr io.Writer) int {
-	catalog.Use() // validation knows the widgets and connectors
-	settings, settingsErr := config.LoadSettings()
+	settings, settingsErr := config.LoadSettings(catalog.Catalog{})
 	if settingsErr == nil {
 		config.SetShared(settings.Connections) // settings.yaml's connections; commands that need settings report a bad file
 		config.SetFolders(settings.Dashboards)
@@ -350,7 +349,7 @@ func list(args []string, stdout, stderr io.Writer) int {
 }
 
 func validate(name string, stdout, stderr io.Writer) int {
-	if _, err := config.LoadSettings(); err != nil { // its connections and folders are part of every dashboard
+	if _, err := config.LoadSettings(catalog.Catalog{}); err != nil { // its connections and folders are part of every dashboard
 		fail(stderr, err)
 		return 1
 	}
@@ -359,7 +358,7 @@ func validate(name string, stdout, stderr io.Writer) int {
 		fail(stderr, err)
 		return 1
 	}
-	d, err := config.Load(path)
+	d, err := config.Load(path, catalog.Catalog{})
 	if err != nil {
 		fail(stderr, err)
 		return 1
@@ -515,7 +514,7 @@ func open(name string, f flags, stderr io.Writer) int {
 		raw  []byte
 		d    = &config.Dashboard{} // the picker: nothing open until picked
 	)
-	settings, err := config.LoadSettings()
+	settings, err := config.LoadSettings(catalog.Catalog{})
 	if err != nil {
 		fail(stderr, err)
 		return 1
@@ -547,7 +546,7 @@ func open(name string, f flags, stderr io.Writer) int {
 	}
 
 	cs := catalog.Connectors()
-	s := &session{hist: history.Default()}
+	s := &session{hist: history.Default(catalog.Catalog{})}
 	defer s.stopWatch()
 
 	comp := compositor(f)
@@ -586,7 +585,7 @@ func load(name string) (string, []byte, *config.Dashboard, error) {
 	if err != nil {
 		return "", nil, nil, err
 	}
-	d, err := config.Parse(raw)
+	d, err := config.Parse(raw, catalog.Catalog{})
 	if err != nil {
 		return "", nil, nil, fmt.Errorf("%s: %w", filepath.Base(path), err)
 	}
@@ -639,7 +638,7 @@ func (s *session) watch(path string, raw []byte, d *config.Dashboard) {
 	s.hist.SaveBytes(path, raw, history.ByStart, "opened")
 	s.tidy.Do(func() { go s.hist.RemoveMissing(time.Now()) }) // the first dashboard opened (#203)
 	prev := d
-	stop, err := config.Watch(path, func(nd *config.Dashboard, raw []byte, err error) {
+	stop, err := config.Watch(path, catalog.Catalog{}, func(nd *config.Dashboard, raw []byte, err error) {
 		if err != nil {
 			s.prog.Send(app.ReloadMsg{Err: err})
 			return

@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"github.com/neilpeterson/termetry/examples"
+	"github.com/neilpeterson/termetry/internal/catalog"
 	"github.com/neilpeterson/termetry/internal/config"
 )
 
@@ -95,7 +96,7 @@ panes:
 			t.Errorf("%v: %d %q, want %q", c.args, code, errb.String(), c.want)
 		}
 	}
-	d, err := config.Load("p.yaml")
+	d, err := config.Load("p.yaml", catalog.Catalog{})
 	if err != nil {
 		t.Fatal(err)
 	}

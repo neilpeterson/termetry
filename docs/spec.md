@@ -567,6 +567,7 @@ Decided (#44): termetry is built so new kinds of data and new kinds of panes are
      - Decided (aggregations): written short in the file: `sum`, `avg`, `min`, `max`, `count`; an optional `unit:` overrides the unit Azure reports.
      - A JSON Schema for the file is the contract for validation and editor completion.
      - Validation runs on load and on every hot reload; an invalid file keeps the last good dashboard on screen and shows the error in the header.
+     - Decided (#356): validation always checks pane types, options, connection settings and query keys against the catalog of widgets and connectors. Every entry point that validates (`config.Parse`, `Load`, `Validate`, `LoadSettings`, `Watch`, and the history store that parses old versions) takes the catalog as an argument and panics on a nil one, so there is no weaker "valid" for a caller that forgot a setup step; the package-global `config.SetCatalog` is gone. `config` still doesn't import the catalog: callers pass `catalog.Catalog{}` as the `config.Catalog` interface.
      - Every saved change (in termetry or in an editor) is kept in a local history, which is what `u` undoes.
      - Decided: a pane whose resource ID is still a `<placeholder>` fetches nothing and shows `fill in this pane's resource ID in the dashboard file`; `termetry validate` lists such panes and still exits 0. (#57 widens this to any placeholder in a query or connection; see the #57 keys below.)
      - No secrets live in the file; resource IDs are not secrets but example files use placeholders.

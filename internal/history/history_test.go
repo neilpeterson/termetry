@@ -6,6 +6,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/neilpeterson/termetry/internal/catalog"
 	"github.com/neilpeterson/termetry/internal/config"
 )
 
@@ -44,13 +45,13 @@ panes:
 
 func setup(t *testing.T) (*Store, string, *config.Dashboard) {
 	dir := t.TempDir()
-	s := &Store{Dir: filepath.Join(dir, "state")}
+	s := &Store{Dir: filepath.Join(dir, "state"), Catalog: catalog.Catalog{}}
 	path := filepath.Join(dir, "h.yaml")
 	os.WriteFile(path, []byte(src), 0o644)
 	if _, added, err := s.SaveBytes(path, []byte(src), ByStart, "opened"); err != nil || !added {
 		t.Fatal(err)
 	}
-	d, err := config.Parse([]byte(src))
+	d, err := config.Parse([]byte(src), catalog.Catalog{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -111,11 +112,11 @@ func TestUndoRedoRestore(t *testing.T) {
 // new form, and the dashboard is the same as that version.
 func TestUndoRedoRestoreOldFormat(t *testing.T) {
 	dir := t.TempDir()
-	s := &Store{Dir: filepath.Join(dir, "state")}
+	s := &Store{Dir: filepath.Join(dir, "state"), Catalog: catalog.Catalog{}}
 	path := filepath.Join(dir, "h.yaml")
 	os.WriteFile(path, []byte(oldSrc), 0o644)
 	s.SaveBytes(path, []byte(oldSrc), ByStart, "opened")
-	old, err := config.Parse([]byte(oldSrc))
+	old, err := config.Parse([]byte(oldSrc), catalog.Catalog{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -177,7 +178,7 @@ func TestUndoRedoRestoreOldFormat(t *testing.T) {
 }
 
 func TestSummary(t *testing.T) {
-	a, _ := config.Parse([]byte(src))
+	a, _ := config.Parse([]byte(src), catalog.Catalog{})
 	b := a.Clone()
 	b.Panes[0].Query.Set("kql", "T | take 5")
 	b.Panes = append(b.Panes, config.Pane{Title: "b", Type: "table", Query: &config.Query{Kind: "logs", Params: []config.Param{{Key: "resource", Value: "/subscriptions/s/resourceGroups/g/providers/P.X/y/z"}, {Key: "kql", Value: "U"}}}})
@@ -204,7 +205,7 @@ func TestKeyedOutsideRepo(t *testing.T) {
 
 // TestSummarizeConnections: connection changes are named in the summary.
 func TestSummarizeConnections(t *testing.T) {
-	a, _ := config.Parse([]byte(src))
+	a, _ := config.Parse([]byte(src), catalog.Catalog{})
 	b := a.Clone()
 	b.Connections = map[string]config.Connection{"azure": {Type: "azure"}, "prod": {Type: "azure"}}
 	if s := Summarize(a, b); s != "added connection prod" {
@@ -222,13 +223,13 @@ func TestMemory(t *testing.T) {
 	wd, _ := os.Getwd()
 	defer os.Chdir(wd)
 	os.Chdir(dir)
-	s := Memory()
+	s := Memory(catalog.Catalog{})
 	path := "demo.yaml"
 	if err := s.WriteFile(path, []byte(src)); err != nil {
 		t.Fatal(err)
 	}
 	s.SaveBytes(path, []byte(src), ByStart, "opened")
-	d, _ := config.Parse([]byte(src))
+	d, _ := config.Parse([]byte(src), catalog.Catalog{})
 	d.Range = "1d"
 	save(t, s, path, d, "range 1d")
 	if raw, _ := s.ReadFile(path); !strings.Contains(string(raw), "range: 1d") {
@@ -253,7 +254,7 @@ func TestMemory(t *testing.T) {
 	if es, _ := os.ReadDir(dir); len(es) > 0 {
 		t.Errorf("a memory store wrote %v", es)
 	}
-	if _, err := Memory().ReadFile(path); !os.IsNotExist(err) {
+	if _, err := Memory(catalog.Catalog{}).ReadFile(path); !os.IsNotExist(err) {
 		t.Errorf("a new store starts empty: %v", err)
 	}
 }

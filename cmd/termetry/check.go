@@ -58,7 +58,7 @@ func checkCommand(args []string, stdout, stderr io.Writer) int {
 		failf(stderr, "-range %q: use one of %s", *rng, strings.Join(config.Ranges, ", "))
 		return 2
 	}
-	if _, err := config.LoadSettings(); err != nil {
+	if _, err := config.LoadSettings(catalog.Catalog{}); err != nil {
 		fail(stderr, err)
 		return 1
 	}

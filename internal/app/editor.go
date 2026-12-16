@@ -159,7 +159,7 @@ func (m *Model) editedDash() ([]byte, *config.Dashboard, error) {
 			return nil, nil, err
 		}
 	}
-	d, err := config.Parse(out)
+	d, err := config.Parse(out, catalog.Catalog{})
 	if err != nil {
 		return nil, nil, err
 	}

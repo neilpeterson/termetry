@@ -132,12 +132,11 @@ func TestGuideLinks(t *testing.T) {
 // TestPicture: the landing page's picture is the whole demo dashboard, under
 // its own name, beside the agent. (window fails when the dashboard scrolls.)
 func TestPicture(t *testing.T) {
-	catalog.Use()
 	svg, err := window(examples.Cluster)
 	if err != nil {
 		t.Fatal(err)
 	}
-	d, err := config.Parse(examples.Cluster)
+	d, err := config.Parse(examples.Cluster, catalog.Catalog{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -161,7 +160,7 @@ func TestPictureAgent(t *testing.T) {
 			t.Errorf("the agent's edit for %q isn't a run of lines of examples/cluster.yaml", e.ask)
 		}
 	}
-	d, err := config.Parse(examples.Cluster)
+	d, err := config.Parse(examples.Cluster, catalog.Catalog{})
 	if err != nil {
 		t.Fatal(err)
 	}

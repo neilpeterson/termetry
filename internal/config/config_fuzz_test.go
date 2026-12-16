@@ -4,6 +4,7 @@ import (
 	"testing"
 
 	"github.com/neilpeterson/termetry/examples"
+	"github.com/neilpeterson/termetry/internal/catalog"
 	"github.com/neilpeterson/termetry/internal/config"
 )
 
@@ -34,7 +35,7 @@ panes:
 	f.Add([]byte("not: [valid"))
 	f.Fuzz(func(t *testing.T, data []byte) {
 		_ = config.IsOld(data)
-		d, err := config.Parse(data)
+		d, err := config.Parse(data, catalog.Catalog{})
 		if err != nil {
 			return
 		}

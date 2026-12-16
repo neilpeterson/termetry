@@ -52,7 +52,8 @@ func Type(typ string) (widgets.Type, bool) {
 }
 
 // Catalog checks panes, connections and queries against the lists, for
-// config validation (config.SetCatalog).
+// config validation: pass Catalog{} to config.Parse, Load, Validate,
+// LoadSettings and Watch.
 type Catalog struct{}
 
 func (Catalog) connector(typ string) connect.Connector {
@@ -63,10 +64,6 @@ func (Catalog) connector(typ string) connect.Connector {
 	}
 	return nil
 }
-
-// Use sets the catalog config validates with (once, at startup and in
-// tests).
-func Use() { config.SetCatalog(Catalog{}) }
 
 func (Catalog) PaneTypes() []string {
 	var out []string

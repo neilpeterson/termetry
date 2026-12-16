@@ -7,6 +7,8 @@ import (
 	"runtime"
 	"testing"
 	"time"
+
+	"github.com/neilpeterson/termetry/internal/catalog"
 )
 
 const day = 24 * time.Hour
@@ -96,7 +98,7 @@ func TestPruneKeeps(t *testing.T) {
 
 // TestMemoryCap: a memory store drops the oldest versions too.
 func TestMemoryCap(t *testing.T) {
-	s := Memory()
+	s := Memory(catalog.Catalog{})
 	for i := 1; i <= 201; i++ {
 		s.SaveBytes("d.yaml", []byte(fmt.Sprint(i)), ByFile, "edit")
 	}
@@ -189,7 +191,7 @@ func TestRemoveMissingUnsure(t *testing.T) {
 			t.Skip("needs a folder that can't be searched")
 		}
 		dir := t.TempDir()
-		s := &Store{Dir: filepath.Join(dir, "state")}
+		s := &Store{Dir: filepath.Join(dir, "state"), Catalog: catalog.Catalog{}}
 		locked := filepath.Join(dir, "locked")
 		os.Mkdir(locked, 0o755)
 		path := filepath.Join(locked, "d.yaml")
