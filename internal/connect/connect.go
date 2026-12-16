@@ -121,6 +121,23 @@ func describeKind(conn Connection, q Query) Description {
 	return Description{Caption: v.Kind, From: conn.Name()}
 }
 
+// Reach is where a connection's requests go and how it signs in (#365):
+// `termetry check` lists it, so a file from someone else says what it will
+// contact before it's opened.
+type Reach struct {
+	// Hosts are the hosts it can contact, from its settings or fixed by its
+	// source; a name family is written *.suffix. None: it makes no requests.
+	Hosts []string
+	// SignIn is how it signs in, as a command or method ("az login",
+	// "gh auth login"); "" for no sign-in.
+	SignIn string
+}
+
+// Reacher is a connection that says where its requests go.
+type Reacher interface {
+	Reach() Reach
+}
+
 // Keyer is a connection that says what it reads from: its type and a hash
 // of its resolved settings (see SettingsKey). It goes into the cache key,
 // so two connections with the same name but different settings (two
