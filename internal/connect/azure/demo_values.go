@@ -1,4 +1,4 @@
-package demo
+package azure
 
 import (
 	"math"
@@ -167,8 +167,8 @@ var statusShares = []float64{0.90, 0.05, 0.04, 0.01}
 // availabilityTests are an availability test split's values (made up).
 var availabilityTests = []string{"home page", "checkout api", "sign-in"}
 
-// regions are a region split's values.
-var regions = []string{"East US", "West Europe", "Southeast Asia"}
+// demoRegions are a region split's values.
+var demoRegions = []string{"East US", "West Europe", "Southeast Asia"}
 
 // splitValues are a split's values and each one's share of a count.
 func splitValues(split string) ([]string, []float64) {
@@ -177,7 +177,7 @@ func splitValues(split string) ([]string, []float64) {
 	case has(n, "responsecode", "statuscode", "resultcode", "codecategory", "httpstatus", "status"):
 		return []string{"2xx", "3xx", "4xx", "5xx"}, statusShares
 	case has(n, "region", "location", "geo"):
-		return regions, []float64{0.5, 0.3, 0.2}
+		return demoRegions, []float64{0.5, 0.3, 0.2}
 	case has(n, "availability", "testname"):
 		return availabilityTests, []float64{0.4, 0.3, 0.3}
 	}
@@ -186,10 +186,10 @@ func splitValues(split string) ([]string, []float64) {
 
 // ---------- metrics ----------
 
-// metrics is a metrics query's time series: a time field, then one number
+// demoMetrics is a metrics query's time series: a time field, then one number
 // field per series (labeled with its split value), one bucket per grain
 // from the window's start.
-func metrics(q query, w data.Window, now time.Time) frame.Frame {
+func demoMetrics(q demoQuery, w data.Window, now time.Time) frame.Frame {
 	agg := q.Aggregation
 	if agg == "" {
 		agg = "sum"

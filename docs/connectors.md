@@ -77,6 +77,30 @@ type Connection interface {
 
 Optional, found by type assertion on the connection: `Describer` (a query's short name for the title, a caption, and an empty message), `Keyer` (a hash of the resolved settings, part of the cache key: cover every setting that changes results, never a secret), `Choices` (a parameter's choices), `Incremental` (which queries a live refresh may fetch only the newest buckets of, spliced onto the cache: answer true only when each bucket's value depends on that bucket's rows alone) and `Batcher` (`QueryMany`: answer several queries in one call, a result per query in order; the loader calls it once per group of a round's due queries on the connection with the same window) and `Reacher` (`Reach`: the hosts the connection contacts and how it signs in, from its settings; `termetry check` lists them so a shared file says where it sends requests, #365. Every connector implements it: a test in internal/catalog checks).
 
+## The demo
+
+`termetry demo`, `termetry export -demo`, a file's `demo` connection and the docs' pictures read made-up data instead of a source. A connector supports them by implementing `connect.Demoer` on its `Connector` (no connection is opened, and there are no settings):
+
+```go
+type Demoer interface {
+    Connector
+    Demo(q Query, w data.Window, s DemoState) ([]frame.Frame, error)
+    DemoDescribe(q Query) Description
+}
+type DemoState struct {
+    Now      time.Time // stamps frames (Meta.Fetched); values never depend on it
+    Incident time.Time // when the demo's made-up incident starts; zero for none
+}
+```
+
+- `Demo` answers a query with frames of the kinds and columns the real connection returns for it. Build them with the connection's own frame code (made-up items through github's, made-up events through azure's `activity-log`), so demo frames can't drift from real ones.
+- Every value is a function of the query and the window's buckets (`internal/connect/noise`), never of the clock or a random seed, so refreshes, zooms, the previous window and tests see the same numbers. `s.Now` only stamps `Meta.Fetched`.
+- `DemoDescribe` is the description the connection would give, with no settings to name it from and no `<placeholder>` brackets. Leave `From` empty: the demo connection sets it.
+- A connector with no demo data yet returns an error from `Demo` that says so (sqlserver: `the demo doesn't run SQL queries`).
+- Keep the demo code in your package and unexported (`demo.go`, `demo_*.go`): nothing outside your package calls it.
+
+The demo connection (`internal/connect/demo`) imports no connector. `internal/catalog` hands it the Demoers in `Connectors()` order; it sends each query to the first whose `CheckQuery` accepts it, and to the first (azure) when none does. Kinds are unique across connectors, so the order only decides that fallback.
+
 `type` and `cache` (#225: `cache: false` keeps a connection's results off disk) are termetry's own keys: neither is in the `cfg` your connector gets, and the dashboard schema adds both, so don't declare or check them.
 
 ## What every connector promises
@@ -98,6 +122,6 @@ Optional, found by type assertion on the connection: `Describer` (a query's shor
 1. A spec decision for its query kinds, settings and messages (docs/spec.md), and an issue.
 2. A package under `internal/connect/<name>` with the `Connector` and `Connection`.
 3. One line in `catalog.Connectors()`.
-4. Answers for its queries in the demo connector, so `termetry demo` and tests work without the source.
+4. `connect.Demoer` on the connector (see The demo), so `termetry demo`, pictures and tests work without the source. Nothing in the demo connection changes.
 5. A conformance test with `connecttest`.
 6. The user guide for its settings and queries (a page in docs/guide/connections/, listed in that folder's README.md and in site/data/nav.yaml).

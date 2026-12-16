@@ -26,15 +26,15 @@ internal/azure/             credential, the azure allowlist and guarded Azure cl
 internal/frame/             Frame, Field, FieldConfig, Meta: the one data shape; the disk cache encoding
 internal/connect/           Connector, Connection, Query, Source, Describer, SignIn, a fake for tests
 internal/connect/connecttest/ the conformance test every connector runs, and the guard check every HTTP connector runs (docs/connectors.md)
-internal/connect/azure/     the azure connector: metrics and logs queries, parameter choices
-internal/connect/github/    the github connector (#96): issues, PRs and Actions runs over the REST API, token from gh auth token, its own allowlist
+internal/connect/azure/     the azure connector: metrics and logs queries, parameter choices; its demo data (demo*.go: metrics shaped by name, a toy KQL reader for logs and resource-graph, activity-log operations)
+internal/connect/github/    the github connector (#96): issues, PRs and Actions runs over the REST API, token from gh auth token, its own allowlist; its demo data (made-up items)
 internal/connect/sqlserver/ the sqlserver connector: read-only SQL on Azure SQL, signed in with Entra ID
 internal/connect/prometheus/ the prometheus connector (#217): PromQL range and instant queries; its demo data (a made-up Kubernetes cluster)
 internal/connect/adx/       the adx connector (#97): KQL on Azure Data Explorer clusters and Fabric Eventhouses over /v2/rest/query
 internal/connect/kql/       what KQL connectors share: the window's lets, row caps, _grain series, result tables as frames
 internal/connect/auth/      a connection's auth: block (azure today), shared by HTTP connectors
 internal/connect/noise/     the deterministic noise demo data is made from (seeds, smooth curves)
-internal/connect/demo/      the demo connection (termetry demo): deterministic built-in data for any query, the cluster's incident; not a connector type
+internal/connect/demo/      the demo connection (termetry demo) and the demo connection type (#336): routes each query to the connector that makes up its data (connect.Demoer, #358), the incident's start; imports no connector
 internal/data/              windows and grains, fetch scheduling, backoff, memory + disk cache (of frames)
 internal/prepare/           frames prepared for a widget (#109): series-long pivoted for widgets that want a series; later, pane-level transforms
 internal/render/            canvas, colors, gradients, box, text, meter, number and time formatting
@@ -277,6 +277,11 @@ type Batcher interface {     // several queries in one call, a result per query 
 type ConnectionQueryChecker interface { // a query check that also reads its connection's settings (azure: a logs query may use the connection's workspace); config.Validate calls it in place of CheckQuery
     CheckQueryOn(cfg, fields json.RawMessage) error
 }
+type Demoer interface {      // made-up data for its own queries, for the demo connection (#358); no connection is opened
+    Connector
+    Demo(q Query, w data.Window, s DemoState) ([]frame.Frame, error) // DemoState: Now (stamps frames), Incident (zero for none)
+    DemoDescribe(q Query) Description
+}
 //   Choices    – a parameter's choices (#39)
 
 // internal/catalog (connect and widgets can't hold their lists: the listed packages import them)
@@ -325,6 +330,7 @@ type Animator interface {    // draws new data in: the app redraws while it anim
 
 Rules:
 - **Explicit lists, no self-registration.** `catalog.Types()` and `catalog.Connectors()` are plain lists in one file. Adding a connector or widget is a new package plus one line. No `init()` registration and no Go `plugin` package: the binary stays static and the set is visible in one place.
+- **The demo is wired, not written per source (#358).** The demo connection (`internal/connect/demo`) imports no connector. `catalog.Demoers()` lists the connectors that implement `connect.Demoer`, in `Connectors()` order, and `catalog.Demo()` builds the demo connection from them; `termetry demo`, `termetry export -demo` and the site's pictures use it, and the `demo` connection type gets the same list. A query goes to the first Demoer whose `CheckQuery` accepts it, and to the first Demoer (azure) when none does, so loose queries still draw. Each connector's demo code is its own, unexported. A test in the import graph keeps the demo connection free of connectors.
 - **The app runs queries, widgets draw.** The app opens the file's connections through their connectors (reopening one whose settings change), resolves each pane's queries through them (with parameters, #39), fetches through `data` (cache, refresh, backoff), keeps each query's last good frames, and once every query of a pane has answered, prepares the frames for the widget (`prepare.Frames` with `Type.Prepare`: series-long pivoted for a widget that wants a series; the previous window too), checks `Type.Accepts` on the prepared frames in query order and hands them to `Widget.SetData`. The cache keeps frames as the connection returned them. Frames a widget can't take, or that fail to pivot, show `this <type> pane can't show this data: <reason>`. A pane with a `<placeholder>` fetches nothing. A widget never fetches and never reads connector keys such as `resource`.
 - **One schema source.** `schema/dashboard.schema.json` is built by `internal/catalog` from `Type.Schema`, `ConfigSchema` and `QuerySchema`; `config.Validate` checks through the same lists (`CheckQuery`, `CheckConfig`, options decoded strictly into `Type.Options`). Tests keep the schema file and each options schema in step.
 - **Field settings are applied by shared code** in `internal/widgets` (`Settings`: a field's overrides over the defaults, the unit falling back to the connection's; the name inference behind `display: auto`; the `http-status` colors; `Format` by unit and decimals, `LevelOf` and `LevelColor` for thresholds in the theme's `Warn`/`Crit`, `Scale` for min and max; `Categorical` and `Other`, the palette for categories), so every widget formats and colors the same way.

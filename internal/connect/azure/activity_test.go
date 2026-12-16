@@ -236,11 +236,12 @@ func TestActivityDescribe(t *testing.T) {
 func TestActivityDemo(t *testing.T) {
 	fields := activityQ(map[string]any{"kind": "activity-log", "subscription": subID, "count": true}).Fields
 	w := data.Window{Start: t0, End: t0.Add(4 * time.Hour), Grain: 5 * time.Minute}
-	a, b := DemoEvents(fields, w), DemoEvents(fields, w)
+	a, b := demoEvents(fields, w), demoEvents(fields, w)
 	if len(a) == 0 || !reflect.DeepEqual(a, b) {
 		t.Fatalf("demo events: %d, same twice: %v", len(a), reflect.DeepEqual(a, b))
 	}
-	fr := ActivityFrames(fields, a, w, t0)
+	v, _ := decodeQuery(connect.Query{Fields: fields})
+	fr := activityFrames(v, a, w, t0, 0)
 	total := 0.0
 	for i := range fr[0].Fields[1].Values {
 		n, _ := fr[0].Fields[1].Float(i)

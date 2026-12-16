@@ -405,12 +405,11 @@ func (c *Connection) Incremental(q connect.Query) bool {
 // Describe names a query's repository and says what it reads.
 func (c *Connection) Describe(q connect.Query) connect.Description {
 	v, _ := decode(q.Fields)
-	return Describe(v.Kind, c.repo(v), q.Fields)
+	return describe(v.Kind, c.repo(v), q.Fields)
 }
 
-// Describe is the description of a github query on repo (the demo
-// connection uses it too).
-func Describe(kind, repo string, fields json.RawMessage) connect.Description {
+// describe is the description of a github query on repo.
+func describe(kind, repo string, fields json.RawMessage) connect.Description {
 	v, _ := decode(fields)
 	if repo == "" {
 		repo = v.Repo

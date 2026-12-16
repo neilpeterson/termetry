@@ -79,6 +79,15 @@ func isConnector(pkg string) bool {
 // the Azure rule below.
 var wiring = map[string]bool{"internal/catalog": true, "cmd/termetry": true, "site": true, "skills": true, "skills/evals": true, "examples": true}
 
+// neutral are connector packages that import no other connector: the demo
+// connection is given the connectors that make up data (connect.Demoer) by
+// internal/catalog, so a new connector never edits it (#358).
+var neutral = map[string]bool{"internal/connect/demo": true}
+
+// shared are the libraries under internal/connect that connectors share;
+// they aren't connectors themselves.
+var shared = map[string]bool{"internal/connect/auth": true, "internal/connect/connecttest": true, "internal/connect/kql": true, "internal/connect/noise": true}
+
 // azureAllowed may import internal/azure: the Azure clients themselves, the
 // azure connector, the shared sign-in layer (its azure method is the Azure
 // CLI sign-in, #217) and the binary's wiring.
@@ -121,6 +130,10 @@ func TestImportGraph(t *testing.T) {
 				}
 				if dep == "internal/azure" && !azureAllowed[pkg] {
 					t.Errorf("%s imports internal/azure: go through a connection (internal/connect)", rel)
+					continue
+				}
+				if neutral[pkg] && isConnector(dep) && !shared[dep] {
+					t.Errorf("%s imports connector %s: the demo connection gets its connectors from internal/catalog", rel, dep)
 					continue
 				}
 				if !isCore {

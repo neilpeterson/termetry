@@ -38,7 +38,7 @@ func newDemo(name string, raw []byte) (*demoMode, error) {
 	if _, _, err := dm.hist.SaveBytes(dm.path, raw, history.ByStart, "opened"); err != nil {
 		return nil, err
 	}
-	dm.conn = demo.New()
+	dm.conn = catalog.Demo()
 	return dm, nil
 }
 

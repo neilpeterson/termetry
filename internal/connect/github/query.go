@@ -2,7 +2,6 @@ package github
 
 import (
 	"context"
-	"encoding/json"
 	"fmt"
 	"net/url"
 	"strconv"
@@ -278,14 +277,6 @@ func (r run) item() Item {
 }
 
 // ---------- frames ----------
-
-// Frames is what a github query (its fields) returns for items read in w:
-// a table of the items, or with count, a series-long frame of counts per
-// bucket. The demo connection builds its answers with it.
-func Frames(fields json.RawMessage, items []Item, w data.Window, now time.Time) []frame.Frame {
-	v, _ := decode(fields)
-	return frames(v, items, w, now, 0)
-}
 
 func frames(v query, items []Item, w data.Window, now time.Time, capped int) []frame.Frame {
 	var f frame.Frame
