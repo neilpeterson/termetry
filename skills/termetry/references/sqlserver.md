@@ -45,7 +45,7 @@ Both are required. Ask the user for them; never invent them.
 
 ## Queries
 
-- `kind: sql`; `sql:` is **one** `SELECT` or `WITH … SELECT`. Nothing else runs: a second statement, `INSERT`/`UPDATE`/`DELETE`/`MERGE`, DDL, `EXEC`, `SELECT … INTO`, `DECLARE`, `SET`, `OPENROWSET` and the like are refused before they're sent (`only a single SELECT runs: …`). Write a column named like one of those words as `[Update]`.
+- `kind: sql`; `sql:` is **one** `SELECT` or `WITH … SELECT`. Nothing else runs: a second statement, `INSERT`/`UPDATE`/`DELETE`/`MERGE`, DDL, `EXEC`, `SELECT … INTO`, `DECLARE`, `SET`, `RECEIVE`, `SEND`, `OPENROWSET` and the like are refused before they're sent (`only a single SELECT runs: …`). Write a column named like one of those words as `[Update]` or `[Send]`.
 - The range is passed as parameters: `@_start`, `@_end` (UTC `datetime2`, end excluded) and `@_grain` (whole seconds). Don't declare them. Filter on `@_start`/`@_end` so the query reads only the range.
 - **A time series** (for `line`, `bar`, `stat`, `pie`, `heatmap`) uses `@_grain`: bin with `DATE_BUCKET(second, @_grain, <time column>) AS time`, return numbers for the values and text columns to split by, and `GROUP BY` the bucket and the splits. At most 10000 rows.
 - **A table** is any query without `@_grain`. At most 200 rows: use `TOP`, `WHERE` and `ORDER BY`.

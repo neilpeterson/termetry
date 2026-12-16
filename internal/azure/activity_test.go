@@ -48,7 +48,7 @@ func TestActivityEvents(t *testing.T) {
 	if r.Method != http.MethodGet || r.URL.Path != "/subscriptions/s/providers/Microsoft.Insights/eventtypes/management/values" {
 		t.Errorf("request: %s %s", r.Method, r.URL.Path)
 	}
-	if got := r.URL.Query().Get("$filter"); got != ActivityFilter(q) {
+	if got := r.URL.Query().Get("$filter"); got != activityFilter(q) {
 		t.Errorf("$filter %q", got)
 	}
 	if e := evs[0]; e.Operation != "Create or Update Web App" || e.OperationName != "Microsoft.Web/sites/write" || e.Status != "Succeeded" ||
@@ -68,5 +68,15 @@ func TestActivityEvents(t *testing.T) {
 	a, _ = newActivity(staticCred{}, tr)
 	if evs, trunc, _ = a.Events(context.Background(), q); len(evs) != 6 || trunc {
 		t.Errorf("Max 6 of 6: %d events, truncated %v", len(evs), trunc)
+	}
+}
+
+// TestActivityFilter: the time range and a quoted resource group.
+func TestActivityFilter(t *testing.T) {
+	t0 := time.Date(2026, 12, 15, 10, 0, 0, 0, time.UTC)
+	got := activityFilter(ActivityQuery{Start: t0, End: t0.Add(time.Hour), ResourceGroup: "o'neil"})
+	want := "eventTimestamp ge '2026-12-15T10:00:00Z' and eventTimestamp le '2026-12-15T11:00:00Z' and resourceGroupName eq 'o''neil'"
+	if got != want {
+		t.Errorf("filter:\n got %s\nwant %s", got, want)
 	}
 }

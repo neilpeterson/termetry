@@ -5,8 +5,6 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/url"
-	"slices"
-	"sort"
 	"strconv"
 	"strings"
 	"time"
@@ -302,11 +300,9 @@ func frames(v query, items []Item, w data.Window, now time.Time, capped int) []f
 }
 
 // column is one table column: its name, type and how to read it.
-type column struct {
-	name string
-	typ  frame.FieldType
-	get  func(Item) any
-}
+type column = connect.Column[Item]
+
+var col = connect.Col[Item]
 
 func str(s string) any {
 	if s == "" {
@@ -325,38 +321,38 @@ func when(t time.Time) any {
 func list(ss []string) any { return str(strings.Join(ss, ", ")) }
 
 var (
-	colNumber    = column{"number", frame.Number, func(i Item) any { return float64(i.Number) }}
-	colTitle     = column{"title", frame.String, func(i Item) any { return str(i.Title) }}
-	colState     = column{"state", frame.String, func(i Item) any { return str(i.State) }}
-	colAuthor    = column{"author", frame.String, func(i Item) any { return str(i.Author) }}
-	colLabels    = column{"labels", frame.String, func(i Item) any { return list(i.Labels) }}
-	colAssignees = column{"assignees", frame.String, func(i Item) any { return list(i.Assignees) }}
-	colComments  = column{"comments", frame.Number, func(i Item) any { return float64(i.Comments) }}
-	colCreated   = column{"createdAt", frame.Time, func(i Item) any { return when(i.Created) }}
-	colUpdated   = column{"updatedAt", frame.Time, func(i Item) any { return when(i.Updated) }}
-	colClosed    = column{"closedAt", frame.Time, func(i Item) any { return when(i.Closed) }}
-	colURL       = column{"url", frame.String, func(i Item) any { return str(i.URL) }}
+	colNumber    = col("number", frame.Number, func(i Item) any { return float64(i.Number) })
+	colTitle     = col("title", frame.String, func(i Item) any { return str(i.Title) })
+	colState     = col("state", frame.String, func(i Item) any { return str(i.State) })
+	colAuthor    = col("author", frame.String, func(i Item) any { return str(i.Author) })
+	colLabels    = col("labels", frame.String, func(i Item) any { return list(i.Labels) })
+	colAssignees = col("assignees", frame.String, func(i Item) any { return list(i.Assignees) })
+	colComments  = col("comments", frame.Number, func(i Item) any { return float64(i.Comments) })
+	colCreated   = col("createdAt", frame.Time, func(i Item) any { return when(i.Created) })
+	colUpdated   = col("updatedAt", frame.Time, func(i Item) any { return when(i.Updated) })
+	colClosed    = col("closedAt", frame.Time, func(i Item) any { return when(i.Closed) })
+	colURL       = col("url", frame.String, func(i Item) any { return str(i.URL) })
 )
 
 // columns are each kind's table columns, in order.
 var columns = map[string][]column{
 	"issues": {colNumber, colTitle, colState, colAuthor, colLabels, colAssignees, colComments, colCreated, colUpdated, colClosed, colURL},
 	"prs": {colNumber, colTitle, colState,
-		{"draft", frame.Bool, func(i Item) any { return i.Draft }},
+		col("draft", frame.Bool, func(i Item) any { return i.Draft }),
 		colAuthor, colLabels, colAssignees, colComments, colCreated, colUpdated, colClosed,
-		{"mergedAt", frame.Time, func(i Item) any { return when(i.Merged) }},
+		col("mergedAt", frame.Time, func(i Item) any { return when(i.Merged) }),
 		colURL},
 	"runs": {colNumber,
-		{"workflow", frame.String, func(i Item) any { return str(i.Workflow) }},
+		col("workflow", frame.String, func(i Item) any { return str(i.Workflow) }),
 		colTitle,
-		{"branch", frame.String, func(i Item) any { return str(i.Branch) }},
-		{"event", frame.String, func(i Item) any { return str(i.Event) }},
-		{"status", frame.String, func(i Item) any { return str(i.Status) }},
-		{"conclusion", frame.String, func(i Item) any { return str(i.Conclusion) }},
+		col("branch", frame.String, func(i Item) any { return str(i.Branch) }),
+		col("event", frame.String, func(i Item) any { return str(i.Event) }),
+		col("status", frame.String, func(i Item) any { return str(i.Status) }),
+		col("conclusion", frame.String, func(i Item) any { return str(i.Conclusion) }),
 		colAuthor, colCreated,
-		{"startedAt", frame.Time, func(i Item) any { return when(i.Started) }},
+		col("startedAt", frame.Time, func(i Item) any { return when(i.Started) }),
 		colUpdated,
-		{"duration", frame.Number, duration},
+		col("duration", frame.Number, duration),
 		colURL},
 }
 
@@ -369,11 +365,10 @@ var defaultColumns = map[string][]string{
 
 // Columns are every table column a kind has, in order.
 func Columns(kind string) []string {
-	var out []string
-	for _, c := range columns[kind] {
-		out = append(out, c.name)
+	if columns[kind] == nil {
+		return nil
 	}
-	return out
+	return connect.ColumnNames(columns[kind])
 }
 
 // duration is a completed run's time from start to its last update, in
@@ -391,24 +386,11 @@ func tableFrame(kind string, names []string, items []Item) frame.Frame {
 	if len(names) == 0 {
 		names = defaultColumns[kind]
 	}
-	f := frame.Frame{Meta: frame.Meta{Type: frame.Table}}
-	seen := map[string]bool{}
-	for _, name := range names {
-		i := slices.IndexFunc(columns[kind], func(c column) bool { return c.name == name })
-		if i < 0 || seen[name] {
-			continue // unknown or repeated: CheckQuery says so
+	f := connect.Table(columns[kind], names, items)
+	for i := range f.Fields {
+		if f.Fields[i].Name == "duration" {
+			f.Fields[i].Config.Unit = "seconds"
 		}
-		seen[name] = true
-		c := columns[kind][i]
-		vals := make([]any, len(items))
-		for r, it := range items {
-			vals[r] = c.get(it)
-		}
-		fl := frame.Field{Name: c.name, Type: c.typ, Values: vals}
-		if c.name == "duration" {
-			fl.Config.Unit = "seconds"
-		}
-		f.Fields = append(f.Fields, fl)
 	}
 	return f
 }
@@ -460,51 +442,11 @@ func splitValues(split string, it Item) []string {
 
 // countFrame counts items per bucket of the window's grain by their
 // counted time, split when asked: a series-long frame of time, the split
-// and count.
+// and count. Split values keep their case (GitHub's are exact).
 func countFrame(v query, items []Item, w data.Window) frame.Frame {
-	g := w.Grain
-	if g <= 0 {
-		g = time.Minute
-	}
-	type key struct {
-		t     time.Time
-		split string
-	}
-	n := map[key]float64{}
-	for _, it := range items {
-		t := counted(v.Count, it)
-		if t.IsZero() || t.Before(w.Start) || !t.Before(w.End) {
-			continue
-		}
-		b := t.Truncate(g)
-		if v.Split == "" {
-			n[key{t: b}]++
-			continue
-		}
-		for _, s := range splitValues(v.Split, it) {
-			n[key{b, s}]++
-		}
-	}
-	ks := make([]key, 0, len(n))
-	for k := range n {
-		ks = append(ks, k)
-	}
-	sort.Slice(ks, func(a, b int) bool {
-		if !ks[a].t.Equal(ks[b].t) {
-			return ks[a].t.Before(ks[b].t)
-		}
-		return ks[a].split < ks[b].split
-	})
-	times, splitCol, vals := make([]any, len(ks)), make([]any, len(ks)), make([]any, len(ks))
-	for i, k := range ks {
-		times[i], splitCol[i], vals[i] = k.t, k.split, n[k]
-	}
-	f := frame.Frame{Meta: frame.Meta{Type: frame.SeriesLong, Grain: g}}
-	f.Fields = append(f.Fields, frame.Field{Name: "time", Type: frame.Time, Values: times})
-	if v.Split != "" {
-		f.Fields = append(f.Fields, frame.Field{Name: v.Split, Type: frame.String, Values: splitCol})
-	}
-	f.Fields = append(f.Fields, frame.Field{Name: "count", Type: frame.Number, Values: vals,
-		Config: frame.FieldConfig{Unit: "count", Aggregation: "count"}})
-	return f
+	return connect.Count[Item]{
+		At:     func(it Item) time.Time { return counted(v.Count, it) },
+		Split:  v.Split,
+		Values: func(it Item) []string { return splitValues(v.Split, it) },
+	}.Frame(items, w)
 }
