@@ -191,6 +191,44 @@ func (m *Model) pickerPlace() string {
 	return config.FolderNames()
 }
 
+// rect is where the picker's panel goes in view.
+func (p *pickerState) rect(view render.Rect) render.Rect {
+	w := min(view.W-4, 72)
+	h := min(view.H-2, max(len(p.pickerRows(p.all)), 3)+7)
+	return render.Rect{X: view.X + (view.W-w)/2, Y: view.Y + 1, W: w, H: max(8, h)}
+}
+
+// pickerListRows is how many list rows the panel r shows: all but the
+// filter, the blank row under it, the blank or error row and the borders.
+func pickerListRows(r render.Rect) int { return r.H - 6 }
+
+// fit scrolls the list so the cursor's row, and the heading right above
+// it, are in the panel it gets in view (#360).
+func (p *pickerState) fit(view render.Rect) {
+	list := p.shown()
+	if len(p.all) == 0 || len(list) == 0 {
+		return
+	}
+	rows := pickerListRows(p.rect(view))
+	lines := p.pickerRows(list)
+	for i, l := range lines {
+		if l.idx != p.idx {
+			continue
+		}
+		first := i // the cursor's row, and the heading right above it
+		if i > 0 && lines[i-1].heading != "" {
+			first--
+		}
+		if first < p.top {
+			p.top = first
+		}
+		if i >= p.top+rows {
+			p.top = i - rows + 1
+		}
+	}
+	p.top = max(0, min(p.top, len(lines)-rows))
+}
+
 // drawPicker renders the picker as a centered panel.
 func (m *Model) drawPicker(c *render.Canvas, view render.Rect) render.Rect {
 	p := &m.picker
@@ -198,9 +236,7 @@ func (m *Model) drawPicker(c *render.Canvas, view render.Rect) render.Rect {
 		return render.Rect{}
 	}
 	list := p.shown()
-	w := min(view.W-4, 72)
-	h := min(view.H-2, max(len(p.pickerRows(p.all)), 3)+7)
-	r := render.Rect{X: view.X + (view.W-w)/2, Y: view.Y + 1, W: w, H: max(8, h)}
+	r := p.rect(view)
 	c.Fill(r, c.UI.TipBg)
 	for y := r.Y; y < r.Y+r.H; y++ {
 		for x := r.X; x < r.X+r.W; x++ {
@@ -220,7 +256,7 @@ func (m *Model) drawPicker(c *render.Canvas, view render.Rect) render.Rect {
 	x = c.Text(x, r.Y+2, render.Clip(p.q, r.W-6), render.Text, false)
 	c.Set(x, r.Y+2, '▏', render.Accent, false)
 
-	rows := r.H - 6 // filter, blank, list..., blank/error, footer
+	rows := pickerListRows(r)
 	top := r.Y + 4
 	switch {
 	case len(p.all) == 0:
@@ -231,22 +267,6 @@ func (m *Model) drawPicker(c *render.Canvas, view render.Rect) render.Rect {
 		return r
 	}
 	lines := p.pickerRows(list)
-	for i, l := range lines {
-		if l.idx != p.idx {
-			continue
-		}
-		first := i // the cursor's row, and the heading right above it
-		if i > 0 && lines[i-1].heading != "" {
-			first--
-		}
-		if first < p.top {
-			p.top = first
-		}
-		if i >= p.top+rows {
-			p.top = i - rows + 1
-		}
-	}
-	p.top = max(0, min(p.top, len(lines)-rows))
 	for i := p.top; i < len(lines) && i < p.top+rows; i++ {
 		l, y := lines[i], top+i-p.top
 		if l.idx < 0 {

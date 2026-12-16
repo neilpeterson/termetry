@@ -9,7 +9,7 @@ Status: **draft**, written before the rebuild. Change it when a boundary turns o
 - **One module** at the repo root: `github.com/neilpeterson/termetry`, Go 1.27.
 - **Dependencies point one way** (see the diagram). Rendering knows nothing about Azure; data knows nothing about drawing; only `app` sees everything.
 - **Every request goes through the read-only guard.** No package builds an Azure client outside `internal/azure`, and an HTTP connector builds its client only on its own allowlist (`guard.List.Transport`); `connecttest.Guard` checks it.
-- **The UI never blocks.** Fetches and rasterizing run in goroutines and come back to Bubble Tea as messages. `View` only draws from state.
+- **The UI never blocks.** Fetches and rasterizing run in goroutines and come back to Bubble Tea as messages. `View` only draws from state (see App below).
 - **The core knows nothing about Azure** (#44). Frames, connections, widgets, data, rendering, layout, the app, config, history and themes never import `internal/azure`; only the Azure connector (`internal/connect/azure`) and `cmd/termetry` wiring do. A test checks the import graph. This is the path to the long-term product, Grafana in the terminal for any source (spec, Direction); new core code must not add Azure assumptions.
 - **Each task owns folders.** Two tasks never edit the same file; shared types live in packages owned by the foundation task and change only through a small, reviewed edit.
 
@@ -188,6 +188,12 @@ Charts draw as `pixels` when the terminal supports Kitty graphics, else as text 
 See Widgets and data connections below for `Widget`, `Type` and the capability interfaces. `DrawContext` carries what the app knows and a widget needs to draw: the window (and the parent window for an instant zoom preview), theme, the pixels compositor, selection, hover and drag, plus `Desc` (what the pane's connection says about each query: a short name for the title, a caption, where data comes from, what to say when it's empty), `Placeholder` (a `<placeholder>` left in the pane's queries) and `Rejected` (why the widget can't show its data). `widgets.Waiting` draws those states the same way in every widget.
 
 New pane types (stat, bar, heatmap…) are new packages under `internal/widgets/` that declare a `widgets.Type`, plus one line in `internal/catalog`; nothing else changes.
+
+### App (`internal/app`)
+
+One Bubble Tea `Model`: `Update` handles messages, `View` draws the frame.
+
+**`View` changes no state the keys act on (decided, #360).** `Update` runs `fit` after every message: it clamps the pane selection, the dashboard's scroll (and `maxScroll`), the `?` panel's scroll, the picker's list and the editor's text scroll to the bounds the next frame will have. A resize, new or fewer panes, an opened panel or a moved cursor can each move those bounds, so it runs after every message rather than on a list of them. `fit` computes the bounds with the same functions `View` draws with (`layout`, `helpShown`, the picker's `rect`, `editorAreas`), so there is one computation, not two. The one exception: `View` records what it drew for the next mouse event and the compositor (hit-test geometry such as `frame`, the header's range tabs and the panels' rects, the last canvas, whether the help went up as an image), memoizes card layouts and queues images. Panes' own scroll (table, text and bar widgets) is still clamped in their `Draw`, from the size they're drawn at.
 
 ### History (`internal/history`)
 
