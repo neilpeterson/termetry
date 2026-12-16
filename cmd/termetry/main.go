@@ -368,15 +368,19 @@ func validate(name string, stdout, stderr io.Writer) int {
 	}
 	st := styleFor(stdout)
 	params, ph := config.ToChoose(d)
+	base := oneLine(filepath.Base(path))
 	if len(ph) > 0 {
-		fmt.Fprintf(stdout, "%s%s: valid; %s\n", st.mark("warn"), st.bold(filepath.Base(path)), st.dim("fill in the <placeholders> for: "+strings.Join(ph, ", ")))
+		for i := range ph {
+			ph[i] = oneLine(ph[i]) // titles come from the file (#391)
+		}
+		fmt.Fprintf(stdout, "%s%s: valid; %s\n", st.mark("warn"), st.bold(base), st.dim("fill in the <placeholders> for: "+strings.Join(ph, ", ")))
 		return 0
 	}
 	note := fmt.Sprintf("(%d panes)", len(d.Panes))
 	if len(params) > 0 { // a parameter still to choose or list: not the file's to fill in (#241)
 		note = fmt.Sprintf("(%d panes; choose %s when it runs, or pass -param)", len(d.Panes), strings.Join(params, ", "))
 	}
-	fmt.Fprintf(stdout, "%s%s: valid %s\n", st.mark("ok"), st.bold(filepath.Base(path)), st.dim(note))
+	fmt.Fprintf(stdout, "%s%s: valid %s\n", st.mark("ok"), st.bold(base), st.dim(note))
 	return 0
 }
 
@@ -469,7 +473,7 @@ func newDashboard(name string, s examples.Named, note string, stdout, stderr io.
 	if note == "" {
 		note = "its panes show sample data until you point them at yours; open it with"
 	}
-	fmt.Fprintf(stdout, "%swrote %s: %s %s\n", st.mark("ok"), st.bold(path), st.dim(note), "termetry "+base)
+	fmt.Fprintf(stdout, "%swrote %s: %s %s\n", st.mark("ok"), st.bold(oneLine(path)), st.dim(note), "termetry "+base)
 	return path, 0
 }
 
@@ -695,4 +699,11 @@ func runProgram(prog *tea.Program, comp *pixels.Compositor, stderr io.Writer) in
 		return 1
 	}
 	return 0
+}
+
+// oneLine is text from a dashboard file (a title, a file name) made safe to
+// print on one line of the terminal: no control characters, no line breaks
+// (#391).
+func oneLine(s string) string {
+	return strings.ReplaceAll(render.Safe(s), "\n", " ")
 }
