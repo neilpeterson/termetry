@@ -46,6 +46,8 @@ A connector that keeps files of its own in the cache folder (azure: `regions.jso
 
 Series frames: times are bucket starts in UTC. A missing bucket may be absent or `nil`; termetry fills it (0 for sums and counts, the last value carried forward otherwise).
 
+A source that answers with records (issues, runs, Activity Log operations) rather than numbers builds its frames with `connect.Table` (a table of chosen columns) and `connect.Count` (records per bucket of the grain, with an optional split), as the github and azure `activity-log` kinds do.
+
 ## No data and errors
 
 - **No data** is a frame of the right kind with no rows. The pane says `no data for this range`.
