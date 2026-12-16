@@ -15,7 +15,6 @@ import (
 	"github.com/neilpeterson/termetry/internal/app"
 	"github.com/neilpeterson/termetry/internal/catalog"
 	"github.com/neilpeterson/termetry/internal/config"
-	"github.com/neilpeterson/termetry/internal/connect/demo"
 	"github.com/neilpeterson/termetry/internal/data"
 	"github.com/neilpeterson/termetry/internal/history"
 	"github.com/neilpeterson/termetry/internal/picture"
@@ -180,7 +179,7 @@ func draw(d *config.Dashboard, cols, rows int) (*picture.Screen, error) {
 // what draws its screen at a size, which can differ: loading is the slow part.
 func open(d *config.Dashboard, rng string, cols, rows int) func(cols, rows int) (*picture.Screen, error) {
 	now := func() time.Time { return shotNow }
-	conn := demo.New()
+	conn := catalog.Demo()
 	conn.Now = now
 	px := pixels.New(true, picture.CellW*2, picture.CellH*2) // no Send: charts draw inline
 	px.Resend = true                                         // every frame, since it may be drawn again

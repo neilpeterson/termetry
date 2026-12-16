@@ -6,13 +6,27 @@ import (
 	"slices"
 	"time"
 
+	"github.com/neilpeterson/termetry/internal/connect"
 	"github.com/neilpeterson/termetry/internal/connect/noise"
 	"github.com/neilpeterson/termetry/internal/data"
+	"github.com/neilpeterson/termetry/internal/frame"
 )
 
-// IsKind reports whether kind is a github query kind (the demo connection
-// answers those with DemoItems).
-func IsKind(kind string) bool { return slices.Contains(Kinds, kind) }
+var _ connect.Demoer = (*Connector)(nil)
+
+// Demo answers an issues, prs or runs query with made-up items through the
+// connection's own frame code, so demo frames have the real columns (#358).
+func (*Connector) Demo(q connect.Query, w data.Window, s connect.DemoState) ([]frame.Frame, error) {
+	v, _ := decode(q.Fields)
+	return frames(v, demoItems(q.Fields, w), w, s.Now, 0), nil
+}
+
+// DemoDescribe describes a query as a connection would, named for the
+// query's own repo.
+func (*Connector) DemoDescribe(q connect.Query) connect.Description {
+	v, _ := decode(q.Fields)
+	return describe(v.Kind, "", q.Fields)
+}
 
 var (
 	demoTitles = []string{
@@ -37,11 +51,11 @@ func demoHash(parts ...any) uint64 {
 	return noise.Seed(s...)
 }
 
-// DemoItems are made-up items for a github query in w, for termetry demo:
+// demoItems are made-up items for a github query in w, for termetry demo:
 // a function of the query and the window only, never of the clock. Issue
 // and PR tables get a dozen items before the window's end; runs and counts
 // get items spread over the window's buckets.
-func DemoItems(fields json.RawMessage, w data.Window) []Item {
+func demoItems(fields json.RawMessage, w data.Window) []Item {
 	v, _ := decode(fields)
 	seed := demoHash(v.Kind, v.Repo, v.Count, v.Split, v.Workflow)
 	if v.Count == "" && v.Kind != "runs" {
