@@ -229,3 +229,31 @@ func TestJudgeLint(t *testing.T) {
 		}
 	}
 }
+
+// TestCappedOf: a cap on the records a source makes rows from (events,
+// items) is named as such, not as rows the pane doesn't have (#379).
+func TestCappedOf(t *testing.T) {
+	d, err := config.Parse([]byte(`name: events
+panes:
+  - title: operations
+    type: table
+    query: {kind: logs, resource: `+res+`, kql: Events}
+`), catalog.Catalog{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	conn := &connect.Fake{Fn: func(connect.Query, data.Window) ([]frame.Frame, error) {
+		fs := table(69, 200)
+		fs[0].Meta.CappedOf = "events"
+		return fs, nil
+	}}
+	r := check.Run(context.Background(), d, check.Options{
+		File: "events.yaml", Window: data.PresetWindow("1h", time.Date(2026, 12, 9, 12, 0, 0, 0, time.UTC)),
+		Connections: map[string]connect.Connection{"azure": conn},
+	})
+	p := r.Panes[0]
+	want := "stopped at 200 events (the query's limit): the pane leaves out the rest"
+	if p.Status != check.Warn || len(p.Problems) != 1 || p.Problems[0] != want || p.Queries[0].CappedOf != "events" {
+		t.Errorf("got %s %q (capped of %q), want warn %q", p.Status, p.Problems, p.Queries[0].CappedOf, want)
+	}
+}

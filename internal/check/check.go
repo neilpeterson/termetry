@@ -88,7 +88,8 @@ type Query struct {
 	Series     int           `json:"series"`
 	First      *time.Time    `json:"first,omitempty"` // the time span its rows cover
 	Last       *time.Time    `json:"last,omitempty"`
-	Capped     int           `json:"capped,omitempty"` // the row cap it hit
+	Capped     int           `json:"capped,omitempty"`    // the cap it hit
+	CappedOf   string        `json:"capped_of,omitempty"` // what the cap counts, when not rows ("events")
 	Error      string        `json:"error,omitempty"`
 	Took       time.Duration `json:"-"` // Ms is what -json reports (#266)
 	Ms         int64         `json:"took_ms"`
@@ -207,7 +208,7 @@ func Judge(p Pane, k widgets.Type, fields *config.Fields, results [][]frame.Fram
 		}
 		all = append(all, results[j]...)
 		if q.Capped > 0 {
-			p.problem(Warn, fmt.Sprintf("hit the %d-row cap: the pane shows only the first %d rows", q.Capped, q.Capped))
+			p.problem(Warn, capWarning(q))
 		}
 	}
 	p.Ms = p.Took.Milliseconds()
@@ -295,7 +296,9 @@ func Describe(q Query, fs []frame.Frame, err error, took time.Duration) Query {
 	}
 	for _, f := range fs {
 		q.Rows += f.Len()
-		q.Capped = max(q.Capped, f.Meta.Capped)
+		if f.Meta.Capped > q.Capped {
+			q.Capped, q.CappedOf = f.Meta.Capped, f.Meta.CappedOf
+		}
 		for _, fl := range f.Fields {
 			if fl.Type == frame.Number {
 				q.Series++
@@ -355,4 +358,13 @@ func (c *opener) get(name string) connect.Connection {
 	conn := connect.Open(c.d, c.o.Connectors, name)
 	c.open[name] = conn
 	return conn
+}
+
+// capWarning says what a query's cap left out: rows, or the records the
+// source makes rows from (events, items), which it names (#379).
+func capWarning(q Query) string {
+	if q.CappedOf == "" {
+		return fmt.Sprintf("hit the %d-row cap: the pane shows only the first %d rows", q.Capped, q.Capped)
+	}
+	return fmt.Sprintf("stopped at %d %s (the query's limit): the pane leaves out the rest", q.Capped, q.CappedOf)
 }

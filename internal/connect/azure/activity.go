@@ -301,6 +301,9 @@ func activityFrames(v query, events []az.Event, w data.Window, now time.Time, ca
 	}
 	f.Name = "activity-log"
 	f.Meta.Fetched, f.Meta.Capped, f.Meta.From = now, capped, from
+	if capped > 0 {
+		f.Meta.CappedOf = "events"
+	}
 	return []frame.Frame{f}
 }
 
