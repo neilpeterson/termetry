@@ -6,6 +6,7 @@ import (
 	"bytes"
 	"errors"
 	"fmt"
+	"io"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -316,9 +317,15 @@ func Parse(data []byte, cat Catalog) (*Dashboard, error) {
 // parse is Parse; a nil cat skips the type, option and query checks, which
 // only config's own tests do.
 func parse(data []byte, cat Catalog) (*Dashboard, error) {
+	if len(data) > MaxFileSize {
+		return nil, errTooBig(int64(len(data)))
+	}
 	var root yaml.Node
 	if err := yaml.Unmarshal(data, &root); err != nil {
 		return nil, fmt.Errorf("%s", strings.TrimPrefix(err.Error(), "yaml: "))
+	}
+	if err := checkExpansion(&root); err != nil {
+		return nil, err
 	}
 	top := &root
 	if root.Kind == yaml.DocumentNode && len(root.Content) > 0 {
@@ -368,7 +375,7 @@ func IsOld(data []byte) bool {
 // Load reads a dashboard file and validates it against cat, as Parse does.
 func Load(path string, cat Catalog) (*Dashboard, error) {
 	mustCatalog(cat, "Load")
-	data, err := os.ReadFile(path)
+	data, err := ReadFile(path)
 	if err != nil {
 		return nil, err
 	}
@@ -877,4 +884,72 @@ func cacheDir(name string) string {
 		d = filepath.Join(home, ".cache")
 	}
 	return filepath.Join(d, name)
+}
+
+// MaxFileSize is the largest dashboard file termetry reads (#392): far
+// beyond any real dashboard, and small enough that a file can't exhaust
+// memory being read.
+const MaxFileSize = 1 << 20
+
+// maxValues is the most YAML values a dashboard may expand to, counting
+// each alias as a copy of what it names (#392). Values are decoded one at a
+// time, so the YAML library's own alias limit doesn't cover the whole file.
+const maxValues = 100_000
+
+func errTooBig(n int64) error {
+	return fmt.Errorf("the file is %.1f MiB: a dashboard can be at most %d MiB", float64(n)/(1<<20), MaxFileSize>>20)
+}
+
+// ReadFile reads a dashboard file, refusing one over MaxFileSize before
+// reading it all.
+func ReadFile(path string) ([]byte, error) {
+	f, err := os.Open(path)
+	if err != nil {
+		return nil, err
+	}
+	defer f.Close()
+	data, err := io.ReadAll(io.LimitReader(f, MaxFileSize+1))
+	if err != nil {
+		return nil, err
+	}
+	if len(data) > MaxFileSize {
+		size := int64(len(data))
+		if fi, err := f.Stat(); err == nil {
+			size = fi.Size()
+		}
+		return nil, errTooBig(size)
+	}
+	return data, nil
+}
+
+// checkExpansion refuses a document that expands, aliases included, to
+// more than maxValues values.
+func checkExpansion(root *yaml.Node) error {
+	memo := map[*yaml.Node]int{}
+	var count func(n *yaml.Node, depth int) int
+	count = func(n *yaml.Node, depth int) int {
+		if n == nil || depth > 1000 {
+			return maxValues + 1 // nested past reason (or a loop)
+		}
+		if n.Kind == yaml.AliasNode {
+			n = n.Alias
+		}
+		if c, ok := memo[n]; ok {
+			return c
+		}
+		c := 1
+		for _, k := range n.Content {
+			c += count(k, depth+1)
+			if c > maxValues {
+				c = maxValues + 1
+				break
+			}
+		}
+		memo[n] = c
+		return c
+	}
+	if count(root, 0) > maxValues {
+		return fmt.Errorf("the file expands to more than %d values (anchors and aliases counted as copies)", maxValues)
+	}
+	return nil
 }

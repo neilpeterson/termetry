@@ -172,7 +172,7 @@ func listIn(dirs []string) []Entry {
 			if err != nil || seen[abs] {
 				continue
 			}
-			data, err := os.ReadFile(abs)
+			data, err := ReadFile(abs)
 			if err != nil || !bytes.Contains(data, []byte("panes:")) {
 				continue
 			}

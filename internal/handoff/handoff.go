@@ -10,7 +10,9 @@ import (
 	"fmt"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"strings"
+	"unicode"
 )
 
 // Agent is a coding agent termetry knows how to start.
@@ -139,6 +141,9 @@ func Open(r Request) (Result, error) {
 	if err != nil {
 		return Result{}, err
 	}
+	if strings.ContainsFunc(path, unicode.IsControl) { // #392: it goes into the agent's prompt and a command line
+		return Result{}, fmt.Errorf("the dashboard's path has a control character: rename it to open %s", r.Agent.Display)
+	}
 	r.Path = path
 	skill, has, err := EnsureSkill(r.Agent, filepath.Dir(path), r.Version, r.Install)
 	if err != nil {
@@ -147,11 +152,7 @@ func Open(r Request) (Result, error) {
 	r.hasSkill = has
 	argv := r.Agent.argv(Prompt(r))
 	if r.Rex == nil {
-		q := make([]string, len(argv))
-		for i, s := range argv {
-			q[i] = shellQuote(s)
-		}
-		cmd := "cd " + shellQuote(filepath.Dir(path)) + " && " + strings.Join(q, " ")
+		cmd := command(runtime.GOOS, filepath.Dir(path), argv)
 		return Result{Note: join(skill, "not in Rex: start "+r.Agent.Display+" in another terminal"), Command: cmd}, nil
 	}
 	block, err := r.Rex.Split(filepath.Dir(path), "termetry · "+r.Agent.Display, split, argv)
@@ -182,4 +183,24 @@ func join(a, b string) string {
 // shellQuote quotes s for a POSIX shell.
 func shellQuote(s string) string {
 	return "'" + strings.ReplaceAll(s, "'", `'\''`) + "'"
+}
+
+// command is the line that starts argv in dir, for the shell a user pastes
+// it into (#392): a POSIX shell, or on Windows PowerShell (Windows
+// Terminal's default), whose single quotes take everything literally but a
+// doubled '.
+func command(goos, dir string, argv []string) string {
+	if goos == "windows" {
+		q := func(s string) string { return "'" + strings.ReplaceAll(s, "'", "''") + "'" }
+		parts := make([]string, len(argv))
+		for i, s := range argv {
+			parts[i] = q(s)
+		}
+		return "Set-Location -LiteralPath " + q(dir) + "; & " + strings.Join(parts, " ")
+	}
+	parts := make([]string, len(argv))
+	for i, s := range argv {
+		parts[i] = shellQuote(s)
+	}
+	return "cd " + shellQuote(dir) + " && " + strings.Join(parts, " ")
 }
