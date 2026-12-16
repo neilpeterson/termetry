@@ -17,7 +17,7 @@ type textEdit struct {
 	lines     [][]rune
 	row, col  int
 	top, left int         // the first line and column shown
-	rows      int         // lines shown at the last draw, for page keys
+	rows      int         // lines shown, for page keys (fit)
 	drawn     render.Rect // where it was drawn, for clicks
 }
 
@@ -230,10 +230,10 @@ func (t *textEdit) newline() {
 	t.col = indent
 }
 
-// Draw draws the text in r with line numbers, YAML keys and comments
-// tinted, and the cursor when focused.
-func (t *textEdit) Draw(c *render.Canvas, r render.Rect, accent render.RGB, focus bool) {
-	t.rows, t.drawn = r.H, r
+// fit scrolls so the cursor is in sight when the text is drawn in r
+// (#360).
+func (t *textEdit) fit(r render.Rect) {
+	t.rows = r.H
 	w := r.W - gutter - 1
 	if r.H <= 0 || w <= 0 {
 		return
@@ -249,6 +249,16 @@ func (t *textEdit) Draw(c *render.Canvas, r render.Rect, accent render.RGB, focu
 	}
 	if t.col >= t.left+w {
 		t.left = t.col - w + 1
+	}
+}
+
+// Draw draws the text in r with line numbers, YAML keys and comments
+// tinted, and the cursor when focused. fit has scrolled it for r.
+func (t *textEdit) Draw(c *render.Canvas, r render.Rect, accent render.RGB, focus bool) {
+	t.drawn = r
+	w := r.W - gutter - 1
+	if r.H <= 0 || w <= 0 {
+		return
 	}
 	block := blockLines(t.lines)
 	for y := 0; y < r.H; y++ {
