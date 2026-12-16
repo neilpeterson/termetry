@@ -164,7 +164,7 @@ func drawArt(c *render.Canvas, ctx widgets.DrawContext, area render.Rect, arts [
 			fmt.Fprint(h, *a.SparkFlat)
 		}
 	}
-	ui := render.CurrentUI() // taken now: the closure runs in the background (#266)
+	ui := c.UI
 	cols, rows := area.W, area.H
 	return ctx.Pixels.Image(c, ctx.ID, area, h.Sum64(), func(W, H int, s float64) image.Image {
 		buf := pixels.NewBuffer(W, H, ui.Bg)

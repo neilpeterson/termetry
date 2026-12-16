@@ -198,7 +198,7 @@ func (p *Pane) Draw(c *render.Canvas, r render.Rect, ctx widgets.DrawContext) {
 func drawLine(c *render.Canvas, x, y, w int, l line, t theme.Theme) {
 	end := x + w
 	for _, r := range l {
-		fg, bold := colors(r.role, t)
+		fg, bold := colors(r.role, t, c.UI)
 		x0 := x
 		for _, ch := range r.text {
 			if x >= end {
@@ -206,7 +206,7 @@ func drawLine(c *render.Canvas, x, y, w int, l line, t theme.Theme) {
 			}
 			c.Set(x, y, ch, fg, bold)
 			if r.role == code {
-				c.Paint(x, y, render.TipBg)
+				c.Paint(x, y, c.UI.TipBg)
 			}
 			x++
 		}
@@ -217,7 +217,7 @@ func drawLine(c *render.Canvas, x, y, w int, l line, t theme.Theme) {
 }
 
 // colors are a role's foreground and weight in theme t.
-func colors(r role, t theme.Theme) (render.RGB, bool) {
+func colors(r role, t theme.Theme, ui render.UI) (render.RGB, bool) {
 	switch r {
 	case h1:
 		return t.G[2], true
@@ -236,7 +236,7 @@ func colors(r role, t theme.Theme) (render.RGB, bool) {
 	case host, number:
 		return render.Dim, false
 	case rule:
-		return render.Border, false
+		return ui.Border, false
 	}
 	return render.Text, false
 }

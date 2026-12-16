@@ -73,8 +73,8 @@ It fetches every pane the way the open dashboard would, then draws it as the [`x
 |---|---|---|
 | `-o` | `<name>.png`, or `<name>-<pane>.png`, in this folder | The file to write. `.png` or `.svg` picks the format. A file there is replaced; a link isn't followed |
 | `-pane` | the whole dashboard | The title of the one pane to draw, full screen |
-| `-width` | `120` | The screen's width in columns |
-| `-height` | `40` | The screen's height in rows. Panes are laid out for it, and every pane is drawn |
+| `-width` | `120` | The screen's width in columns, at most 4096 |
+| `-height` | `40` | The screen's height in rows, at most 4096. Panes are laid out for it, and every pane is drawn |
 | `-demo` | off | Use the demo's simulated data. The name can be `cluster`, the [example](#the-example) |
 
 ```bash

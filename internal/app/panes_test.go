@@ -440,18 +440,18 @@ func TestFilledTilesSpread(t *testing.T) {
 		r := m.frame.screen[i]
 		y := r.Y + r.H/2
 		for x := r.X + 1; x < r.X+r.W-1; x++ {
-			if bg := m.canvas.At(x, y).BG; bg != render.Bg {
+			if bg := m.canvas.At(x, y).BG; bg != m.canvas.UI.Bg {
 				return bg
 			}
 		}
-		return render.Bg
+		return m.canvas.UI.Bg
 	}
 	for i, slot := range map[int]float64{0: 0, 1: 0.5, 3: 1} {
-		if want := render.Lerp(th.G.At(slot), render.Bg, 0.12); fill(i) != want {
+		if want := render.Lerp(th.G.At(slot), m.canvas.UI.Bg, 0.12); fill(i) != want {
 			t.Errorf("pane %d: fill %v, want %v (slot %v)", i, fill(i), want, slot)
 		}
 	}
-	if got := fill(2); got != render.Bg {
+	if got := fill(2); got != m.canvas.UI.Bg {
 		t.Errorf("color: value pane is filled: %v", got)
 	}
 
@@ -464,8 +464,8 @@ func TestFilledTilesSpread(t *testing.T) {
 	m.View()
 	ember, dusk := m.themeFor(0), m.themeFor(2)
 	for i, want := range []render.RGB{ember.G.At(0), ember.G.At(1), dusk.G.At(0), dusk.G.At(1)} {
-		if got := fill(i); got != render.Lerp(want, render.Bg, 0.12) {
-			t.Errorf("own theme, pane %d: fill %v, want %v", i, got, render.Lerp(want, render.Bg, 0.12))
+		if got := fill(i); got != render.Lerp(want, m.canvas.UI.Bg, 0.12) {
+			t.Errorf("own theme, pane %d: fill %v, want %v", i, got, render.Lerp(want, m.canvas.UI.Bg, 0.12))
 		}
 	}
 }

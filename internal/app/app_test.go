@@ -359,8 +359,8 @@ func TestRangesThemes(t *testing.T) {
 	if m.baseTheme().Name != "tide" || !strings.Contains(plain(m), "t theme: tide 2/5") {
 		t.Errorf("t: %s", m.baseTheme().Name)
 	}
-	if render.Bg != theme.ByName("tide").Bg {
-		t.Errorf("the theme sets the background: %v", render.Bg)
+	if m.canvas.UI.Bg != theme.ByName("tide").Bg {
+		t.Errorf("the theme sets the background: %v", m.canvas.UI.Bg)
 	}
 	key(m, "d") // disco mode was removed (#111)
 	if out := plain(m); strings.Contains(out, "DISCO") || m.baseTheme().Name != "tide" {

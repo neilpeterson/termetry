@@ -264,7 +264,7 @@ func (p *Pane) Draw(c *render.Canvas, r render.Rect, ctx widgets.DrawContext) {
 	gs, labels = gs[:shown], labels[:shown]
 	arcs := make([]arc, shown)
 	for i, g := range gs {
-		arcs[i] = p.arcOf(g, lay.cells[i], area, named, asp, ctx)
+		arcs[i] = p.arcOf(g, lay.cells[i], area, named, asp, ctx, c.UI)
 	}
 	vals := make([]center, shown)
 	for i, g := range gs {
@@ -275,7 +275,7 @@ func (p *Pane) Draw(c *render.Canvas, r render.Rect, ctx widgets.DrawContext) {
 		drawn = drawImage(c, ctx, area, asp, arcs, vals)
 	}
 	if !drawn {
-		render.Supersample(c, area, render.Bg, func(x, y float64) (render.RGB, float64) {
+		render.Supersample(c, area, c.UI.Bg, func(x, y float64) (render.RGB, float64) {
 			return paint(arcs, x, y*asp, 0.2)
 		})
 	}
@@ -368,7 +368,7 @@ type arc struct {
 }
 
 // arcOf places g's arc in its cell.
-func (p *Pane) arcOf(g Gauge, cell, area render.Rect, named bool, asp float64, ctx widgets.DrawContext) arc {
+func (p *Pane) arcOf(g Gauge, cell, area render.Rect, named bool, asp float64, ctx widgets.DrawContext, ui render.UI) arc {
 	rad := p.radius(cell, named, asp)
 	top := float64(cell.Y-area.Y) * 2 * asp
 	h := float64(cell.H) * 2 * asp
@@ -401,7 +401,7 @@ func (p *Pane) arcOf(g Gauge, cell, area render.Rect, named bool, asp float64, c
 		a.ro = a.bi - gap
 	}
 	a.ri = a.ro - ring
-	a.fill, a.track = fillColor(g, ctx), render.Border
+	a.fill, a.track = fillColor(g, ctx), ui.Border
 	a.band = func(t float64) render.RGB {
 		switch g.level(t) {
 		case widgets.Critical:
@@ -480,7 +480,7 @@ func drawImage(c *render.Canvas, ctx widgets.DrawContext, area render.Rect, asp 
 		}
 	}
 	cols, rows := float64(area.W), float64(area.H)*2*asp
-	ui := render.CurrentUI() // taken now: the closure runs in the background (#266)
+	ui := c.UI
 	return ctx.Pixels.Image(c, ctx.ID, area, h.Sum64(), func(W, H int, s float64) image.Image {
 		buf := pixels.NewBuffer(W, H, ui.Bg)
 		kx, ky := float64(W)/cols, float64(H)/rows

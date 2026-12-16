@@ -119,13 +119,13 @@ func (m *Model) drawHistory(c *render.Canvas, view render.Rect) render.Rect {
 	w := min(view.W-4, 84)
 	h := min(view.H-2, len(m.hist.vs)+5)
 	r := render.Rect{X: view.X + (view.W-w)/2, Y: view.Y + 1, W: w, H: max(6, h)}
-	c.Fill(r, render.TipBg)
+	c.Fill(r, c.UI.TipBg)
 	for y := r.Y; y < r.Y+r.H; y++ {
 		for x := r.X; x < r.X+r.W; x++ {
 			c.Set(x, y, ' ', render.Text, false)
 		}
 	}
-	c.Frame(r, render.Lerp(render.Border, m.baseTheme().G[1], 0.7))
+	c.Frame(r, render.Lerp(c.UI.Border, m.baseTheme().G[1], 0.7))
 	c.Text(r.X+2, r.Y, " history ", render.Title, true)
 	c.Text(r.X+2, r.Y+r.H-1, " ↑↓ pick · enter go back to it · esc close ", render.Dim, false)
 	if m.hist.err != nil {
@@ -143,7 +143,7 @@ func (m *Model) drawHistory(c *render.Canvas, view render.Rect) render.Rect {
 		v, y := m.hist.vs[i], r.Y+2+i-first
 		if i == m.hist.idx {
 			for x := r.X + 1; x < r.X+r.W-1; x++ {
-				c.Paint(x, y, render.Lerp(render.TipBg, m.baseTheme().G[1], 0.3))
+				c.Paint(x, y, render.Lerp(c.UI.TipBg, m.baseTheme().G[1], 0.3))
 			}
 		}
 		mark := "  "

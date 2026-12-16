@@ -673,7 +673,7 @@ func paintFill(c *render.Canvas, t render.Rect, col render.RGB) {
 	x0, x1 := t.X+1, t.X+t.W-1
 	for x := x0; x < x1; x++ {
 		f := float64(x-x0) / float64(max(1, x1-x0-1))
-		shade := render.Lerp(render.Lerp(col, render.Bg, 0.12), render.Lerp(col, render.Hex("#ffffff"), 0.12), f)
+		shade := render.Lerp(render.Lerp(col, c.UI.Bg, 0.12), render.Lerp(col, render.Hex("#ffffff"), 0.12), f)
 		for y := t.Y; y < t.Y+t.H; y++ {
 			c.Set(x, y, ' ', render.Text, false)
 			c.Paint(x, y, shade)

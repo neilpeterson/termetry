@@ -12,7 +12,7 @@ import (
 // and the image id is the pane's own legend id.
 func TestSwatches(t *testing.T) {
 	c := New(true, 8, 16)
-	cv := render.NewCanvas(40, 4)
+	cv := render.NewCanvas(40, 4, render.DefaultUI)
 	cv.Text(2, 1, "━━ cpu 2.4   ━━ mem 1.8", render.Text, false)
 	cv.Text(2, 3, "■", render.Text, false)
 	marks := []Swatch{
@@ -44,7 +44,7 @@ func TestSwatches(t *testing.T) {
 // its color and centered in its cells.
 func TestRasterSwatches(t *testing.T) {
 	marks := []Swatch{{X: 0, Y: 0, Shape: Stroke, Color: render.Accent}, {X: 3, Y: 0, Shape: Square, Color: render.Accent}}
-	img := RasterSwatches(marks, 4, 1, 32, 16, 1, render.CurrentUI())
+	img := RasterSwatches(marks, 4, 1, 32, 16, 1, render.DefaultUI)
 	extent := func(x0, x1 int) (w, h int) {
 		minX, maxX, minY, maxY := 99, -1, 99, -1
 		for y := 0; y < 16; y++ {

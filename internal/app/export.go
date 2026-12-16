@@ -261,21 +261,21 @@ func (m *Model) drawExport(c *render.Canvas, view render.Rect) render.Rect {
 	foot := " ↑↓ pick · enter go · esc close "
 	w := min(view.W-4, max(36, len([]rune(foot))+4, len([]rune(title))+4))
 	r := render.Rect{X: view.X + (view.W-w)/2, Y: view.Y + 1, W: w, H: len(exportItems) + 4}
-	c.Fill(r, render.TipBg)
+	c.Fill(r, c.UI.TipBg)
 	for y := r.Y; y < r.Y+r.H; y++ {
 		for x := r.X; x < r.X+r.W; x++ {
 			c.Set(x, y, ' ', render.Text, false)
 		}
 	}
 	accent := m.baseTheme().G[1]
-	c.Frame(r, render.Lerp(render.Border, accent, 0.7))
+	c.Frame(r, render.Lerp(c.UI.Border, accent, 0.7))
 	c.Text(r.X+2, r.Y, render.Clip(title, r.W-4), render.Title, true)
 	c.Text(r.X+2, r.Y+r.H-1, render.Clip(foot, r.W-4), render.Dim, false)
 	for i, it := range exportItems {
 		y := r.Y + 2 + i
 		if i == m.exp.idx {
 			for x := r.X + 1; x < r.X+r.W-1; x++ {
-				c.Paint(x, y, render.Lerp(render.TipBg, accent, 0.3))
+				c.Paint(x, y, render.Lerp(c.UI.TipBg, accent, 0.3))
 			}
 		}
 		x := c.Text(r.X+3, y, it.key, accent, true)

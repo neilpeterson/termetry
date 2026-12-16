@@ -117,7 +117,7 @@ func (c *Compositor) Draw(cv *render.Canvas, id int, gr render.Rect, lines []cha
 	}
 	ls := append([]chart.Line(nil), lines...)
 	rows := gr.H
-	ui := render.CurrentUI()
+	ui := cv.UI
 	drawn := c.Image(cv, id, gr, h.Sum64(), func(W, H int, s float64) image.Image {
 		return Rasterize(ls, sc, W, H, rows, s, ui)
 	}, onScreen)
@@ -158,7 +158,7 @@ func (c *Compositor) image(cv *render.Canvas, iid int, gr render.Rect, key uint6
 	W, H := gr.W*c.CellW, gr.H*c.CellH
 	h := fnv.New64a()
 	// the palette is part of every image: a new theme redraws it (#266)
-	fmt.Fprint(h, W, H, key, render.CurrentUI())
+	fmt.Fprint(h, W, H, key, cv.UI)
 	key = h.Sum64()
 	c.known[iid] = true
 	p := c.pics[iid]
@@ -183,12 +183,12 @@ func (c *Compositor) image(cv *render.Canvas, iid int, gr render.Rect, key uint6
 		// The first image is still rasterizing (tens to hundreds of ms):
 		// leave the area blank rather than flash the text look first (#347).
 		if blank {
-			cv.Fill(gr, render.Bg)
+			cv.Fill(gr, cv.UI.Bg)
 		}
 		return true
 	}
 	if blank {
-		cv.Fill(gr, render.Bg)
+		cv.Fill(gr, cv.UI.Bg)
 	}
 	if p.w != W || p.h != H {
 		// The last image is another size (full screen, resize): placing
@@ -303,7 +303,7 @@ func transmit(id int, img image.Image) string {
 // Rasterize draws the chart body at W×H pixels. rows is the graph height in
 // cells: values map to pixel centers of cell rows, so the grid lines up with
 // the text axis labels. s scales strokes (1 at 16px-tall cells). ui is the
-// palette when the image was asked for (render.CurrentUI).
+// palette of the canvas the image was asked for on (Canvas.UI).
 func Rasterize(lines []chart.Line, sc chart.Scale, W, H, rows int, s float64, ui render.UI) image.Image {
 	cellH := float32(H) / float32(rows)
 	yOf := func(v float64) float32 {
@@ -420,7 +420,7 @@ func Rasterize(lines []chart.Line, sc chart.Scale, W, H, rows int, s float64, ui
 				blend(i, cols[i/W], glow[i]*strength)
 			}
 			if cov[i] > 0 {
-				blend(i, render.Lerp(cols[i/W], ui.Title, 0.12), cov[i])
+				blend(i, render.Lerp(cols[i/W], render.Title, 0.12), cov[i])
 			}
 		}
 	}

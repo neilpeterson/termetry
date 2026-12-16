@@ -244,7 +244,7 @@ func (p *Pane) Draw(c *render.Canvas, r render.Rect, ctx widgets.DrawContext) {
 	p.tm = chart.Time{Start: g.Start, Grain: time.Duration(v.K) * g.Grain, N: v.M}
 
 	lo, hi := p.scale(g, v)
-	col := func(x float64) render.RGB { return Color(ctx.Theme, p.frac(x, lo, hi), x <= 0) }
+	col := func(x float64) render.RGB { return Color(c.UI, ctx.Theme, p.frac(x, lo, hi), x <= 0) }
 
 	// legend: the total, and the color key on the right
 	if e.Err != nil {
@@ -314,13 +314,13 @@ func Frac(scale string, x, lo, hi float64) float64 {
 	return math.Max(0, math.Min(1, f))
 }
 
-// Color is a cell's color: the background for an empty cell, else from the
+// Color is a cell's color on ui: the background for an empty cell, else from the
 // theme's bottom color, faint, through its middle to its top color at f=1.
-func Color(t theme.Theme, f float64, empty bool) render.RGB {
+func Color(ui render.UI, t theme.Theme, f float64, empty bool) render.RGB {
 	if empty {
-		return render.Bg
+		return ui.Bg
 	}
-	faint := render.Lerp(render.Bg, t.G[0], 0.3)
+	faint := render.Lerp(ui.Bg, t.G[0], 0.3)
 	// The explicit float64 conversions stop arm64 fusing multiply and add.
 	switch {
 	case f < 1.0/3:
@@ -352,16 +352,16 @@ func cells(c *render.Canvas, gr render.Rect, v View, half int, col func(float64)
 		for row := 0; row < gr.H; row++ {
 			y := gr.Y + gr.H - 1 - row
 			lo, up := bucketAt(v, 2*row, half), bucketAt(v, 2*row+1, half)
-			bot, topc := render.Bg, render.Bg
+			bot, topc := c.UI.Bg, c.UI.Bg
 			if lo >= 0 {
 				bot = col(v.Buckets[lo].Vals[j])
 			}
 			if up >= 0 {
 				topc = col(v.Buckets[up].Vals[j])
 			}
-			if bot == render.Bg && topc == render.Bg {
+			if bot == c.UI.Bg && topc == c.UI.Bg {
 				c.Set(gr.X+x, y, ' ', render.Text, false)
-				c.Paint(gr.X+x, y, render.Bg)
+				c.Paint(gr.X+x, y, c.UI.Bg)
 				continue
 			}
 			c.Set(gr.X+x, y, '▀', topc, false)
@@ -422,7 +422,7 @@ func (p *Pane) legend(c *render.Canvas, in render.Rect, y, side int, total float
 		entries := []chart.LegendEntry{{Label: "total", Value: tot, Color: t.G[2]}}
 		_, spans := chart.LegendSpans(c, in.X+side, y, x-2, entries)
 		if ctx.Pixels != nil && ctx.Pixels.Enabled {
-			ctx.Pixels.Swatches(c, ctx.ID, widgets.LegendSwatches(entries, spans), ctx.OnScreen)
+			ctx.Pixels.Swatches(c, ctx.ID, widgets.LegendSwatches(c.UI, entries, spans), ctx.OnScreen)
 		}
 	}
 	if x < in.X+side {
@@ -431,7 +431,7 @@ func (p *Pane) legend(c *render.Canvas, in render.Rect, y, side int, total float
 	x = c.Text(x, y, p.opts.Color, render.Dim, false) + 2
 	x = c.Text(x, y, loS, render.Dim, false) + 1
 	for i := 0; i < keyCells; i++ {
-		c.Set(x+i, y, '█', Color(t, float64(i+1)/keyCells, false), false)
+		c.Set(x+i, y, '█', Color(c.UI, t, float64(i+1)/keyCells, false), false)
 	}
 	c.Text(x+keyCells+1, y, hiS, render.Title, true)
 }
@@ -451,7 +451,7 @@ func (p *Pane) overlay(c *render.Canvas, gr render.Rect, frac float64, g Grid, v
 			continue
 		}
 		if cell.Ch == ' ' || (pix && drawn) {
-			cell.Ch, cell.FG = '│', render.Cross
+			cell.Ch, cell.FG = '│', c.UI.Cross
 			continue
 		}
 		// a filled cell: lighten it so the column reads as the crosshair
@@ -502,19 +502,18 @@ func (p *Pane) image(c *render.Canvas, ctx widgets.DrawContext, gr render.Rect, 
 	for i, b := range v.Buckets {
 		cols[i] = make([]render.RGB, v.M)
 		for j, x := range b.Vals {
-			cols[i][j] = Color(ctx.Theme, p.frac(x, lo, hi), x <= 0)
+			cols[i][j] = Color(c.UI, ctx.Theme, p.frac(x, lo, hi), x <= 0)
 			fmt.Fprint(h, cols[i][j])
 		}
 	}
-	return ctx.Pixels.Image(c, ctx.ID, gr, h.Sum64(), Raster(cols, half, gr.H), ctx.OnScreen)
+	return ctx.Pixels.Image(c, ctx.ID, gr, h.Sum64(), Raster(c.UI, cols, half, gr.H), ctx.OnScreen)
 }
 
 // Raster draws cells over a plot rows cell rows tall: cols[i][j] is bucket
 // i's (from the bottom) color in column j, each bucket half half rows tall.
 // Cells are crisp, with 1-pixel gaps and lightly rounded corners, no blur;
 // empty cells (the background color) are left out.
-func Raster(cols [][]render.RGB, half, rows int) pixels.Raster {
-	ui := render.CurrentUI() // taken now: the closure runs in the background (#266)
+func Raster(ui render.UI, cols [][]render.RGB, half, rows int) pixels.Raster {
 	return func(W, H int, s float64) image.Image {
 		buf := pixels.NewBuffer(W, H, ui.Bg)
 		if len(cols) == 0 || len(cols[0]) == 0 {

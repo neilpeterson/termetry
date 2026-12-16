@@ -17,7 +17,7 @@ func TestControlCharacters(t *testing.T) {
 		"\x1b]8;;https://e.test\x1b\\link", // a link the file didn't vet
 	}
 	for _, s := range hostile {
-		c := NewCanvas(40, 2)
+		c := NewCanvas(40, 2, DefaultUI)
 		c.Text(0, 0, s, Dim, false)
 		out := c.String()
 		for _, bad := range []string{"\x1b]52", "\x1b]0;", "\x1b[2J", "\x1b[H", "\u009b", "\x00", "\x7f", "\x08", "\x1b]8;;https://e.test"} {
@@ -30,7 +30,7 @@ func TestControlCharacters(t *testing.T) {
 		}
 	}
 	// whitespace controls become spaces; ordinary text is untouched
-	c := NewCanvas(10, 1)
+	c := NewCanvas(10, 1, DefaultUI)
 	c.Text(0, 0, "a\tb\r\nc é", Dim, false)
 	if got := strings.TrimRight(c.Plain(), " \n"); got != "a b  c é" {
 		t.Errorf("whitespace: %q", got)

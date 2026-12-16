@@ -48,7 +48,7 @@ func TestGoldenThresholds(t *testing.T) {
 		if st == "pixels" {
 			ctx.Pixels, ctx.OnScreen = pixels.New(true, 8, 16), true
 		}
-		c := render.NewCanvas(100, 22)
+		c := render.NewCanvas(100, 22, render.DefaultUI)
 		p.Draw(c, render.Rect{W: 100, H: 22}, ctx)
 		golden(t, "line-thresholds-"+st, c.String())
 	}
