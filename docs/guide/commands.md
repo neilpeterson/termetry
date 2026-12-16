@@ -32,7 +32,7 @@ Opening a dashboard or the demo takes these flags, before or after the name (`te
 termetry new mydash
 ```
 
-`termetry new` writes `mydash.yaml`: a line chart and a table on [sample data](connections/README.md#sample-data), so something draws at once, with a `sample data` badge in the header. It opens the dashboard and starts your [coding agent](agent.md) beside it, which asks you to describe what you'd like to build, finds your data and replaces the sample panes with real ones. Outside Rex, press `a` to start the agent. Without an agent, point the panes at a [connection](connections/README.md) yourself.
+`termetry new` writes `mydash.yaml`: a line chart and a table on [sample data](connections/README.md#sample-data), so something draws at once, with a `sample data` badge in the header. It opens the dashboard and starts your [coding agent](agent.md) beside it, which asks you to describe what you'd like to build, finds your data and replaces the sample panes with real ones. That happens in Rex, a terminal built on libghostty that termetry can split into panes; in other terminals, press `a` to start the agent. Without an agent, point the panes at a [connection](connections/README.md) yourself.
 
 ## The example
 

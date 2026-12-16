@@ -27,10 +27,11 @@ query:
 
 - `kind: range` is a time series over the dashboard's range, evaluated at the pane's grain (1m for 15m and 1h, 5m for 4h, 15m for 1d, 1h for 7d, 6h for 30d). Use it for `line`, `heatmap`, and `stat` with a sparkline.
 - `kind: instant` is the value at the end of the range, as a table: one string column per label (sorted), then `value`. Use it for `table`, `bar`, `pie`, and a plain `stat`. It must return a vector or a scalar: wrap a range selector (`x[5m]`) in a function such as `rate()`.
-- `legend` names each series from its labels, Grafana's format: `"{{namespace}}/{{pod}}"`. Always quote it. On an instant query it replaces the label columns with one `series` column, which is what a bar or pie needs for its categories. Without a legend, a range series is named by its label values.
-- Use Grafana's `$__rate_interval` for `rate()` and `increase()` windows (`rate(x[$__rate_interval])`); `$__interval`, `$__interval_ms`, `$__range`, `$__range_s` and `$__range_ms` work too, as in Grafana, so Grafana queries run unchanged. They follow the connection's `scrapeInterval` (default `15s`); set it to the server's scrape interval (`scrapeInterval: 30s`). The step is never shorter than it.
+- `legend` names each series from its labels: each `{{label}}` becomes that label's value (`"{{namespace}}/{{pod}}"`). Always quote it. On an instant query it replaces the label columns with one `series` column, which is what a bar or pie needs for its categories. Without a legend, a range series is named by its label values.
+- Use `$__rate_interval` for `rate()` and `increase()` windows (`rate(x[$__rate_interval])`): the step plus one scrape, and at least four scrapes. `$__interval`, `$__interval_ms`, `$__range`, `$__range_s` and `$__range_ms` work too. These are Grafana's variables with the same meanings, so a query pasted from a Grafana panel runs unchanged. They follow the connection's `scrapeInterval`, how often the server scrapes its targets (default `15s`); set it to the server's own (`scrapeInterval: 30s`). The step is never shorter than it.
 - Values are point-in-time: a stat shows the latest, never a total over the range. Use `increase(x[1h])` for "how many in the last hour".
 - No series is no data, never zero. `NaN` and `±Inf` are left out (a gap).
+- A query keeps at most 1,000 series (rows, for an instant query): past that, the first 1,000 by metric name and labels, and the caption ends `(truncated)`. Aggregate (`sum by (...)`, `topk()`) to stay under it.
 - `${param}` works in `promql` and `legend`, like any query.
 
 ## Messages

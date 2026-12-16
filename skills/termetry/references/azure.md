@@ -73,7 +73,7 @@ Use it for what exists (inventory, configuration, counts of resources). Use `met
 | `count: true` | Operations per time bucket (line, bar, stat, pie) instead of a table |
 | `split` | With `count`: status, operation, caller, level, category, resource, resourceGroup, resourceType |
 | `columns` | Without `count`: time, operation, operationName, status, subStatus, caller, level, category, resource, resourceGroup, resourceType, resourceId, correlationId |
-| `limit` | Events read, 1–5000 (default 200 table, 2000 count) |
+| `limit` | Events read, 1–5000 (default 200 table, 2000 count). Over 5000 is a load error (`limit must be 1 to 5000 (events read)`) |
 
 One row per operation with its latest status (Azure logs Started and Succeeded/Failed as separate events), so `status: Failed` is operations that failed. No KQL and no `kql` key. A busy subscription runs out of events on long ranges (`(truncated)`, and the chart starts where the read did): for counts over days, use `kind: logs` on the `AzureActivity` table of a workspace the Activity Log is exported to.
 
