@@ -12,11 +12,6 @@ import (
 	"github.com/neilpeterson/termetry/internal/config"
 )
 
-func TestMain(m *testing.M) {
-	catalog.Use()
-	os.Exit(m.Run())
-}
-
 func root(t *testing.T) string {
 	t.Helper()
 	wd, _ := os.Getwd()
@@ -24,7 +19,7 @@ func root(t *testing.T) string {
 }
 
 func TestSampleLoads(t *testing.T) {
-	d, err := config.Load(filepath.Join(root(t), "testdata", "dashboards", "edge.yaml"))
+	d, err := config.Load(filepath.Join(root(t), "testdata", "dashboards", "edge.yaml"), catalog.Catalog{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -79,7 +74,7 @@ func TestErrors(t *testing.T) {
 		"bad mapping":       {"name: x\npanes:\n- {title: a, type: line, fields: {overrides: [{match: M, mapping: colors}]}, query: {kind: metrics, resource: " + res + ", metric: M}}\n", "mapping"},
 	}
 	for name, c := range cases {
-		_, err := config.Parse([]byte(c[0]))
+		_, err := config.Parse([]byte(c[0]), catalog.Catalog{})
 		if err == nil || !strings.Contains(err.Error(), c[1]) {
 			t.Errorf("%s: want an error naming %q, got %v", name, c[1], err)
 		}
@@ -94,12 +89,12 @@ func TestWidths(t *testing.T) {
 		if w != "" {
 			y += ", width: " + w
 		}
-		d, err := config.Parse([]byte(y + "}\n"))
+		d, err := config.Parse([]byte(y+"}\n"), catalog.Catalog{})
 		if err != nil {
 			t.Fatalf("width %q: %v", w, err)
 		}
 		b, _ := config.Marshal(d)
-		if d2, err := config.Parse(b); err != nil || d2.Panes[0].Width != w {
+		if d2, err := config.Parse(b, catalog.Catalog{}); err != nil || d2.Panes[0].Width != w {
 			t.Errorf("width %q round trip: %v %q", w, err, b)
 		}
 	}
@@ -123,7 +118,7 @@ panes:
       resource: /subscriptions/s/resourceGroups/g/providers/P.X/y/z
       kql: T | take 5
 `
-	d, err := config.Parse([]byte(src))
+	d, err := config.Parse([]byte(src), catalog.Catalog{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -150,7 +145,7 @@ panes:
 // TestQueryOrder: a query's keys are written in the order they were read,
 // in YAML and JSON.
 func TestQueryOrder(t *testing.T) {
-	d, err := config.Parse([]byte("version: 4\nname: x\nconnections: {azure: {type: azure}}\npanes:\n- {title: a, type: line, query: {connection: azure, metric: M, kind: metrics, split: S, resource: /subscriptions/s/resourceGroups/g/providers/P.X/y/z}}\n"))
+	d, err := config.Parse([]byte("version: 4\nname: x\nconnections: {azure: {type: azure}}\npanes:\n- {title: a, type: line, query: {connection: azure, metric: M, kind: metrics, split: S, resource: /subscriptions/s/resourceGroups/g/providers/P.X/y/z}}\n"), catalog.Catalog{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -177,7 +172,7 @@ panes:
   - {title: a, type: table, query: {kind: logs, resource: /subscriptions/<sub>/resourceGroups/g/providers/P.X/y/z, kql: T}}
   - {title: b, type: table, query: {kind: logs, resource: /subscriptions/s/resourceGroups/g/providers/P.X/y/z, kql: "T | where a < b and c > d"}}
   - {title: c, type: table, query: {kind: logs, resource: /subscriptions/s/resourceGroups/g/providers/P.X/y/z, kql: "T | where name == '<api-name>'"}}
-`))
+`), catalog.Catalog{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -210,7 +205,7 @@ func TestFieldsFor(t *testing.T) {
 }
 
 func TestRoundTrip(t *testing.T) {
-	d, err := config.Load(filepath.Join(root(t), "testdata", "dashboards", "edge.yaml"))
+	d, err := config.Load(filepath.Join(root(t), "testdata", "dashboards", "edge.yaml"), catalog.Catalog{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -218,7 +213,7 @@ func TestRoundTrip(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	d2, err := config.Parse(out)
+	d2, err := config.Parse(out, catalog.Catalog{})
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -5,6 +5,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/neilpeterson/termetry/internal/catalog"
 	"github.com/neilpeterson/termetry/internal/config"
 )
 
@@ -42,7 +43,7 @@ func TestFieldKeyErrors(t *testing.T) {
 		"string threshold": {pane("line", "fields: {defaults: {thresholds: {warn: high}}}, "), "line 4"},
 	}
 	for name, c := range cases {
-		_, err := config.Parse([]byte(c[0]))
+		_, err := config.Parse([]byte(c[0]), catalog.Catalog{})
 		if err == nil || !strings.Contains(err.Error(), c[1]) {
 			t.Errorf("%s: want an error containing %q, got %v", name, c[1], err)
 		}
@@ -54,7 +55,7 @@ func TestFieldKeyErrors(t *testing.T) {
 		pane("table", "fields: {defaults: {min: -5}, overrides: [{match: d, max: 10}, {match: e, decimals: 6}]}, "),
 	}
 	for _, src := range ok {
-		if _, err := config.Parse([]byte(src)); err != nil {
+		if _, err := config.Parse([]byte(src), catalog.Catalog{}); err != nil {
 			t.Errorf("%s: %v", src, err)
 		}
 	}
@@ -110,7 +111,7 @@ func show(c config.FieldConfig) string {
 // 0 included, and Clone doesn't share them.
 func TestFieldKeysRoundTrip(t *testing.T) {
 	src := pane("table", "fields: {defaults: {decimals: 0, unit: ratio, min: 0.5, max: 1}, overrides: [{match: d, thresholds: {good: high, warn: 0.99, critical: 0.9}}]}, ")
-	d, err := config.Parse([]byte(src))
+	d, err := config.Parse([]byte(src), catalog.Catalog{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -121,7 +122,7 @@ func TestFieldKeysRoundTrip(t *testing.T) {
 	if !strings.Contains(string(out), "decimals: 0") {
 		t.Errorf("decimals: 0 was dropped:\n%s", out)
 	}
-	d2, err := config.Parse(out)
+	d2, err := config.Parse(out, catalog.Catalog{})
 	if err != nil {
 		t.Fatal(err)
 	}

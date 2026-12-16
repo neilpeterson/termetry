@@ -7,7 +7,6 @@ import (
 	"testing"
 
 	tea "github.com/charmbracelet/bubbletea"
-	"github.com/neilpeterson/termetry/internal/catalog"
 	"github.com/neilpeterson/termetry/internal/config"
 	"github.com/neilpeterson/termetry/internal/connect"
 	"github.com/neilpeterson/termetry/internal/data"
@@ -68,7 +67,6 @@ func typeText(m *Model, s string) {
 // stat previous window's included; changing it refetches only what it
 // changes, keeps the zoom, and never touches the file's form.
 func TestParamsCacheKeys(t *testing.T) {
-	catalog.Use()
 	d := parse(t, paramDash)
 	f, asked := recorder()
 	loader := data.NewLoader("")
@@ -135,7 +133,6 @@ func TestParamsCacheKeys(t *testing.T) {
 // TestParamsSurviveApply: a reload or restore keeps the session's
 // selection; a selection the new file no longer allows falls back.
 func TestParamsSurviveApply(t *testing.T) {
-	catalog.Use()
 	d := parse(t, paramDash)
 	m := open(t, Options{Dashboard: d, Connections: conns(conn(5)), Params: map[string]string{"env": "dev"}})
 	if v := config.Values(m.Params())["env"]; v != "dev" {
@@ -158,7 +155,6 @@ func TestParamsSurviveApply(t *testing.T) {
 // TestParamsFlyout: p opens the fly-out; enter opens a parameter's
 // choices; typing filters; enter applies; esc backs out.
 func TestParamsFlyout(t *testing.T) {
-	catalog.Use()
 	m := open(t, Options{Dashboard: parse(t, paramDash), Connections: conns(conn(5))})
 	out := plain(m)
 	if !strings.Contains(out, "env prod") || !strings.Contains(out, "region westus2") {
@@ -242,7 +238,6 @@ func firstLines(s string, n int) string {
 // TestParamsChipsClip: chips sit left of the range tabs and are clipped
 // first; the tabs and "? commands" stay whole.
 func TestParamsChipsClip(t *testing.T) {
-	catalog.Use()
 	src := "name: clip\nparameters:\n"
 	for _, n := range []string{"alpha", "bravo", "charlie", "delta", "echo", "foxtrot", "golf", "hotel"} {
 		src += "  - {name: " + n + ", type: text, default: value-" + n + "}\n"
@@ -281,7 +276,6 @@ func TestParamsChipsClip(t *testing.T) {
 // list marks the parameter with ! and keeps the default. IDs are
 // placeholders.
 func TestParamsDiscovered(t *testing.T) {
-	catalog.Use()
 	const subA, subB = "00000000-0000-0000-0000-00000000000a", "00000000-0000-0000-0000-00000000000b"
 	var mu sync.Mutex
 	var lists []string
@@ -361,7 +355,6 @@ func run2(m *Model, cmd tea.Cmd) {
 // TestParamPicksConnection (#237): picking a value moves the pane's query to
 // another connection, in queries: too, with its own cached data.
 func TestParamPicksConnection(t *testing.T) {
-	catalog.Use()
 	const q = `{connection: "${env}", kind: metrics, resource: "/subscriptions/s/resourceGroups/rg-x/providers/Microsoft.Web/sites/web", metric: Requests}`
 	d := parse(t, `name: p
 parameters:

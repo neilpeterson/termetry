@@ -66,7 +66,6 @@ func demoModel(t *testing.T) (*demoMode, *app.Model) {
 // sampleModel opens sample raw, called name, like demoModel.
 func sampleModel(t *testing.T, name string, raw []byte) (*demoMode, *app.Model) {
 	t.Helper()
-	catalog.Use()
 	dm, err := newDemo(name, raw)
 	if err != nil {
 		t.Fatal(err)
@@ -160,7 +159,6 @@ func TestDemoGolden(t *testing.T) {
 // TestDemoScreen: no demo pane shows an error, a placeholder, a loading or
 // empty state, or data its widget can't show.
 func TestDemoScreen(t *testing.T) {
-	catalog.Use()
 	isolate(t)
 	dm, m := demoModel(t)
 	out := screen(m)
@@ -284,7 +282,7 @@ func TestDemoCommand(t *testing.T) {
 		t.Errorf("bad range: %d", code)
 	}
 	for _, s := range examples.Samples {
-		d, err := config.Parse(s.YAML)
+		d, err := config.Parse(s.YAML, catalog.Catalog{})
 		if err != nil {
 			t.Errorf("sample %s: %v", s.Name, err)
 			continue

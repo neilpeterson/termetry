@@ -10,11 +10,13 @@ import (
 )
 
 // Watch calls fn each time the dashboard file at path is saved, with the
-// parsed dashboard (nil and the error when it doesn't load or validate)
+// parsed dashboard (nil and the error when it doesn't load or validate
+// against cat)
 // and the raw bytes. It watches the folder, because editors often save by
 // writing a new file and renaming it over the old one. Saves are debounced.
 // Stop the watch by calling the returned function.
-func Watch(path string, fn func(d *Dashboard, raw []byte, err error)) (stop func(), err error) {
+func Watch(path string, cat Catalog, fn func(d *Dashboard, raw []byte, err error)) (stop func(), err error) {
+	mustCatalog(cat, "Watch")
 	w, err := fsnotify.NewWatcher()
 	if err != nil {
 		return nil, err
@@ -41,7 +43,7 @@ func Watch(path string, fn func(d *Dashboard, raw []byte, err error)) (stop func
 				return // gone mid-save, or unchanged
 			}
 			last = raw
-			d, err := Parse(raw)
+			d, err := parse(raw, cat)
 			if err != nil {
 				fn(nil, raw, err)
 				return

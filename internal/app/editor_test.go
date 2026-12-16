@@ -11,6 +11,7 @@ import (
 
 	tea "github.com/charmbracelet/bubbletea"
 
+	"github.com/neilpeterson/termetry/internal/catalog"
 	"github.com/neilpeterson/termetry/internal/config"
 	"github.com/neilpeterson/termetry/internal/history"
 	"github.com/neilpeterson/termetry/internal/render/pixels"
@@ -51,11 +52,11 @@ func edModelWith(t *testing.T, comp *pixels.Compositor) (*Model, string, *histor
 	dir := t.TempDir()
 	path := filepath.Join(dir, "ed.yaml")
 	os.WriteFile(path, []byte(edFile), 0o644)
-	d, err := config.Load(path)
+	d, err := config.Load(path, catalog.Catalog{})
 	if err != nil {
 		t.Fatal(err)
 	}
-	st := &history.Store{Dir: filepath.Join(dir, "state")}
+	st := &history.Store{Dir: filepath.Join(dir, "state"), Catalog: catalog.Catalog{}}
 	st.SaveBytes(path, []byte(edFile), history.ByStart, "opened")
 	m := New(Options{Path: path, Dashboard: d, Connections: conns(conn(5)), History: st, Pixels: comp})
 	m.Update(tea.WindowSizeMsg{Width: 140, Height: 48})

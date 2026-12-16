@@ -60,7 +60,10 @@ var ErrNothingRedo = errors.New("nothing to redo")
 // Store keeps histories under Dir.
 type Store struct {
 	Dir string
-	mu  sync.Mutex
+	// Catalog validates the versions undo, redo and restore return
+	// (catalog.Catalog{}; required).
+	Catalog config.Catalog
+	mu      sync.Mutex
 
 	// mem holds every file in memory instead of on disk, the dashboard
 	// file included (demo mode); nil = disk.
@@ -68,13 +71,19 @@ type Store struct {
 	memMu sync.Mutex
 }
 
-// Default is the store in the user state folder.
-func Default() *Store { return &Store{Dir: filepath.Join(config.StateDir(), "history")} }
+// Default is the store in the user state folder; cat validates the
+// versions it returns.
+func Default(cat config.Catalog) *Store {
+	return &Store{Dir: filepath.Join(config.StateDir(), "history"), Catalog: cat}
+}
 
 // Memory is a store that writes nothing to disk: its versions and the
 // dashboard file it saves live in memory and are gone when termetry exits
-// (demo mode). Seed the dashboard with WriteFile.
-func Memory() *Store { return &Store{Dir: "history", mem: map[string][]byte{}} }
+// (demo mode). Seed the dashboard with WriteFile; cat validates the
+// versions it returns.
+func Memory(cat config.Catalog) *Store {
+	return &Store{Dir: "history", Catalog: cat, mem: map[string][]byte{}}
+}
 
 // ReadFile reads the dashboard file at path (from memory for a Memory store).
 func (s *Store) ReadFile(path string) ([]byte, error) {
@@ -276,8 +285,8 @@ func replaceFile(path string, b []byte, mode os.FileMode) error {
 // upgraded parses a stored version. A version in the old file format comes
 // back in the new form (the same dashboard, written as a save would write
 // it); any other version keeps its bytes, comments and all.
-func upgraded(raw []byte) (*config.Dashboard, []byte, error) {
-	d, err := config.Parse(raw)
+func (s *Store) upgraded(raw []byte) (*config.Dashboard, []byte, error) {
+	d, err := config.Parse(raw, s.Catalog)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -299,7 +308,7 @@ func (s *Store) switchTo(path string, ix *index, id int) (*config.Dashboard, err
 	if err != nil {
 		return nil, err
 	}
-	d, out, err := upgraded(raw)
+	d, out, err := s.upgraded(raw)
 	if err != nil {
 		return nil, err
 	}
@@ -383,7 +392,7 @@ func (s *Store) Restore(path string, v Version) (*config.Dashboard, error) {
 	if err != nil {
 		return nil, err
 	}
-	d, out, err := upgraded(raw)
+	d, out, err := s.upgraded(raw)
 	if err != nil {
 		return nil, err
 	}
