@@ -18,12 +18,12 @@ func TestImage(t *testing.T) {
 	raster := func(W, H int, s float64) image.Image {
 		runs++
 		size = [2]int{W, H}
-		b := NewBuffer(W, H, render.Bg)
+		b := NewBuffer(W, H, render.DefaultUI.Bg)
 		b.Fill(RoundRect{X0: 2, Y0: 2, X1: float64(W - 2), Y1: float64(H - 2), R: 4}, func(int) render.RGB { return render.Accent }, 0, 0)
 		return b.Image()
 	}
 	gr := render.Rect{X: 3, Y: 4, W: 10, H: 2}
-	cv := render.NewCanvas(40, 10)
+	cv := render.NewCanvas(40, 10, render.DefaultUI)
 	cv.Text(3, 4, "xxxx", render.Text, false)
 	c.BeginFrame()
 	if !c.Image(cv, 7, gr, 1, raster, true) {
@@ -57,15 +57,15 @@ func TestImage(t *testing.T) {
 
 // TestBufferFill: anti-aliased edges, solid inside, background outside.
 func TestBufferFill(t *testing.T) {
-	b := NewBuffer(40, 10, render.Bg)
+	b := NewBuffer(40, 10, render.DefaultUI.Bg)
 	b.Fill(RoundRect{X0: 5, Y0: 2, X1: 35, Y1: 8, R: 3}, func(int) render.RGB { return render.Title }, 3, 0.4)
 	if b.At(20, 5) != render.Title {
 		t.Errorf("inside %v", b.At(20, 5))
 	}
-	if b.At(0, 0) != render.Bg {
+	if b.At(0, 0) != render.DefaultUI.Bg {
 		t.Errorf("far outside %v", b.At(0, 0))
 	}
-	if g := b.At(20, 0); g == render.Bg || g == render.Title {
+	if g := b.At(20, 0); g == render.DefaultUI.Bg || g == render.Title {
 		t.Errorf("glow just outside: %v", g)
 	}
 }

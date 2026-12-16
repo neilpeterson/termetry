@@ -52,7 +52,7 @@ func pane(t *testing.T, opts map[string]any, fields *config.Fields) *Pane {
 }
 
 func draw(p *Pane, cw, ch int, px *pixels.Compositor) *render.Canvas {
-	c := render.NewCanvas(cw, ch)
+	c := render.NewCanvas(cw, ch, render.DefaultUI)
 	p.Draw(c, render.Rect{W: cw, H: ch}, widgets.DrawContext{Window: win, Theme: theme.Default, Hover: -1, Pixels: px, OnScreen: true})
 	return c
 }
@@ -238,13 +238,13 @@ func TestPaint(t *testing.T) {
 	if n != 1 {
 		t.Fatalf("%d shown", n)
 	}
-	a := p.arcOf(gs[0], lay.cells[0], area, false, 1, ctx)
+	a := p.arcOf(gs[0], lay.cells[0], area, false, 1, ctx, render.DefaultUI)
 	mid := a.cy - (a.ro+a.ri)/2
 	// the value is 50%: the fill ends at the top
-	if col, cov := paint([]arc{a}, a.cx-0.8, mid, 0.2); cov < 1 || col == render.Border {
+	if col, cov := paint([]arc{a}, a.cx-0.8, mid, 0.2); cov < 1 || col == render.DefaultUI.Border {
 		t.Errorf("left of the top: %v %v", col, cov)
 	}
-	if col, _ := paint([]arc{a}, a.cx+0.8, mid, 0.2); col != render.Border {
+	if col, _ := paint([]arc{a}, a.cx+0.8, mid, 0.2); col != render.DefaultUI.Border {
 		t.Errorf("right of the top: %v, want the track", col)
 	}
 	if col, cov := paint([]arc{a}, a.cx, a.cy-(a.bo+a.bi)/2, 0.2); cov < 1 || col != render.StatusOK {
@@ -273,7 +273,7 @@ func TestCenter(t *testing.T) {
 	col, _ := widgets.LevelColor(widgets.Critical)
 	v := center{Num: "93", Unit: "%", Grad: theme.Default.G, Flat: col, Level: true, UnitCol: render.Dim}
 	a := arc{cx: 20, cy: 20, ri: 10}
-	buf := pixels.NewBuffer(160, 160, render.Bg)
+	buf := pixels.NewBuffer(160, 160, render.DefaultUI.Bg)
 	v.draw(buf, a, 4, 4)
 	near := func(x render.RGB) bool {
 		d := func(a, b uint8) int { return max(int(a)-int(b), int(b)-int(a)) }
@@ -300,11 +300,11 @@ func TestCenter(t *testing.T) {
 	if x0 < 80-58 || x0 > 80-10 {
 		t.Errorf("number starts at %d", x0)
 	}
-	small := pixels.NewBuffer(16, 16, render.Bg)
+	small := pixels.NewBuffer(16, 16, render.DefaultUI.Bg)
 	v.draw(small, arc{cx: 2, cy: 2, ri: 1}, 4, 4)
 	for y := 0; y < 16; y++ {
 		for x := 0; x < 16; x++ {
-			if small.At(x, y) != render.Bg {
+			if small.At(x, y) != render.DefaultUI.Bg {
 				t.Fatal("a tiny hole shows no value")
 			}
 		}

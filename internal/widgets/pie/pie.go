@@ -441,7 +441,7 @@ func lit(col render.RGB, on bool) render.RGB {
 // drawCircle draws the ring or disc as 4×4 supersampled half-block pixels.
 func (p *Pane) drawCircle(c *render.Canvas, looks []render.Gradient, hover int) {
 	g := p.geo
-	render.Supersample(c, p.circle, render.Bg, func(x, y float64) (render.RGB, float64) {
+	render.Supersample(c, p.circle, c.UI.Bg, func(x, y float64) (render.RGB, float64) {
 		i, t, ok := g.at(x, y, 0.3)
 		if !ok {
 			return render.RGB{}, 0
@@ -454,7 +454,7 @@ func (p *Pane) drawCircle(c *render.Canvas, looks []render.Gradient, hover int) 
 func (p *Pane) drawStrip(c *render.Canvas, turns []float64, looks []render.Gradient, hover int) {
 	w := float64(p.strip.W)
 	g := geometry{turns: turns}
-	render.Supersample(c, p.strip, render.Bg, func(x, _ float64) (render.RGB, float64) {
+	render.Supersample(c, p.strip, c.UI.Bg, func(x, _ float64) (render.RGB, float64) {
 		i, t := g.slice(x / w)
 		return lit(shade(looks[i], t), i == hover), 1
 	})
@@ -510,13 +510,12 @@ func (p *Pane) hovered(ctx widgets.DrawContext, leg legend, lx, ly int) int {
 func (p *Pane) image(c *render.Canvas, ctx widgets.DrawContext, cells render.Rect, turns []float64, looks []render.Gradient, hover int) bool {
 	h := fnv.New64a()
 	fmt.Fprint(h, "pie", p.opts.Shape, hover, turns, looks)
-	return ctx.Pixels.Image(c, ctx.ID, cells, h.Sum64(), Raster(p.opts.Shape == "donut", turns, looks, hover), ctx.OnScreen)
+	return ctx.Pixels.Image(c, ctx.ID, cells, h.Sum64(), Raster(c.UI, p.opts.Shape == "donut", turns, looks, hover), ctx.OnScreen)
 }
 
 // Raster draws the circle as a real image: an anti-aliased disc or ring
 // with a 1-pixel gap between slices and a faint glow around it.
-func Raster(donut bool, turns []float64, looks []render.Gradient, hover int) pixels.Raster {
-	ui := render.CurrentUI() // taken now: the closure runs in the background (#266)
+func Raster(ui render.UI, donut bool, turns []float64, looks []render.Gradient, hover int) pixels.Raster {
 	return func(W, H int, s float64) image.Image {
 		buf := pixels.NewBuffer(W, H, ui.Bg)
 		glow := 6 * s
@@ -699,8 +698,8 @@ func (p *Pane) tooltip(c *render.Canvas, in render.Rect, i int) render.Rect {
 		y = max(in.Y, p.mouse.y-h)
 	}
 	box := render.Rect{X: x, Y: y, W: w, H: h}
-	c.Fill(box, render.TipBg)
-	c.Frame(box, render.Border)
+	c.Fill(box, c.UI.TipBg)
+	c.Frame(box, c.UI.Border)
 	c.Text(x+2, y+1, render.Clip(s.Name(), w-4), render.Title, true)
 	c.Text(x+2, y+2, render.Clip(val, w-4), render.Text, false)
 	c.Text(x+2, y+3, render.Clip(share, w-4), render.Dim, false)

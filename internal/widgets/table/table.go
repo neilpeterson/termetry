@@ -685,17 +685,17 @@ func (p *Pane) Draw(c *render.Canvas, r render.Rect, ctx widgets.DrawContext) {
 		x += widths[i] + gap
 	}
 	for xx := in.X; xx < in.X+in.W; xx++ {
-		c.Set(xx, inner.Y+1, '─', render.Grid, false)
+		c.Set(xx, inner.Y+1, '─', c.UI.Grid, false)
 	}
 	// a hairline in the gap after each header: the handle to drag (#123),
 	// brighter under the pointer or while dragging
 	for i, e := range p.edges {
-		col := render.Lerp(render.Grid, render.Dim, 0.5)
+		col := render.Lerp(c.UI.Grid, render.Dim, 0.5)
 		if i == p.hoverE || p.drag.on && p.names[i] == p.drag.col {
 			col = th.G[1]
 		}
 		c.Set(e.X+1, e.Y, '│', col, false)
-		c.Set(e.X+1, inner.Y+1, '┴', render.Grid, false)
+		c.Set(e.X+1, inner.Y+1, '┴', c.UI.Grid, false)
 	}
 
 	y0 := inner.Y + 2
@@ -710,7 +710,7 @@ func (p *Pane) Draw(c *render.Canvas, r render.Rect, ctx widgets.DrawContext) {
 	p.area = render.Rect{X: in.X, Y: inner.Y, W: in.W, H: y0 + page - inner.Y}
 	first := p.scroll
 	rows := p.sorted(t.Rows, kinds)
-	zebra := render.Lerp(render.Bg, render.Grid, 0.55)
+	zebra := render.Lerp(c.UI.Bg, c.UI.Grid, 0.55)
 	var imaged map[int]bool // meter columns drawn in the pixels image
 	if ctx.Pixels != nil && ctx.Pixels.Enabled {
 		imaged = p.image(c, ctx, t, lay, rows[first:min(len(rows), first+page)], first, y0)
@@ -1033,7 +1033,7 @@ func (p *Pane) image(c *render.Canvas, ctx widgets.DrawContext, t Table, lay lay
 	for _, m := range cells {
 		fmt.Fprint(h, m.row, m.x, m.w, math.Float64bits(m.frac), m.g)
 	}
-	if !ctx.Pixels.Image(c, ctx.ID, gr, h.Sum64(), raster(gr, cells, odd), ctx.OnScreen) {
+	if !ctx.Pixels.Image(c, ctx.ID, gr, h.Sum64(), raster(c.UI, gr, cells, odd), ctx.OnScreen) {
 		return nil
 	}
 	cols := map[int]bool{}
@@ -1047,8 +1047,7 @@ func (p *Pane) image(c *render.Canvas, ctx widgets.DrawContext, t Table, lay lay
 // background (the zebra rows painted), and per meter a faint rounded track
 // and an anti-aliased bar with rounded ends, in the theme's gradient along
 // its length and a soft glow, as the bar pane draws its bars.
-func raster(gr render.Rect, cells []meterCell, odd bool) pixels.Raster {
-	ui := render.CurrentUI() // taken now: the closure runs in the background (#266)
+func raster(ui render.UI, gr render.Rect, cells []meterCell, odd bool) pixels.Raster {
 	zebra := render.Lerp(ui.Bg, ui.Grid, 0.55)
 	rows, cols := gr.H, gr.W
 	return func(W, H int, s float64) image.Image {

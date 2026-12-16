@@ -33,8 +33,8 @@ func (m *Model) View() string {
 		return ""
 	}
 	w, h := m.w, m.h
-	render.SetBackground(m.baseTheme().Bg) // the dashboard's theme sets the screen's (#111)
-	c := render.NewCanvas(w, h)
+	ui := render.NewUI(m.baseTheme().Bg) // the dashboard's theme sets the screen's (#111)
+	c := render.NewCanvas(w, h, ui)
 	m.canvas = c
 	m.o.Pixels.BeginFrame()
 	if w < MinW || h < MinH {
@@ -62,7 +62,7 @@ func (m *Model) View() string {
 		total = vh
 	case m.shotAll: // a picture of every pane (#286): laid out for the screen, drawn whole
 		h, vh = top+total, total
-		c = render.NewCanvas(w, h)
+		c = render.NewCanvas(w, h, ui)
 		m.canvas = c
 	default:
 		m.maxScroll = max(0, total-vh)
@@ -76,7 +76,7 @@ func (m *Model) View() string {
 		return render.Rect{X: r.X, Y: y0, W: r.W, H: max(0, y1-y0)}
 	}
 
-	tall := render.NewCanvas(dw, total)
+	tall := render.NewCanvas(dw, total, ui)
 	var occluders []render.Rect
 	now := m.o.Now()
 	w0 := m.Window()
@@ -168,7 +168,7 @@ func (m *Model) View() string {
 		th := max(1, vh*vh/total)
 		ty := top + (vh-th)*m.scroll/m.maxScroll
 		for y := top; y < h; y++ {
-			ch, col := '│', render.Border
+			ch, col := '│', c.UI.Border
 			if y >= ty && y < ty+th {
 				ch, col = '┃', m.baseTheme().G[0]
 			}
@@ -252,7 +252,7 @@ func (m *Model) header(c *render.Canvas, dw int) {
 		tx = c.Text(tx, 0, "◂ ", render.Dim, false)
 		if len(m.zooms) == 0 {
 			for k := 0; k < len(r.Label)+2; k++ {
-				c.Paint(tx+k, 0, render.Lerp(render.Bg, render.Accent, 0.85))
+				c.Paint(tx+k, 0, render.Lerp(c.UI.Bg, render.Accent, 0.85))
 			}
 			c.Text(tx+1, 0, r.Label, render.Title, true)
 		} else {
@@ -264,7 +264,7 @@ func (m *Model) header(c *render.Canvas, dw int) {
 			m.rangeTabs = append(m.rangeTabs, rangeTab{tx, tx + len(r.Label) + 2, i}) // label and its padding
 			if i == m.rangeIdx && len(m.zooms) == 0 {
 				for k := 0; k < len(r.Label)+2; k++ {
-					c.Paint(tx+k, 0, render.Lerp(render.Bg, render.Accent, 0.85))
+					c.Paint(tx+k, 0, render.Lerp(c.UI.Bg, render.Accent, 0.85))
 				}
 				c.Text(tx+1, 0, r.Label, render.Title, true)
 			} else {
@@ -278,7 +278,7 @@ func (m *Model) header(c *render.Canvas, dw int) {
 	if zoom != "" {
 		zx := limit - render.Width(zoom)
 		for i := range []rune(zoom) {
-			c.Paint(zx+i, 0, render.Lerp(render.Bg, m.baseTheme().G[0], 0.55))
+			c.Paint(zx+i, 0, render.Lerp(c.UI.Bg, m.baseTheme().G[0], 0.55))
 		}
 		c.Text(zx, 0, zoom, render.Title, true)
 		limit = zx - 2
@@ -407,7 +407,7 @@ func (m *Model) headerLeft(c *render.Canvas, limit int) int {
 	if b := m.badge(); b != "" { // demo mode, or panes still on sample data
 		x += 2
 		for i := range render.Width(b) {
-			c.Paint(x+i, 0, render.Lerp(render.Bg, m.baseTheme().G[1], 0.55))
+			c.Paint(x+i, 0, render.Lerp(c.UI.Bg, m.baseTheme().G[1], 0.55))
 		}
 		x = c.Text(x, 0, b, render.Title, true)
 	}
@@ -524,11 +524,11 @@ func (m *Model) drawHelp(c *render.Canvas, top int) render.Rect {
 	for y := r.Y; y < r.Y+r.H; y++ {
 		for x := r.X; x < r.X+r.W; x++ {
 			c.Set(x, y, ' ', render.Text, false)
-			c.Paint(x, y, render.TipBg)
+			c.Paint(x, y, c.UI.TipBg)
 		}
 	}
 	g := m.baseTheme().G
-	c.Frame(r, render.Lerp(render.Border, g[1], 0.7))
+	c.Frame(r, render.Lerp(c.UI.Border, g[1], 0.7))
 	tx := c.Text(r.X+2, r.Y, " ", render.Title, false)
 	tx = c.Text(tx, r.Y, "?", render.Accent, true)
 	c.Text(tx, r.Y, " commands ", render.Title, true)

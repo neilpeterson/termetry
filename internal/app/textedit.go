@@ -287,7 +287,7 @@ func (t *textEdit) Draw(c *render.Canvas, r render.Rect, accent render.RGB, focu
 			if cell.Ch == 0 || cell.Ch == ' ' {
 				cell.Ch = ' '
 			}
-			cell.BG, cell.FG = accent, render.Bg
+			cell.BG, cell.FG = accent, c.UI.Bg
 		}
 	}
 }

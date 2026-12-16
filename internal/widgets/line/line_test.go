@@ -79,7 +79,7 @@ func frames(w data.Window, dims map[string][]float64, split string) []frame.Fram
 }
 
 func draw(p *Pane, ctx widgets.DrawContext) string {
-	c := render.NewCanvas(90, 20)
+	c := render.NewCanvas(90, 20, render.DefaultUI)
 	if ctx.Theme.Name == "" {
 		ctx.Theme = theme.Default
 	}

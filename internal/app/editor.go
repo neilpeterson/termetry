@@ -385,7 +385,7 @@ func (m *Model) drawEditor(c *render.Canvas, view render.Rect) render.Rect {
 	if !ed.open {
 		return render.Rect{}
 	}
-	c.Fill(view, render.Bg)
+	c.Fill(view, c.UI.Bg)
 	for y := view.Y; y < view.Y+view.H; y++ {
 		for x := view.X; x < view.X+view.W; x++ {
 			c.Set(x, y, ' ', render.Text, false)
@@ -410,15 +410,15 @@ func (m *Model) drawEditor(c *render.Canvas, view render.Rect) render.Rect {
 			ID: previewID, Now: m.o.Now(), Loading: loading, Selected: ed.onPreview,
 		}))
 	} else {
-		c.Frame(pr, render.Border)
+		c.Frame(pr, c.UI.Border)
 		c.CenterText(pr, "nothing to preview yet: fix the text below", render.Dim)
 	}
 
 	ed.prevR = pr
 	er := render.Rect{X: view.X, Y: view.Y + prevH, W: view.W, H: view.H - prevH}
-	edge := render.Lerp(render.Border, th.G[1], 0.7)
+	edge := render.Lerp(c.UI.Border, th.G[1], 0.7)
 	if ed.onPreview {
-		edge = render.Border
+		edge = c.UI.Border
 	}
 	c.Frame(er, edge)
 	title := " edit · " + ed.title + " "
