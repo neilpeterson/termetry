@@ -161,7 +161,7 @@ type helpState struct {
 	t    float64
 	rect render.Rect
 	// scroll is the first content row shown; max is the furthest it can go
-	// (set each frame from the panel's height).
+	// (set by fit from the panel's height).
 	scroll, max int
 }
 
@@ -579,6 +579,12 @@ func (m *Model) ensureTick() tea.Cmd {
 
 func (m *Model) onAnim() tea.Cmd {
 	m.ticking = false
+	now := m.o.Now()
+	for i, t := range m.flash {
+		if now.Sub(t) >= flashFor {
+			delete(m.flash, i) // its flash has faded
+		}
+	}
 	if m.help.open {
 		m.help.t = math.Min(1, m.help.t+0.2)
 	} else {

@@ -392,12 +392,11 @@ func (m *Model) drawEditor(c *render.Canvas, view render.Rect) render.Rect {
 		}
 	}
 	th := m.baseTheme()
-	prevH := 0
 	if !ed.whole {
 		th = m.themeFor(ed.idx)
-		prevH = max(10, view.H*2/5)
 	}
-	pr := render.Rect{X: view.X, Y: view.Y, W: view.W, H: prevH}
+	a := m.editorAreas(view)
+	pr := a.preview
 	if ed.whole {
 		pr = render.Rect{}
 	} else if p := ed.preview; p != nil {
@@ -415,7 +414,7 @@ func (m *Model) drawEditor(c *render.Canvas, view render.Rect) render.Rect {
 	}
 
 	ed.prevR = pr
-	er := render.Rect{X: view.X, Y: view.Y + prevH, W: view.W, H: view.H - prevH}
+	er := a.box
 	edge := render.Lerp(c.UI.Border, th.G[1], 0.7)
 	if ed.onPreview {
 		edge = c.UI.Border
@@ -447,18 +446,40 @@ func (m *Model) drawEditor(c *render.Canvas, view render.Rect) render.Rect {
 	}
 	c.Text(er.X+2, er.Y+er.H-1, render.Clip(foot, er.W-4), render.Dim, false)
 
-	in := render.Rect{X: er.X + 2, Y: er.Y + 1, W: er.W - 4, H: er.H - 2}
-	lines := m.editorStatus(in.W)
-	for i, l := range lines {
+	in := a.in
+	for i, l := range a.status {
 		if i >= in.H-1 {
 			break
 		}
 		c.Text(in.X, in.Y+i, render.Clip(l.s, in.W), l.col, l.bold)
 	}
-	tr := render.Rect{X: in.X - 1, Y: in.Y + len(lines) + 1, W: in.W + 1, H: in.H - len(lines) - 1}
-	ed.textR = tr
-	ed.te.Draw(c, tr, th.G[1], !ed.confirm && !ed.onPreview)
+	ed.textR = a.text
+	ed.te.Draw(c, a.text, th.G[1], !ed.confirm && !ed.onPreview)
 	return view
+}
+
+// editorLayout is where the editor's parts go: the preview above (none
+// for the whole file), the box below, inside it the status lines and
+// under them the text.
+type editorLayout struct {
+	preview, box, in, text render.Rect
+	status                 []statusLine
+}
+
+// editorAreas lays the editor out in view. View draws it there; fit
+// scrolls the text for its area (#360).
+func (m *Model) editorAreas(view render.Rect) (a editorLayout) {
+	prevH := 0
+	if !m.ed.whole {
+		prevH = max(10, view.H*2/5)
+	}
+	a.preview = render.Rect{X: view.X, Y: view.Y, W: view.W, H: prevH}
+	a.box = render.Rect{X: view.X, Y: view.Y + prevH, W: view.W, H: view.H - prevH}
+	a.in = render.Rect{X: a.box.X + 2, Y: a.box.Y + 1, W: a.box.W - 4, H: a.box.H - 2}
+	a.status = m.editorStatus(a.in.W)
+	n := len(a.status)
+	a.text = render.Rect{X: a.in.X - 1, Y: a.in.Y + n + 1, W: a.in.W + 1, H: a.in.H - n - 1}
+	return a
 }
 
 type statusLine struct {
