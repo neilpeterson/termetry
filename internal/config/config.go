@@ -270,7 +270,7 @@ const MaxDecimals = 6
 // Catalog is what validation learns from the widget and connector lists
 // (internal/catalog builds it; config can't import them): which pane and
 // connection types exist, and what their options, settings and queries may
-// hold.
+// hold. Every function that validates takes one (#356).
 type Catalog interface {
 	PaneTypes() []string
 	ConnectionTypes() []string
@@ -285,19 +285,30 @@ type Catalog interface {
 	MinHeight(paneType string) int
 }
 
-var catalog Catalog
-
-// SetCatalog gives validation the widget and connector lists. cmd/termetry
-// calls it once at startup; until it's called, types, options and query
-// fields aren't checked.
-func SetCatalog(c Catalog) { catalog = c }
+// mustCatalog panics when an entry point that validates is given no
+// catalog: validation without one would skip the type, option and query
+// checks without a sign (#356). Callers pass catalog.Catalog{}.
+func mustCatalog(cat Catalog, fn string) {
+	if cat == nil {
+		panic("config." + fn + ": nil Catalog; pass catalog.Catalog{} (validation needs the widget and connector lists)")
+	}
+}
 
 // ---------- reading and writing ----------
 
 // Parse reads a dashboard from YAML, migrates an older file format to the
 // current one (in memory: the file is only rewritten by the next save) and
-// validates it. Errors carry line numbers where the YAML parser knows them.
-func Parse(data []byte) (*Dashboard, error) {
+// validates it against cat, the widget and connector lists (pass
+// catalog.Catalog{}; nil panics). Errors carry line numbers where the YAML
+// parser knows them.
+func Parse(data []byte, cat Catalog) (*Dashboard, error) {
+	mustCatalog(cat, "Parse")
+	return parse(data, cat)
+}
+
+// parse is Parse; a nil cat skips the type, option and query checks, which
+// only config's own tests do.
+func parse(data []byte, cat Catalog) (*Dashboard, error) {
 	var root yaml.Node
 	if err := yaml.Unmarshal(data, &root); err != nil {
 		return nil, fmt.Errorf("%s", strings.TrimPrefix(err.Error(), "yaml: "))
@@ -329,7 +340,7 @@ func Parse(data []byte) (*Dashboard, error) {
 	if merr != nil {
 		errs = append(errs, merr)
 	}
-	errs = append(errs, Validate(&d)...)
+	errs = append(errs, validateAll(&d, cat)...)
 	if len(errs) > 0 {
 		return &d, errors.Join(errs...)
 	}
@@ -347,13 +358,14 @@ func IsOld(data []byte) bool {
 	return err == nil && v < Version
 }
 
-// Load reads and validates a dashboard file.
-func Load(path string) (*Dashboard, error) {
+// Load reads a dashboard file and validates it against cat, as Parse does.
+func Load(path string, cat Catalog) (*Dashboard, error) {
+	mustCatalog(cat, "Load")
 	data, err := os.ReadFile(path)
 	if err != nil {
 		return nil, err
 	}
-	d, err := Parse(data)
+	d, err := parse(data, cat)
 	if err != nil {
 		return d, fmt.Errorf("%s: %w", filepath.Base(path), err)
 	}
@@ -458,11 +470,19 @@ func where(i int, p Pane) string {
 
 // Validate checks values the YAML decoder can't: required keys, allowed
 // values, the parameters, and (through the catalog) pane types, options,
-// connections and query fields. Errors name the pane by position and
-// title. Panes and connections are checked with the parameters' defaults
-// substituted (an unknown ${name} is an error), and a query whose
-// connection a parameter picks with every choice.
-func Validate(d *Dashboard) []error {
+// connections and query fields (cat: pass catalog.Catalog{}; nil panics).
+// Errors name the pane by position and title. Panes and connections are
+// checked with the parameters' defaults substituted (an unknown ${name} is
+// an error), and a query whose connection a parameter picks with every
+// choice.
+func Validate(d *Dashboard, cat Catalog) []error {
+	mustCatalog(cat, "Validate")
+	return validateAll(d, cat)
+}
+
+// validateAll is Validate; a nil cat skips the catalog's checks (config's
+// own tests).
+func validateAll(d *Dashboard, cat Catalog) []error {
 	if errs := checkParameters(d.Parameters); len(errs) > 0 {
 		return errs
 	}
@@ -473,14 +493,14 @@ func Validate(d *Dashboard) []error {
 		}
 		return []error{err}
 	}
-	if errs := validate(r); len(errs) > 0 {
+	if errs := validate(r, cat); len(errs) > 0 {
 		return errs
 	}
-	return checkConnectionChoices(d)
+	return checkConnectionChoices(d, cat)
 }
 
 // validate checks a dashboard whose parameters are substituted.
-func validate(d *Dashboard) []error {
+func validate(d *Dashboard, cat Catalog) []error {
 	var errs []error
 	add := func(f string, a ...any) { errs = append(errs, fmt.Errorf(f, a...)) }
 	if strings.TrimSpace(d.Name) == "" {
@@ -492,12 +512,12 @@ func validate(d *Dashboard) []error {
 	if d.Theme != "" && !oneOf(strings.ToLower(d.Theme), Themes) {
 		add("theme %q: use one of %s", d.Theme, strings.Join(Themes, ", "))
 	}
-	errs = append(errs, checkConnections(d.Connections)...)
+	errs = append(errs, checkConnections(d.Connections, cat)...)
 	if len(d.Panes) == 0 {
 		add("panes: add at least one pane")
 	}
 	for i, p := range d.Panes {
-		validatePane(d, p, func(f string, a ...any) { add(where(i, p)+": "+f, a...) })
+		validatePane(d, cat, p, func(f string, a ...any) { add(where(i, p)+": "+f, a...) })
 	}
 	return errs
 }
@@ -531,7 +551,7 @@ func (d *Dashboard) connectionHint() string {
 type report func(f string, a ...any)
 
 // validatePane checks one pane: its keys, type, height, queries and fields.
-func validatePane(d *Dashboard, p Pane, pe report) {
+func validatePane(d *Dashboard, cat Catalog, p Pane, pe report) {
 	if strings.TrimSpace(p.Title) == "" {
 		pe("title is required")
 	}
@@ -545,19 +565,19 @@ func validatePane(d *Dashboard, p Pane, pe report) {
 	switch {
 	case p.Type == "":
 		typeOK = false
-		if catalog != nil {
-			pe("type is required: use one of %s", strings.Join(catalog.PaneTypes(), ", "))
+		if cat != nil {
+			pe("type is required: use one of %s", strings.Join(cat.PaneTypes(), ", "))
 		} else {
 			pe("type is required")
 		}
-	case catalog != nil && !oneOf(p.Type, catalog.PaneTypes()):
+	case cat != nil && !oneOf(p.Type, cat.PaneTypes()):
 		typeOK = false
-		pe("type %q: use one of %s", p.Type, strings.Join(catalog.PaneTypes(), ", "))
+		pe("type %q: use one of %s", p.Type, strings.Join(cat.PaneTypes(), ", "))
 	}
 	if p.Height != 0 {
 		minH := MinHeight
-		if typeOK && catalog != nil && catalog.MinHeight(p.Type) > 0 {
-			minH = catalog.MinHeight(p.Type)
+		if typeOK && cat != nil && cat.MinHeight(p.Type) > 0 {
+			minH = cat.MinHeight(p.Type)
 		}
 		switch {
 		case p.Height >= minH:
@@ -570,8 +590,8 @@ func validatePane(d *Dashboard, p Pane, pe report) {
 	if p.Query != nil && len(p.Queries) > 0 {
 		pe("use query or queries, not both")
 	}
-	if typeOK && catalog != nil {
-		if err := catalog.CheckPane(p); err != nil {
+	if typeOK && cat != nil {
+		if err := cat.CheckPane(p); err != nil {
 			pe("%v", err)
 		}
 	}
@@ -589,8 +609,8 @@ func validatePane(d *Dashboard, p Pane, pe report) {
 			qe("no connection named %q (declare it under connections)", q.Connection)
 		case q.Kind == "":
 			qe("kind is required")
-		case catalog != nil:
-			if err := catalog.CheckQuery(c, q); err != nil {
+		case cat != nil:
+			if err := cat.CheckQuery(c, q); err != nil {
 				qe("%v", err)
 			}
 		}
@@ -658,7 +678,7 @@ func num(v float64) string { return strconv.FormatFloat(v, 'g', -1, 64) }
 
 // checkConnections checks a connections: map (a dashboard's or
 // settings.yaml's), in name order.
-func checkConnections(conns map[string]Connection) []error {
+func checkConnections(conns map[string]Connection, cat Catalog) []error {
 	var errs []error
 	add := func(f string, a ...any) { errs = append(errs, fmt.Errorf(f, a...)) }
 	names := make([]string, 0, len(conns))
@@ -674,10 +694,10 @@ func checkConnections(conns map[string]Connection) []error {
 			add("connections: a connection needs a name")
 		case c.Type == "":
 			ce("type is required")
-		case catalog != nil && !oneOf(c.Type, catalog.ConnectionTypes()):
-			ce("type %q: use one of %s", c.Type, strings.Join(catalog.ConnectionTypes(), ", "))
-		case catalog != nil:
-			if err := catalog.CheckConnection(c); err != nil {
+		case cat != nil && !oneOf(c.Type, cat.ConnectionTypes()):
+			ce("type %q: use one of %s", c.Type, strings.Join(cat.ConnectionTypes(), ", "))
+		case cat != nil:
+			if err := cat.CheckConnection(c); err != nil {
 				ce("%v", err)
 			}
 		}

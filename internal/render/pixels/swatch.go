@@ -64,8 +64,9 @@ func (c *Compositor) Swatches(cv *render.Canvas, id int, marks []Swatch, onScree
 		local[i].X, local[i].Y = m.X-x0, m.Y-y0
 		fmt.Fprint(h, local[i])
 	}
+	ui := cv.UI
 	if !c.image(cv, idBase+swatchBase+id, area, h.Sum64(), func(W, H int, s float64) image.Image {
-		return RasterSwatches(local, area.W, area.H, W, H, s, render.CurrentUI())
+		return RasterSwatches(local, area.W, area.H, W, H, s, ui)
 	}, onScreen, false, false) {
 		return false
 	}

@@ -10,8 +10,46 @@ import (
 	"github.com/neilpeterson/termetry/internal/widgets"
 )
 
-// Update handles every message.
+// Update handles every message, then fits the selection and scroll to
+// the frame View will draw (#360).
 func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
+	next, cmd := m.update(msg)
+	m.fit()
+	return next, cmd
+}
+
+// fit keeps the selection and every scroll in bounds for the size, panes,
+// panels and cursor as they are now. Any message can move those bounds (a
+// resize, new or fewer panes, an opened panel, typing), so Update calls it
+// after each one, and View only draws (#360). It uses the layouts View
+// draws with: layout, helpShown, the picker's rect and editorAreas.
+func (m *Model) fit() {
+	if m.w < MinW || m.h < MinH {
+		return // View draws only the size note
+	}
+	if len(m.ps) > 0 && m.sel.pos >= len(m.ps) {
+		m.sel.pos = len(m.ps) - 1
+	}
+	view := m.paneArea()
+	if !m.sel.full && !m.shotAll { // full screen keeps the dashboard's position
+		_, total := m.layout(view.W, view.H)
+		m.maxScroll = max(0, total-view.H)
+		m.scroll = max(0, min(m.scroll, m.maxScroll))
+	}
+	if !m.help.open && m.cards.shown {
+		m.help.t = 0 // the image card closes at once: no text fly-out sliding out
+	}
+	m.help.max = max(0, len(helpRows)-helpShown(view.H))
+	m.help.scroll = max(0, min(m.help.max, m.help.scroll))
+	if m.picker.open {
+		m.picker.fit(view)
+	}
+	if m.ed.open {
+		m.ed.te.fit(m.editorAreas(view).text)
+	}
+}
+
+func (m *Model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	switch msg := msg.(type) {
 	case tea.WindowSizeMsg:
 		m.w, m.h = msg.Width, msg.Height
@@ -82,7 +120,7 @@ func (m *Model) setNote(s string) { m.note, m.noteAt = s, m.o.Now() }
 func (m *Model) key(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 	k := msg.String()
 	if k == "ctrl+c" {
-		return m, tea.Quit
+		return m, m.quit()
 	}
 	if m.intro {
 		return m, m.introKey(k)
@@ -135,7 +173,7 @@ func (m *Model) key(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 	}
 	switch k {
 	case "q":
-		return m, tea.Quit
+		return m, m.quit()
 	case "?":
 		m.help.open = !m.help.open
 		m.help.scroll = 0
@@ -277,10 +315,14 @@ func (m *Model) toggleFull() {
 
 // ensureVisible scrolls so the pane at pos is on screen.
 func (m *Model) ensureVisible(pos int) {
-	if pos >= len(m.frame.tall) {
+	if m.w < MinW || m.h < MinH {
+		return // no panes on screen
+	}
+	rects, _ := m.layout(m.w, m.h-paneTop)
+	if pos >= len(rects) {
 		return
 	}
-	r, vh := m.frame.tall[pos], m.viewH()
+	r, vh := rects[pos], m.viewH()
 	if r.Y < m.scroll {
 		m.scroll = r.Y
 	} else if r.Y+r.H > m.scroll+vh {

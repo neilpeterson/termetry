@@ -18,10 +18,6 @@ import (
 	"github.com/neilpeterson/termetry/internal/config"
 )
 
-// The grader loads files the way termetry does: with every widget's and
-// connector's own rules, not only the generic ones.
-func init() { catalog.Use() }
-
 // Case is one prompt and what a good answer looks like. Cases are data:
 // a new connector adds case files, not harness code.
 type Case struct {
@@ -143,7 +139,7 @@ func grade(c Case, dir, termetry string, env []string) []Check {
 	if termetry != "" { // the tests grade without it
 		checks = append(checks, gate(path, termetry, env))
 	}
-	d, err := config.Load(path)
+	d, err := config.Load(path, catalog.Catalog{})
 	if err != nil {
 		return append(checks, Check{Name: "loads", Detail: err.Error()})
 	}

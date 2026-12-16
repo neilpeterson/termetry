@@ -2,7 +2,7 @@
 
 How work moves through termetry: from a rough note to an issue, a PR and a merge. The dispatcher's repeated steps are project skills in `.claude/skills/` (`/triage`, `/decide`). This file is for the maintainer and the dispatcher session (the one Claude session that files issues, starts work and checks status). Agents that implement an issue need only [AGENTS.md](../AGENTS.md).
 
-The maintainer reviews and merges on GitHub. Everything else runs through the dispatcher using `gh`.
+The maintainer reviews on GitHub. A local session merges its own PR once CI passes (see AGENTS.md); spec-only PRs and GitHub agents' PRs are the maintainer's to merge. Everything else runs through the dispatcher using `gh`.
 
 ## The contract
 
@@ -69,7 +69,7 @@ Two rules: nothing in `needs-design` goes to an agent; a decision made in chat i
 - **Cloud agents:** assign the GitHub agent to each issue; the assignment is what marks the issue taken. Each opens its own PR. Nothing runs locally.
 - **Local sessions:** one Claude session per issue, each in its own git worktree and branch, with the issue assigned to the maintainer. Never one session juggling several issues.
 - The dispatcher starts the work and reports status (open PRs, CI state); it doesn't implement.
-- Review and merge one PR at a time, smallest first. After each merge, the others rebase and CI reruns. If two PRs conflict, the agent on the later one rebases and fixes it; don't hand-resolve it.
+- Merge one PR at a time, smallest first. After each merge, the others rebase and CI reruns. If two PRs conflict, the agent on the later one rebases and fixes it; don't hand-resolve it.
 - Watch shared files: `docs/spec.md`, `go.mod`, `go.sum`. Sequence issues that both change them, or land the spec change first in its own PR.
 
 Review is the bottleneck, not coding: keep issues small.
@@ -78,7 +78,7 @@ Review is the bottleneck, not coding: keep issues small.
 
 Rules in AGENTS.md are requests; repository settings are guarantees.
 
-- `main` is protected: changes arrive by PR, the three CI jobs must pass, and a PR needs an approving review. No force pushes or deletion. The maintainer, as admin, can merge their own PRs without a second reviewer (GitHub doesn't allow approving your own PR); a GitHub agent's PR waits for the maintainer's approval.
+- `main` is protected: changes arrive by PR, the three CI jobs must pass, and a PR needs an approving review. No force pushes or deletion. The maintainer, as admin, can merge their own PRs without a second reviewer (GitHub doesn't allow approving your own PR), and so can a local session, which signs in as the maintainer: it merges its own PR with `--admin` once the CI jobs pass. A GitHub agent's PR waits for the maintainer's approval.
 - CI enforces `gofmt`, `go vet`, `go test ./...` and the build on Linux, macOS and Windows, so those rules don't need repeating in prose.
 - A GitHub agent app gets only contents, pull requests and issues permissions, never admin.
 

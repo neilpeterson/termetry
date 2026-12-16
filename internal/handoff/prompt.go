@@ -1,6 +1,30 @@
 package handoff
 
-import "strings"
+import (
+	"os"
+	"os/exec"
+	"path/filepath"
+	"strings"
+)
+
+// self is how the agent should run termetry: "termetry", or this binary's
+// path when the termetry on PATH is another one (a build from a checkout),
+// so its checks know what this one knows.
+var self = func() string {
+	exe, err := os.Executable()
+	if err != nil {
+		return "termetry"
+	}
+	onPath, err := exec.LookPath("termetry")
+	if err == nil {
+		a, _ := filepath.EvalSymlinks(exe)
+		b, _ := filepath.EvalSymlinks(onPath)
+		if a == b {
+			return "termetry"
+		}
+	}
+	return shellQuote(exe)
+}
 
 // Prompt is what the agent is started with: termetry's own text and paths,
 // nothing from the dashboard's content.
@@ -18,11 +42,19 @@ func Prompt(r Request) string {
 	} else {
 		b.WriteString("There's no termetry skill installed: learn the format from the file, and `termetry validate` explains what's wrong. ")
 	}
-	b.WriteString("After each change run `termetry check " + r.Path + " -json` and keep going until it's clean. ")
+	t := self()
+	if t != "termetry" {
+		b.WriteString("Run termetry as " + t + " (a build newer than the termetry on PATH). ")
+	}
+	b.WriteString("After each change run `" + t + " check " + r.Path + " -json` and keep going until it's clean. ")
 	if r.Rex != nil {
 		b.WriteString("`rex capture " + r.Rex.Block + "` shows what the dashboard looks like, for what check can't see (a pane too small to read); check is how to see the data. ")
 	}
 	b.WriteString("Edit only the dashboard file.\n\n")
-	b.WriteString("Read the file, then ask me what I'd like to change or add. After each change, say briefly what you did and ask what's next.")
+	if r.Brief != "" {
+		b.WriteString(r.Brief + " After each change, say briefly what you did and ask what's next.")
+	} else {
+		b.WriteString("Read the file, then ask me what I'd like to change or add. After each change, say briefly what you did and ask what's next.")
+	}
 	return b.String()
 }

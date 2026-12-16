@@ -4,6 +4,7 @@
 package app
 
 import (
+	"github.com/neilpeterson/termetry/internal/handoff"
 	"math"
 	"time"
 
@@ -64,6 +65,10 @@ type Options struct {
 	Version string
 	// Agent is settings.yaml's coding_agent: which agent a opens (#337).
 	Agent config.CodingAgent
+	// StartAgent opens the coding agent as the dashboard opens, as the a
+	// key does, asked with AgentBrief (termetry new, #336).
+	StartAgent bool
+	AgentBrief string
 }
 
 // demoRefresh is how often demo mode refreshes, so it looks alive.
@@ -156,7 +161,7 @@ type helpState struct {
 	t    float64
 	rect render.Rect
 	// scroll is the first content row shown; max is the furthest it can go
-	// (set each frame from the panel's height).
+	// (set by fit from the panel's height).
 	scroll, max int
 }
 
@@ -278,7 +283,19 @@ func (m *Model) every() tea.Cmd {
 
 // Init starts the refresh timer and the first load.
 func (m *Model) Init() tea.Cmd {
-	return tea.Batch(m.every(), m.load(), m.listChoices(), func() tea.Msg {
+	var agent tea.Cmd
+	if m.o.StartAgent {
+		if handoff.DetectRex() == nil {
+			if a, err := handoff.Choose(m.o.Agent.Name, m.o.Agent.Command); err == nil {
+				m.setNote("press a to build it with " + a.Display)
+			} else {
+				m.setNote(err.Error())
+			}
+		} else {
+			agent = m.openAgent()
+		}
+	}
+	return tea.Batch(agent, m.every(), m.load(), m.listChoices(), func() tea.Msg {
 		m.o.Loader.Prune() // in the background, after the first load read what it shows
 		return nil
 	})
@@ -562,6 +579,12 @@ func (m *Model) ensureTick() tea.Cmd {
 
 func (m *Model) onAnim() tea.Cmd {
 	m.ticking = false
+	now := m.o.Now()
+	for i, t := range m.flash {
+		if now.Sub(t) >= flashFor {
+			delete(m.flash, i) // its flash has faded
+		}
+	}
 	if m.help.open {
 		m.help.t = math.Min(1, m.help.t+0.2)
 	} else {

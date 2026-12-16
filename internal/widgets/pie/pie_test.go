@@ -51,7 +51,7 @@ func draw(p *Pane, fs []frame.Frame, w, h int, c widgets.DrawContext) *render.Ca
 }
 
 func redraw(p *Pane, w, h int, c widgets.DrawContext) *render.Canvas {
-	cv := render.NewCanvas(w, h)
+	cv := render.NewCanvas(w, h, render.DefaultUI)
 	p.Draw(cv, render.Rect{W: w, H: h}, c)
 	return cv
 }
@@ -286,7 +286,7 @@ func TestOneCategory(t *testing.T) {
 	}
 	// no gap at the top: the cell above the center at the ring is solid
 	x := p.circle.X + p.circle.W/2
-	if c := cv.At(x, p.circle.Y); c.Ch != '▀' || c.BG == render.Bg {
+	if c := cv.At(x, p.circle.Y); c.Ch != '▀' || c.BG == render.DefaultUI.Bg {
 		t.Errorf("the ring is closed at the top: %+v", c)
 	}
 	// total 0 is no data
@@ -434,7 +434,7 @@ func TestRasterize(t *testing.T) {
 	th := theme.Default
 	cs := []widgets.Category{{Label: "a", Value: 3}, {Label: "b", Value: 1}}
 	looks := Colors(cs, th, nil)
-	img := Raster(true, Turns(cs), looks, -1)(160, 160, 1)
+	img := Raster(render.DefaultUI, true, Turns(cs), looks, -1)(160, 160, 1)
 	if b := img.Bounds(); b.Dx() != 160 || b.Dy() != 160 {
 		t.Fatalf("size %v", img.Bounds())
 	}
@@ -450,10 +450,10 @@ func TestRasterize(t *testing.T) {
 	if c := at(38, 38); !near(c, looks[1].At(0)) {
 		t.Errorf("b on the ring %v", c)
 	}
-	if c := at(80, 80); c != render.Bg {
+	if c := at(80, 80); c != render.DefaultUI.Bg {
 		t.Errorf("hole %v", c)
 	}
-	if c := at(1, 1); c != render.Bg {
+	if c := at(1, 1); c != render.DefaultUI.Bg {
 		t.Errorf("corner %v", c)
 	}
 	// the gap at the top between b and a: darker than either side
@@ -462,7 +462,7 @@ func TestRasterize(t *testing.T) {
 		t.Errorf("gap %v vs %v", gap, side)
 	}
 	// a faint glow just outside the circle
-	if c := at(80+76, 80); c == render.Bg {
+	if c := at(80+76, 80); c == render.DefaultUI.Bg {
 		t.Error("no glow")
 	}
 }

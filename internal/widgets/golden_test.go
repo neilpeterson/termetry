@@ -111,7 +111,7 @@ func TestGoldenNoNewKeys(t *testing.T) {
 				t.Fatal(err)
 			}
 			p.SetData(w, tc.fs, nil)
-			c := render.NewCanvas(100, 22)
+			c := render.NewCanvas(100, 22, render.DefaultUI)
 			p.Draw(c, render.Rect{W: 100, H: 22}, ctx(st, tc.th, "Requests (sum)"))
 			golden(t, fmt.Sprintf("line-%s-%s", tc.name, st), c.String())
 		}
@@ -144,7 +144,7 @@ func TestGoldenNoNewKeys(t *testing.T) {
 		t.Fatal(err)
 	}
 	p.SetData(w, tf, nil)
-	c := render.NewCanvas(120, 20)
+	c := render.NewCanvas(120, 20, render.DefaultUI)
 	tctx := ctx("", theme.ByName("tide"), "logs · AzureDiagnostics")
 	p.Draw(c, render.Rect{W: 120, H: 20}, tctx)
 	golden(t, "table", c.String())

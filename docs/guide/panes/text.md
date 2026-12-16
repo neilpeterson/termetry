@@ -34,7 +34,7 @@ panes:
 | `-`, `*` or `1.` | A list. Indent two spaces to nest one level |
 | `>` | A quote |
 | `---` | A line across the pane |
-| `[text](https://…)` | A link. Only `https:` links work |
+| `[text](https://…)` | A link. Only `https:` links work. Unless the text is the address or its host, the host follows it, dimmed: `runbook (wiki.example.com)` |
 
 Anything else, such as tables, images or HTML, shows as written.
 

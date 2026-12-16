@@ -21,7 +21,7 @@ panes:
         label: <not a placeholder>
         metric: Requests
 `
-	d, err := Parse([]byte(src))
+	d, err := parse([]byte(src), nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -52,7 +52,7 @@ panes:
 	if err := json.Unmarshal(b, &back); err != nil || back.Label() != q.Label() || back.Params[1].Key != LabelKey {
 		t.Errorf("json round trip %s: %+v %v", b, back, err)
 	}
-	if _, err := Parse([]byte(strings.Replace(src, "label: <not a placeholder>", "label: 3", 1))); err == nil || !strings.Contains(err.Error(), "label must be text") {
+	if _, err := parse([]byte(strings.Replace(src, "label: <not a placeholder>", "label: 3", 1)), nil); err == nil || !strings.Contains(err.Error(), "label must be text") {
 		t.Errorf("a non-text label: %v", err)
 	}
 }
@@ -61,11 +61,11 @@ panes:
 // default, left out of the connector's fields.
 func TestQueryIncremental(t *testing.T) {
 	base := "name: x\npanes:\n  - title: a\n    type: line\n    query: {kind: metrics, resource: /subscriptions/<s>/resourceGroups/<g>/providers/Microsoft.Web/sites/<a>, metric: R%s}\n"
-	d, err := Parse([]byte(fmt.Sprintf(base, "")))
+	d, err := parse([]byte(fmt.Sprintf(base, "")), nil)
 	if err != nil || !d.Panes[0].AllQueries()[0].Incremental() {
 		t.Fatalf("default: %v", err)
 	}
-	d, err = Parse([]byte(fmt.Sprintf(base, ", incremental: false")))
+	d, err = parse([]byte(fmt.Sprintf(base, ", incremental: false")), nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -73,7 +73,7 @@ func TestQueryIncremental(t *testing.T) {
 	if q.Incremental() || strings.Contains(string(q.Fields()), "incremental") {
 		t.Errorf("incremental: false read as %v, fields %s", q.Incremental(), q.Fields())
 	}
-	if _, err := Parse([]byte(fmt.Sprintf(base, ", incremental: nope"))); err == nil || !strings.Contains(err.Error(), "incremental must be true or false") {
+	if _, err := parse([]byte(fmt.Sprintf(base, ", incremental: nope")), nil); err == nil || !strings.Contains(err.Error(), "incremental must be true or false") {
 		t.Errorf("bad value: %v", err)
 	}
 }

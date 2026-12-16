@@ -16,6 +16,7 @@ import (
 	"github.com/neilpeterson/termetry/internal/connect"
 	connadx "github.com/neilpeterson/termetry/internal/connect/adx"
 	connazure "github.com/neilpeterson/termetry/internal/connect/azure"
+	conndemo "github.com/neilpeterson/termetry/internal/connect/demo"
 	conngithub "github.com/neilpeterson/termetry/internal/connect/github"
 	connprom "github.com/neilpeterson/termetry/internal/connect/prometheus"
 	connsql "github.com/neilpeterson/termetry/internal/connect/sqlserver"
@@ -35,10 +36,32 @@ func Types() []widgets.Type {
 	return []widgets.Type{line.Type, table.Type, stat.Type, gauge.Type, bar.Type, pie.Type, heatmap.Type, text.Type}
 }
 
-// Connectors are the kinds of data source.
+// Connectors are the kinds of data source: the sources, then demo.
 func Connectors() []connect.Connector {
+	return append(sources(), conndemo.Connector{Sources: Demoers(), Accepts: []connect.Demoer{&connazure.Connector{}, connprom.New()}})
+}
+
+// sources are the connectors that read a real source. azure comes first:
+// the demo connection gives it what no Demoer accepts.
+func sources() []connect.Connector {
 	return []connect.Connector{&connazure.Connector{}, conngithub.New(), connsql.New(), connprom.New(), connadx.New()}
 }
+
+// Demoers are the sources that make up demo data (connect.Demoer), in the
+// order the demo connection asks them (#358).
+func Demoers() []connect.Demoer {
+	var out []connect.Demoer
+	for _, c := range sources() {
+		if d, ok := c.(connect.Demoer); ok {
+			out = append(out, d)
+		}
+	}
+	return out
+}
+
+// Demo is the demo connection `termetry demo`, `termetry export -demo` and
+// the docs' pictures draw from.
+func Demo() *conndemo.Connection { return conndemo.New(Demoers()...) }
 
 // Type finds a widget type by name.
 func Type(typ string) (widgets.Type, bool) {
@@ -51,7 +74,8 @@ func Type(typ string) (widgets.Type, bool) {
 }
 
 // Catalog checks panes, connections and queries against the lists, for
-// config validation (config.SetCatalog).
+// config validation: pass Catalog{} to config.Parse, Load, Validate,
+// LoadSettings and Watch.
 type Catalog struct{}
 
 func (Catalog) connector(typ string) connect.Connector {
@@ -62,10 +86,6 @@ func (Catalog) connector(typ string) connect.Connector {
 	}
 	return nil
 }
-
-// Use sets the catalog config validates with (once, at startup and in
-// tests).
-func Use() { config.SetCatalog(Catalog{}) }
 
 func (Catalog) PaneTypes() []string {
 	var out []string

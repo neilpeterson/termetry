@@ -81,6 +81,7 @@ var commandHelp = []helpSection{
 		{"skills", "[install]", "show the AI agent skill, or install it for your agent"},
 	}},
 	{"setup", []helpRow{
+		{"settings", "[edit | delete]", "show what settings.yaml sets, edit it or delete it"},
 		{"cache", "[clear]", "the disk cache's folder and size, or clear it"},
 		{"audit", "", "print the audit log's path (the older is audit.log.1)"},
 		{"version", "", "print the version, commit and build date"},
@@ -114,6 +115,8 @@ func printHelp(w io.Writer, fs *flag.FlagSet) {
 }
 
 type flags struct {
+	startAgent  bool   // termetry new: start the coding agent as it opens (#336)
+	agentBrief  string // and its first job
 	pixels, rng string
 	params      paramFlag
 	version     bool
@@ -160,8 +163,7 @@ func startParams(d *config.Dashboard, ps paramFlag) (map[string]string, error) {
 }
 
 func run(args []string, stdout, stderr io.Writer) int {
-	catalog.Use() // validation knows the widgets and connectors
-	settings, settingsErr := config.LoadSettings()
+	settings, settingsErr := config.LoadSettings(catalog.Catalog{})
 	if settingsErr == nil {
 		config.SetShared(settings.Connections) // settings.yaml's connections; commands that need settings report a bad file
 		config.SetFolders(settings.Dashboards)
@@ -246,6 +248,8 @@ func run(args []string, stdout, stderr io.Writer) int {
 		return 0
 	case "cache":
 		return cacheCommand(rest[1:], stdout, stderr)
+	case "settings":
+		return settingsCommand(rest[1:], stdout, stderr)
 	case "demo":
 		if len(rest) > 2 {
 			usageError(stderr, "termetry demo [sample]", "termetry")
@@ -277,7 +281,7 @@ func run(args []string, stdout, stderr io.Writer) int {
 // commands are the words that aren't a dashboard's name.
 var commands = map[string]bool{
 	"help": true, "version": true, "list": true, "validate": true, "new": true, "check": true, "export": true,
-	"skills": true, "edit": true, "audit": true, "cache": true, "demo": true,
+	"skills": true, "edit": true, "audit": true, "cache": true, "settings": true, "demo": true,
 }
 
 // checkFlags checks the flags for opening a dashboard.
@@ -345,7 +349,7 @@ func list(args []string, stdout, stderr io.Writer) int {
 }
 
 func validate(name string, stdout, stderr io.Writer) int {
-	if _, err := config.LoadSettings(); err != nil { // its connections and folders are part of every dashboard
+	if _, err := config.LoadSettings(catalog.Catalog{}); err != nil { // its connections and folders are part of every dashboard
 		fail(stderr, err)
 		return 1
 	}
@@ -354,7 +358,7 @@ func validate(name string, stdout, stderr io.Writer) int {
 		fail(stderr, err)
 		return 1
 	}
-	d, err := config.Load(path)
+	d, err := config.Load(path, catalog.Catalog{})
 	if err != nil {
 		fail(stderr, err)
 		return 1
@@ -371,6 +375,7 @@ func validate(name string, stdout, stderr io.Writer) int {
 // newFlags are `termetry new`'s flags.
 func newFlags(stderr io.Writer) *flag.FlagSet {
 	fs := flag.NewFlagSet("termetry new", flag.ContinueOnError)
+	fs.Bool("no-agent", false, "open the new dashboard without starting your coding agent")
 	quiet(fs)
 	return fs
 }
@@ -381,33 +386,51 @@ func newCommand(args []string, stdout, stderr io.Writer) int {
 	if err := fs.Parse(args); err != nil {
 		return flagError(err, stdout, stderr, "termetry new", func(w io.Writer) {
 			s := styleFor(w)
-			writeHelp(w, s.bold("termetry new")+" "+"· start a dashboard from the example", helpPage{
-				intro:    "Writes the example as <name>.yaml in this folder, with <placeholders> for your resource IDs. It never overwrites a file.",
+			writeHelp(w, s.bold("termetry new")+" "+"· start a dashboard", helpPage{
+				intro:    "Writes <name>.yaml in this folder: a line chart and a table on sample data. In a terminal it then opens it and starts your coding agent beside it, which asks what you'd like to build. It never overwrites a file.",
 				usage:    []helpRow{{"termetry new", "<name>", ""}},
-				examples: []string{"termetry new web-app"},
+				sections: []helpSection{{"flags", flagRows(fs, nil, "no-agent")}},
+				examples: []string{"termetry new web-app", "termetry new web-app -no-agent"},
 			})
 		})
 	}
-	if fs.NArg() != 1 {
+	args = fs.Args()
+	// -no-agent may come after the name and source too
+	noAgent := fs.Lookup("no-agent").Value.String() == "true"
+	var pos []string
+	for _, a := range args {
+		if a == "-no-agent" || a == "--no-agent" {
+			noAgent = true
+			continue
+		}
+		pos = append(pos, a)
+	}
+	if len(pos) != 1 {
 		usageError(stderr, "termetry new <name>", "termetry new")
 		return 2
 	}
-	s, ok := findSample(examples.DefaultNew, stderr)
-	if !ok {
-		return 1
+	path, code := newDashboard(pos[0], examples.Named{Name: "starter", File: "starter.yaml", YAML: examples.Starter}, stdout, stderr)
+	if code != 0 || !isatty.IsTerminal(os.Stdout.Fd()) {
+		return code
 	}
-	return newDashboard(fs.Arg(0), s, stdout, stderr)
+	return openNew(path, !noAgent, stderr)
 }
 
 // topName is the dashboard's name line (panes' keys are indented).
 var topName = regexp.MustCompile(`(?m)^name: [^\r\n]*`)
 
 // newDashboard writes sample s as <name>.yaml in the current folder.
-func newDashboard(name string, s examples.Named, stdout, stderr io.Writer) int {
+// openNew opens a dashboard new just wrote, starting the coding agent with
+// the starter's brief unless agent is false.
+func openNew(path string, agent bool, stderr io.Writer) int {
+	return open(path, flags{pixels: "auto", startAgent: agent, agentBrief: examples.StarterBrief}, stderr)
+}
+
+func newDashboard(name string, s examples.Named, stdout, stderr io.Writer) (string, int) {
 	base := strings.TrimSuffix(strings.TrimSuffix(filepath.Base(name), ".yaml"), ".yml")
 	if strings.Trim(base, ". ") == "" || base == string(filepath.Separator) {
 		failf(stderr, "%q isn't a dashboard name: use letters, such as web-app", name)
-		return 2
+		return "", 2
 	}
 	path := base + ".yaml"
 	// every save writes version: first (spec, Versions), before name:
@@ -421,7 +444,7 @@ func newDashboard(name string, s examples.Named, stdout, stderr io.Writer) int {
 	f, err := os.OpenFile(path, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o644)
 	if errors.Is(err, os.ErrExist) {
 		failf(stderr, "%s already exists", path)
-		return 1
+		return "", 1
 	}
 	if err == nil {
 		_, err = f.Write(src)
@@ -431,11 +454,11 @@ func newDashboard(name string, s examples.Named, stdout, stderr io.Writer) int {
 	}
 	if err != nil {
 		fail(stderr, err)
-		return 1
+		return "", 1
 	}
 	st := styleFor(stdout)
-	fmt.Fprintf(stdout, "%swrote %s: %s %s\n", st.mark("ok"), st.bold(path), st.dim("fill in the <placeholders> with your resource IDs, then run:"), "termetry "+base)
-	return 0
+	fmt.Fprintf(stdout, "%swrote %s: %s %s\n", st.mark("ok"), st.bold(path), st.dim("its panes show sample data until you point them at yours; open it with"), "termetry "+base)
+	return path, 0
 }
 
 func edit(name string, stderr io.Writer) int {
@@ -444,6 +467,16 @@ func edit(name string, stderr io.Writer) int {
 		fail(stderr, err)
 		return 1
 	}
+	if err := runEditor(path); err != nil {
+		fail(stderr, err)
+		return 1
+	}
+	return 0
+}
+
+// runEditor opens path in $VISUAL, else $EDITOR, else vi (notepad on
+// Windows), and waits for it.
+func runEditor(path string) error {
 	ed := os.Getenv("VISUAL")
 	if ed == "" {
 		ed = os.Getenv("EDITOR")
@@ -457,11 +490,7 @@ func edit(name string, stderr io.Writer) int {
 	parts := strings.Fields(ed)
 	cmd := exec.Command(parts[0], append(parts[1:], path)...)
 	cmd.Stdin, cmd.Stdout, cmd.Stderr = os.Stdin, os.Stdout, os.Stderr
-	if err := cmd.Run(); err != nil {
-		fail(stderr, err)
-		return 1
-	}
-	return 0
+	return cmd.Run()
 }
 
 // folderArg is the folder name asks for, if it does (#224): it ends with a
@@ -485,7 +514,7 @@ func open(name string, f flags, stderr io.Writer) int {
 		raw  []byte
 		d    = &config.Dashboard{} // the picker: nothing open until picked
 	)
-	settings, err := config.LoadSettings()
+	settings, err := config.LoadSettings(catalog.Catalog{})
 	if err != nil {
 		fail(stderr, err)
 		return 1
@@ -517,7 +546,7 @@ func open(name string, f flags, stderr io.Writer) int {
 	}
 
 	cs := catalog.Connectors()
-	s := &session{hist: history.Default()}
+	s := &session{hist: history.Default(catalog.Catalog{})}
 	defer s.stopWatch()
 
 	comp := compositor(f)
@@ -536,6 +565,8 @@ func open(name string, f flags, stderr io.Writer) int {
 		Pick:       name == "",
 		Version:    buildInfo().Version,
 		Agent:      settings.CodingAgent,
+		StartAgent: f.startAgent,
+		AgentBrief: f.agentBrief,
 	})
 	s.prog = program(m, comp)
 	if path != "" {
@@ -554,7 +585,7 @@ func load(name string) (string, []byte, *config.Dashboard, error) {
 	if err != nil {
 		return "", nil, nil, err
 	}
-	d, err := config.Parse(raw)
+	d, err := config.Parse(raw, catalog.Catalog{})
 	if err != nil {
 		return "", nil, nil, fmt.Errorf("%s: %w", filepath.Base(path), err)
 	}
@@ -607,7 +638,7 @@ func (s *session) watch(path string, raw []byte, d *config.Dashboard) {
 	s.hist.SaveBytes(path, raw, history.ByStart, "opened")
 	s.tidy.Do(func() { go s.hist.RemoveMissing(time.Now()) }) // the first dashboard opened (#203)
 	prev := d
-	stop, err := config.Watch(path, func(nd *config.Dashboard, raw []byte, err error) {
+	stop, err := config.Watch(path, catalog.Catalog{}, func(nd *config.Dashboard, raw []byte, err error) {
 		if err != nil {
 			s.prog.Send(app.ReloadMsg{Err: err})
 			return

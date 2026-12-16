@@ -27,7 +27,9 @@ You return frames as the query made them; termetry prepares them per widget. `li
 
 Pick the kind from what the query asked for, not from what came back: a query that bins by the grain is a series even when it returns no rows.
 
-Other `Meta` fields: `Fetched` (when the data was read; required), `Grain` (a series' bucket size, the one the source actually used: at least the window's) and `Capped` (the row cap the query hit, 0 for none).
+Other `Meta` fields: `Fetched` (when the data was read; required), `Grain` (a series' bucket size, the one the source actually used: at least the window's), `Capped` (the cap the query hit, 0 for none), `CappedOf` (what `Capped` counts, plural, when it isn't the frame's rows: a source that reads records and makes rows from them, such as events or items, names them, so `termetry check` warns in the right terms) and `From`.
+
+`Meta.From` is for a source that returns newest records first and stops at a cap (#352). When a capped read didn't reach back to the window's start, the buckets before its oldest record weren't read, not empty. Set `From` to the start of the first whole bucket you read (the oldest record's bucket, plus one grain), drop records before it, and termetry's pivot starts the chart's grid there instead of drawing the unread time as 0. Leave it zero when the read wasn't capped or reached the window's start. The azure `activity-log` count does this (`internal/connect/azure/activity.go`).
 
 A field's `Config.Aggregation` (`sum`, `avg`, `min`, `max`, `count`) is how each value was made, separate from the kind: widgets total sums and counts over a range and show the last value of the others, a field with no aggregation included. Every widget applies this one rule (`widgets.Totals`, #265). The connector sets it: the core reads nothing from a field's name, and a field without one is `last` (#268). A connector whose query language names columns as KQL does can call `connect.AggregationsFromNames` (azure logs and sqlserver do: `count_`, `sum_*`, `avg_*`, `min_*`, `max_*`, `percentile*`). `Config.Unit` is the unit as the source reports it, from termetry's list (`count`, `ms`, `seconds`, `percent`, `bytes`, `bytes/s`, `count/s`, `ratio`).
 
@@ -46,11 +48,18 @@ A connector that keeps files of its own in the cache folder (azure: `regions.jso
 
 Series frames: times are bucket starts in UTC. A missing bucket may be absent or `nil`; termetry fills it (0 for sums and counts, the last value carried forward otherwise).
 
+A source that answers with records (issues, runs, Activity Log operations) rather than numbers builds its frames from them with the helpers in `internal/connect/items.go`, as the github and azure `activity-log` kinds do:
+
+- `connect.Table(cols, names, items)` is a table of the columns a query chose, in its order: each `connect.Col(name, type, get)` reads one value from a record, and `connect.ColumnNames(cols)` lists their names in order.
+- `connect.Count[T]{At, Split, Values, FoldCase}.Frame(items, w)` counts records per bucket of the window's grain as a `series-long` frame (time, the split if any, `count`, with unit and aggregation `count`). A record counts under each of its split values; `FoldCase` merges values that differ only in case.
+
+The demo builds its made-up records into frames with the same calls, so real and demo frames can't drift.
+
 ## No data and errors
 
 - **No data** is a frame of the right kind with no rows. The pane says `no data for this range`.
 - A query succeeds or fails as a whole.
-- **Sign-in:** termetry never signs in. An error that means the user must sign in implements `connect.SignIn` (`SignInCommand() string`, for example `az login` or `gh auth login`), and its message names that command.
+- **Sign-in:** termetry never signs in. An error that means the user must sign in has a `SignInCommand() string` method (for example `az login` or `gh auth login`), and its message names that command; `connecttest.SignInCommand` reads it.
 - **Error detail:** keep the message short (panes show it). When the source explains a failure at more length (where a query failed to parse), the error implements `connect.Explained` (`ErrorDetail() string`); `termetry check` and the query editor add it after the message.
 - **Throttling:** an error that implements `data.Delayer` (`Delay() time.Duration`) makes the loader back off for that long.
 - Any other error's message is shown in the pane as is: write it for the user.
@@ -73,7 +82,43 @@ type Connection interface {
 }
 ```
 
-Optional, found by type assertion on the connection: `Describer` (a query's short name for the title, a caption, and an empty message), `Keyer` (a hash of the resolved settings, part of the cache key: cover every setting that changes results, never a secret), `Choices` (a parameter's choices), `Incremental` (which queries a live refresh may fetch only the newest buckets of, spliced onto the cache: answer true only when each bucket's value depends on that bucket's rows alone) and `Batcher` (`QueryMany`: answer several queries in one call, a result per query in order; the loader calls it once per group of a round's due queries on the connection with the same window).
+Optional, found by type assertion on the connection: `Describer` (see below), `Keyer` (a hash of the resolved settings, part of the cache key: cover every setting that changes results, never a secret), `Chooser` (a parameter's choices), `Incremental` (which queries a live refresh may fetch only the newest buckets of, spliced onto the cache: answer true only when each bucket's value depends on that bucket's rows alone) and `Batcher` (`QueryMany`: answer several queries in one call, a result per query in order; the loader calls it once per group of a round's due queries on the connection with the same window) and `Reacher` (`Reach`: the hosts the connection contacts and how it signs in, from its settings; `termetry check` lists them so a shared file says where it sends requests, #365. Every connector implements it: a test in internal/catalog checks).
+
+Optional on the `Connector`: `ConnectionQueryChecker` (`CheckQueryOn`: a query check that also reads the settings of the connection it runs on; validation calls it in place of `CheckQuery`), `CacheFiler` (see Frames) and `Demoer` (see The demo).
+
+`Describe(q)` returns a `connect.Description`, so panes never read your query keys:
+
+- `Name`: a short name for the pane's title (azure: the resource's name).
+- `Caption`: what the query reads, for the bottom border (azure: `Requests (sum) by Code`).
+- `From`: the service, for `loading 4h from …` (azure: `Azure Monitor`, `Log Analytics`).
+- `Empty`: what to say when the query returns no rows ("" for a plain one).
+- `Snapshot`: the result doesn't depend on the window, because the query reads what exists now (an inventory: azure `resource-graph`). termetry then fetches no previous window for it, so a pane that compares with one (`stat`'s delta) shows no delta (#350). Set it only for such queries; a pane is a snapshot when all its queries are.
+
+A connection without `Describer` gets the query's kind as its caption and the connection's name as `From`.
+
+## The demo
+
+`termetry demo`, `termetry export -demo`, a file's `demo` connection and the docs' pictures read made-up data instead of a source. A connector supports them by implementing `connect.Demoer` on its `Connector` (no connection is opened, and there are no settings):
+
+```go
+type Demoer interface {
+    Connector
+    Demo(q Query, w data.Window, s DemoState) ([]frame.Frame, error)
+    DemoDescribe(q Query) Description
+}
+type DemoState struct {
+    Now      time.Time // stamps frames (Meta.Fetched); values never depend on it
+    Incident time.Time // when the demo's made-up incident starts; zero for none
+}
+```
+
+- `Demo` answers a query with frames of the kinds and columns the real connection returns for it. Build them with the connection's own frame code (made-up items through github's, made-up events through azure's `activity-log`), so demo frames can't drift from real ones.
+- Every value is a function of the query and the window's buckets (`internal/connect/noise`), never of the clock or a random seed, so refreshes, zooms, the previous window and tests see the same numbers. `s.Now` only stamps `Meta.Fetched`.
+- `DemoDescribe` is the description the connection would give, with no settings to name it from and no `<placeholder>` brackets. Leave `From` empty: the demo connection sets it.
+- A connector with no demo data yet returns an error from `Demo` that says so (sqlserver: `the demo doesn't run SQL queries`).
+- Keep the demo code in your package and unexported (`demo.go`, `demo_*.go`): nothing outside your package calls it.
+
+The demo connection (`internal/connect/demo`) imports no connector. `internal/catalog` hands it the Demoers in `Connectors()` order; it sends each query to the first whose `CheckQuery` accepts it, and to the first (azure) when none does. Kinds are unique across connectors, so the order only decides that fallback.
 
 `type` and `cache` (#225: `cache: false` keeps a connection's results off disk) are termetry's own keys: neither is in the `cfg` your connector gets, and the dashboard schema adds both, so don't declare or check them.
 
@@ -96,6 +141,6 @@ Optional, found by type assertion on the connection: `Describer` (a query's shor
 1. A spec decision for its query kinds, settings and messages (docs/spec.md), and an issue.
 2. A package under `internal/connect/<name>` with the `Connector` and `Connection`.
 3. One line in `catalog.Connectors()`.
-4. Answers for its queries in the demo connector, so `termetry demo` and tests work without the source.
+4. `connect.Demoer` on the connector (see The demo), so `termetry demo`, pictures and tests work without the source. Nothing in the demo connection changes.
 5. A conformance test with `connecttest`.
 6. The user guide for its settings and queries (a page in docs/guide/connections/, listed in that folder's README.md and in site/data/nav.yaml).

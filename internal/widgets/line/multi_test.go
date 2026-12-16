@@ -170,7 +170,7 @@ func thresholdPane(crit float64) (*Pane, data.Window) {
 // the last value at a level takes its color in the legend and its tag.
 func TestThresholds(t *testing.T) {
 	plain := func(p *Pane, w data.Window, style string) (*render.Canvas, string) {
-		c := render.NewCanvas(90, 20)
+		c := render.NewCanvas(90, 20, render.DefaultUI)
 		p.Draw(c, render.Rect{W: 90, H: 20}, widgets.DrawContext{Window: w, Theme: theme.Default, Hover: -1, Now: now.Add(time.Hour),
 			Desc: []connect.Description{{Name: "apim", Caption: "Latency (avg)"}}})
 		return c, c.Plain()
@@ -188,7 +188,7 @@ func TestThresholds(t *testing.T) {
 			t.Errorf("%s: tags:\n%s", st, out)
 		}
 		// the rule: a row of single left braille dots in the dimmed warn color
-		dim := render.Lerp(render.Bg, render.StatusWarn, 0.5)
+		dim := render.Lerp(render.DefaultUI.Bg, render.StatusWarn, 0.5)
 		n := 0
 		for y := 0; y < c.H; y++ {
 			for x := 0; x < c.W; x++ {
@@ -211,8 +211,8 @@ func TestThresholds(t *testing.T) {
 		t.Error("critical wins")
 	}
 	if rs := thresholdRules(Series{Conf: map[string]config.FieldConfig{"a": {Thresholds: &config.Thresholds{Warn: fp(5), Critical: fp(9)}},
-		"b": {Thresholds: &config.Thresholds{Warn: fp(9)}}}}, []chart.Line{{Key: "a"}, {Key: "b"}}, "", -1, theme.Default); len(rs) != 2 ||
-		rs[1].Color != render.Lerp(render.Bg, render.StatusError, 0.5) {
+		"b": {Thresholds: &config.Thresholds{Warn: fp(9)}}}}, []chart.Line{{Key: "a"}, {Key: "b"}}, "", -1, render.DefaultUI); len(rs) != 2 ||
+		rs[1].Color != render.Lerp(render.DefaultUI.Bg, render.StatusError, 0.5) {
 		t.Errorf("deduplicated by value, critical wins: %+v", rs)
 	}
 }

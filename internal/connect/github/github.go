@@ -362,7 +362,14 @@ var (
 	_ connect.Keyer                  = (*Connection)(nil)
 	_ connect.Describer              = (*Connection)(nil)
 	_ connect.Incremental            = (*Connection)(nil)
+	_ connect.Reacher                = (*Connection)(nil)
 )
+
+// Reach (connect.Reacher): its REST API host, signed in with gh.
+func (c *Connection) Reach() connect.Reach {
+	api, _ := apiHost(c.s.Host)
+	return connect.Reach{Hosts: []string{api}, SignIn: loginCommand(c.s.Host)}
+}
 
 // Connection runs issues, prs and runs queries against one host.
 type Connection struct {
@@ -398,12 +405,11 @@ func (c *Connection) Incremental(q connect.Query) bool {
 // Describe names a query's repository and says what it reads.
 func (c *Connection) Describe(q connect.Query) connect.Description {
 	v, _ := decode(q.Fields)
-	return Describe(v.Kind, c.repo(v), q.Fields)
+	return describe(v.Kind, c.repo(v), q.Fields)
 }
 
-// Describe is the description of a github query on repo (the demo
-// connection uses it too).
-func Describe(kind, repo string, fields json.RawMessage) connect.Description {
+// describe is the description of a github query on repo.
+func describe(kind, repo string, fields json.RawMessage) connect.Description {
 	v, _ := decode(fields)
 	if repo == "" {
 		repo = v.Repo

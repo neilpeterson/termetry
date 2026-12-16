@@ -258,12 +258,12 @@ func TestPagingAndCap(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if fs[0].Len() != 150 || fs[0].Meta.Capped != 150 || len(f.seen) != 2 {
+	if fs[0].Len() != 150 || fs[0].Meta.Capped != 150 || fs[0].Meta.CappedOf != "items" || len(f.seen) != 2 {
 		t.Errorf("%d rows, capped %d, %d requests", fs[0].Len(), fs[0].Meta.Capped, len(f.seen))
 	}
 	f.seen = nil
 	fs, _ = conn.Query(context.Background(), q(`{"kind":"issues","count":"created"}`), w)
-	if len(f.seen) != 3 || fs[0].Meta.Capped != 0 {
+	if len(f.seen) != 3 || fs[0].Meta.Capped != 0 || fs[0].Meta.CappedOf != "" {
 		t.Errorf("count: %d requests, capped %d", len(f.seen), fs[0].Meta.Capped)
 	}
 	if v, _ := fs[0].Fields[1].Float(0); v != 250 {
@@ -321,7 +321,7 @@ func TestFrames(t *testing.T) {
 	}
 	// Items outside the window, or at its end, aren't counted.
 	items := []Item{{Created: w.Start.Add(-time.Second)}, {Created: w.End}, {Created: w.Start}}
-	f = Frames(json.RawMessage(`{"kind":"issues","count":"created"}`), items, w, now)[0]
+	f = frames(mustDecode(t, `{"kind":"issues","count":"created"}`), items, w, now, 0)[0]
 	if f.Len() != 1 {
 		t.Errorf("%d buckets", f.Len())
 	}
@@ -515,4 +515,13 @@ func TestHarden(t *testing.T) {
 	if err == nil || strings.Contains(err.Error(), "https://") || !strings.Contains(err.Error(), "connection refused") {
 		t.Errorf("error: %v", err)
 	}
+}
+
+func mustDecode(t *testing.T, s string) query {
+	t.Helper()
+	v, err := decode(json.RawMessage(s))
+	if err != nil {
+		t.Fatal(err)
+	}
+	return v
 }

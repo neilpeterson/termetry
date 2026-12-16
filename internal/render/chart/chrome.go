@@ -45,7 +45,7 @@ func Axis(c *render.Canvas, gr render.Rect, lblX int, sc Scale, unit string, dec
 			ch = '━'
 		}
 		for x := gr.X; x < gr.X+gr.W; x++ {
-			c.Set(x, y, ch, render.Grid, false)
+			c.Set(x, y, ch, c.UI.Grid, false)
 		}
 	}
 }
@@ -121,7 +121,7 @@ func Overlay(c *render.Canvas, gr render.Rect, frac float64, t Time, lines []Lin
 	cx := gr.X + min(gr.W-1, int(frac*float64(gr.W)))
 	for y := gr.Y; y < gr.Y+gr.H; y++ {
 		if p := c.At(cx, y); p != nil && crossable(p.Ch) {
-			p.Ch, p.FG = '│', render.Cross
+			p.Ch, p.FG = '│', c.UI.Cross
 		}
 	}
 	idx := min(t.N-1, int(math.Round(frac*float64(t.N-1))))
@@ -168,8 +168,8 @@ func Tip(c *render.Canvas, gr render.Rect, cx, top int, when string, rows [][2]s
 		tx = cx - 3 - w
 	}
 	box := render.Rect{X: tx, Y: top, W: w, H: h}
-	c.Fill(box, render.TipBg)
-	c.Frame(box, render.Border)
+	c.Fill(box, c.UI.TipBg)
+	c.Frame(box, c.UI.Border)
 	c.Text(tx+2, box.Y+1, when, render.Title, true)
 	for i, r := range rows {
 		y := box.Y + 2 + i
@@ -191,7 +191,7 @@ func Selection(c *render.Canvas, gr render.Rect, a, b float64, t Time, accent re
 	}
 	x0 := gr.X + int(a*float64(gr.W))
 	x1 := gr.X + min(gr.W-1, int(b*float64(gr.W)))
-	hl := render.Lerp(render.Bg, accent, 0.22)
+	hl := render.Lerp(c.UI.Bg, accent, 0.22)
 	for x := x0; x <= x1; x++ {
 		for y := gr.Y; y < gr.Y+gr.H; y++ {
 			c.Paint(x, y, hl)
@@ -211,7 +211,7 @@ func Selection(c *render.Canvas, gr render.Rect, a, b float64, t Time, accent re
 	n := render.Width(lbl)
 	lx := max(gr.X, min(gr.X+gr.W-n, (x0+x1)/2-n/2))
 	for i := 0; i < n; i++ {
-		c.Paint(lx+i, gr.Y-1, render.Lerp(render.Bg, accent, 0.55))
+		c.Paint(lx+i, gr.Y-1, render.Lerp(c.UI.Bg, accent, 0.55))
 	}
 	c.Text(lx, gr.Y-1, lbl, render.Title, true)
 }
@@ -250,12 +250,12 @@ func LegendSpans(c *render.Canvas, x, y, xEnd int, entries []LegendEntry) (int, 
 			break
 		}
 		x0 := x
-		sw, lab, tone := e.Swatch(), render.Dim, render.Title
+		sw, lab, tone := e.Swatch(c.UI), render.Dim, render.Title
 		if e.Toned {
 			tone = e.Tone
 		}
 		if e.Dim { // a hidden series: faded, so it can be clicked back
-			lab = render.Lerp(render.Bg, render.Dim, 0.55)
+			lab = render.Lerp(c.UI.Bg, render.Dim, 0.55)
 			tone = lab
 		}
 		c.Set(x, y, '━', sw, true)
@@ -285,10 +285,10 @@ type LegendEntry struct {
 	Error bool
 }
 
-// Swatch is the entry's swatch color: faded when it's hidden.
-func (e LegendEntry) Swatch() render.RGB {
+// Swatch is the entry's swatch color on ui: faded when it's hidden.
+func (e LegendEntry) Swatch(ui render.UI) render.RGB {
 	if e.Dim {
-		return render.Lerp(render.Bg, e.Color, 0.35)
+		return render.Lerp(ui.Bg, e.Color, 0.35)
 	}
 	return e.Color
 }

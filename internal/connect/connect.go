@@ -13,6 +13,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"time"
 
 	"github.com/neilpeterson/termetry/internal/config"
 	"github.com/neilpeterson/termetry/internal/data"
@@ -44,6 +45,31 @@ type CacheFiler interface {
 // CheckQuery when the connector has it.
 type ConnectionQueryChecker interface {
 	CheckQueryOn(cfg, fields json.RawMessage) error
+}
+
+// Demoer is a connector that makes up data for its own queries, for the
+// demo connection (`termetry demo`, a file's `demo` connection, the docs'
+// pictures) (#358). The demo connection imports no connector: it is given
+// the Demoers and sends each query to the first whose CheckQuery accepts
+// it. Made-up values are a function of the query and the window's buckets,
+// never of the clock or a random seed, so refreshes, zooms and tests see
+// the same numbers. Found by type assertion on the connector: no
+// connection is opened, and a Demoer needs no settings.
+type Demoer interface {
+	Connector
+	// Demo answers q for w with made-up frames, of the kinds and columns
+	// the real connection returns for q.
+	Demo(q Query, w data.Window, s DemoState) ([]frame.Frame, error)
+	// DemoDescribe describes q as the real connection would, without
+	// settings or <placeholder> brackets. The demo connection sets From.
+	DemoDescribe(q Query) Description
+}
+
+// DemoState is what made-up data may depend on besides the query and the
+// window.
+type DemoState struct {
+	Now      time.Time // stamps frames (Meta.Fetched); values never depend on it
+	Incident time.Time // when the demo's made-up incident starts; zero for none
 }
 
 // Env is what termetry hands a connector when it opens a connection. Empty
@@ -96,6 +122,9 @@ type Description struct {
 	Caption string // what the query reads (azure: "Requests (sum) by Code", or the log table)
 	From    string // the service, for "loading 4h from …" (azure: Azure Monitor, Log Analytics)
 	Empty   string // what to say when a query returns no rows ("" = a plain "no rows")
+	// Snapshot: the result doesn't depend on the window (an inventory), so
+	// there's no previous window to compare with (#350).
+	Snapshot bool
 }
 
 // Describer is a connection that describes its queries.
@@ -116,6 +145,23 @@ func describeKind(conn Connection, q Query) Description {
 	var v struct{ Kind string }
 	json.Unmarshal(q.Fields, &v)
 	return Description{Caption: v.Kind, From: conn.Name()}
+}
+
+// Reach is where a connection's requests go and how it signs in (#365):
+// `termetry check` lists it, so a file from someone else says what it will
+// contact before it's opened.
+type Reach struct {
+	// Hosts are the hosts it can contact, from its settings or fixed by its
+	// source; a name family is written *.suffix. None: it makes no requests.
+	Hosts []string
+	// SignIn is how it signs in, as a command or method ("az login",
+	// "gh auth login"); "" for no sign-in.
+	SignIn string
+}
+
+// Reacher is a connection that says where its requests go.
+type Reacher interface {
+	Reach() Reach
 }
 
 // Keyer is a connection that says what it reads from: its type and a hash

@@ -502,7 +502,7 @@ func (d *Dashboard) resolveWith(vals map[string]string) (*Dashboard, error) {
 // picks (connection: ${env}, #237). The parameter must be a choice, so every
 // value is known: each must name a connection, and the query must be valid
 // on it.
-func checkConnectionChoices(d *Dashboard) []error {
+func checkConnectionChoices(d *Dashboard, cat Catalog) []error {
 	var errs []error
 	for i, p := range d.Panes {
 		for j, q := range p.AllQueries() {
@@ -565,8 +565,8 @@ func checkConnectionChoices(d *Dashboard) []error {
 				c, found := r.Connection(rq.Connection)
 				if !found {
 					qe("with %s: no connection named %q (declare it under connections)", at[k], rq.Connection)
-				} else if catalog != nil {
-					if err := catalog.CheckQuery(c, rq); err != nil {
+				} else if cat != nil {
+					if err := cat.CheckQuery(c, rq); err != nil {
 						qe("with %s: %v", at[k], err)
 					}
 				}

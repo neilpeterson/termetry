@@ -99,8 +99,7 @@ func fake() *connect.Fake {
 
 func run(t *testing.T, timeout time.Duration) check.Report {
 	t.Helper()
-	catalog.Use()
-	d, err := config.Parse([]byte(Dashboard))
+	d, err := config.Parse([]byte(Dashboard), catalog.Catalog{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -153,6 +152,48 @@ func TestTimeout(t *testing.T) {
 	}
 }
 
+// reacher is a fake connection that says where it goes.
+type reacher struct {
+	*connect.Fake
+	r connect.Reach
+}
+
+func (c reacher) Reach() connect.Reach { return c.r }
+
+// TestReach (#365): the report lists each connection the panes use, once,
+// in the order the file first uses it, with its hosts and sign-in; a
+// connection that contacts nothing has no hosts, one that doesn't say has
+// null; a text pane's isn't listed.
+func TestReach(t *testing.T) {
+	d, err := config.Parse([]byte(`name: reach
+connections:
+  prom: {type: prometheus, url: https://prom.example.com}
+  sample: {type: demo}
+panes:
+  - {title: a, type: line, query: {connection: prom, kind: range, promql: up}}
+  - {title: b, type: table, query: {connection: sample, kind: logs, kql: T}}
+  - {title: c, type: line, query: {connection: prom, kind: range, promql: up}}
+  - {title: d, type: line, query: {kind: metrics, resource: `+res+`, metric: RequestCount, aggregation: sum}}
+  - {title: e, type: text, options: {content: hi}}
+`), catalog.Catalog{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	w := data.PresetWindow("1h", time.Date(2026, 12, 9, 12, 0, 0, 0, time.UTC))
+	r := check.Run(context.Background(), d, check.Options{
+		File: "reach.yaml", Window: w, Connectors: catalog.Connectors(),
+		Connections: map[string]connect.Connection{
+			"azure": fake(),
+			"prom":  reacher{fake(), connect.Reach{Hosts: []string{"prom.example.com"}}},
+		},
+	})
+	got, _ := json.Marshal(r.Connections)
+	want := `[{"name":"prom","type":"prometheus","hosts":["prom.example.com"]},{"name":"sample","type":"demo","hosts":[]},{"name":"azure","type":"azure","hosts":null}]`
+	if string(got) != want {
+		t.Errorf("connections:\n got %s\nwant %s", got, want)
+	}
+}
+
 type detailed struct{}
 
 func (detailed) Error() string       { return "bad request: BadArgumentError" }
@@ -169,7 +210,6 @@ func TestDescribeDetail(t *testing.T) {
 // TestJudgeLint (#213): a bar or pie whose categories would all show one
 // displayName is a warning; distinct names are fine.
 func TestJudgeLint(t *testing.T) {
-	catalog.Use()
 	w := data.PresetWindow("1h", time.Date(2026, 12, 9, 12, 0, 0, 0, time.UTC))
 	fs := []frame.Frame{{Meta: frame.Meta{Type: frame.Table}, Fields: []frame.Field{
 		{Name: "ApiId", Type: frame.String, Values: []any{"orders", "users"}},
@@ -187,5 +227,33 @@ func TestJudgeLint(t *testing.T) {
 		if got.Status != check.OK {
 			t.Errorf("%s template: %s %v", typ, got.Status, got.Problems)
 		}
+	}
+}
+
+// TestCappedOf: a cap on the records a source makes rows from (events,
+// items) is named as such, not as rows the pane doesn't have (#379).
+func TestCappedOf(t *testing.T) {
+	d, err := config.Parse([]byte(`name: events
+panes:
+  - title: operations
+    type: table
+    query: {kind: logs, resource: `+res+`, kql: Events}
+`), catalog.Catalog{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	conn := &connect.Fake{Fn: func(connect.Query, data.Window) ([]frame.Frame, error) {
+		fs := table(69, 200)
+		fs[0].Meta.CappedOf = "events"
+		return fs, nil
+	}}
+	r := check.Run(context.Background(), d, check.Options{
+		File: "events.yaml", Window: data.PresetWindow("1h", time.Date(2026, 12, 9, 12, 0, 0, 0, time.UTC)),
+		Connections: map[string]connect.Connection{"azure": conn},
+	})
+	p := r.Panes[0]
+	want := "stopped at 200 events (the query's limit): the pane leaves out the rest"
+	if p.Status != check.Warn || len(p.Problems) != 1 || p.Problems[0] != want || p.Queries[0].CappedOf != "events" {
+		t.Errorf("got %s %q (capped of %q), want warn %q", p.Status, p.Problems, p.Queries[0].CappedOf, want)
 	}
 }

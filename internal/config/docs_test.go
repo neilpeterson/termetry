@@ -7,6 +7,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/neilpeterson/termetry/internal/catalog"
 	"github.com/neilpeterson/termetry/internal/config"
 )
 
@@ -55,7 +56,7 @@ func TestDocExamples(t *testing.T) {
 				continue // not a dashboard (a settings file)
 			}
 			n++
-			if _, err := config.Parse([]byte(b)); err != nil {
+			if _, err := config.Parse([]byte(b), catalog.Catalog{}); err != nil {
 				t.Errorf("%s: example %q doesn't validate: %v", filepath.Base(f), firstLine(b), err)
 			} else if config.IsOld([]byte(b)) && !strings.HasPrefix(b, "name: old format") { // versions.md shows one on purpose
 				t.Errorf("%s: example %q is in an old form: name each query's connection", filepath.Base(f), firstLine(b))

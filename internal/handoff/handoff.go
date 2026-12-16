@@ -22,7 +22,7 @@ type Agent struct {
 	// starts an interactive session with it).
 	PromptArgs []string
 	// Launch, when set, starts it instead of Command (settings.yaml's
-	// coding_agent.command, such as [agency, copilot]).
+	// coding_agent.command, such as a wrapper: [my-wrapper, copilot]).
 	Launch []string
 	// Skills are the folders it reads skills from, the project's (relative
 	// to the dashboard's folder) and the user's (~ is the home folder).
@@ -100,6 +100,7 @@ func names(display bool) string {
 
 // Request is one hand-off.
 type Request struct {
+	Brief   string // what the agent is asked to do first; empty: read the file and ask what to change
 	Agent   Agent
 	Version string // termetry's, for the skill's stamp
 	Path    string // the dashboard file

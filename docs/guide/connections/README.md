@@ -4,11 +4,12 @@ A connection is where data comes from. termetry signs in with tools you already 
 
 | Type | Reads | Sign in with |
 |---|---|---|
-| [`azure`](azure.md) | Azure Monitor metrics, Log Analytics and Application Insights logs | `az login` |
+| [`azure`](azure.md) | Azure Monitor metrics, Log Analytics and Application Insights logs, Resource Graph inventory, the Activity Log | `az login` |
 | [`github`](github.md) | Issues, pull requests and Actions runs | `gh auth login` |
 | [`sqlserver`](sqlserver.md) | SQL queries on Azure SQL and SQL Server | `az login` |
 | [`prometheus`](prometheus.md) | PromQL on Prometheus and Azure Monitor managed Prometheus | `az login`, or nothing for your own server |
 | [`adx`](adx.md) | KQL on Azure Data Explorer and Fabric Eventhouses | `az login` |
+| [`demo`](#sample-data) | Sample data, until a pane is pointed at a real connection | nothing |
 
 Declare a connection under `connections:`, with any name you like. Then use that name as each query's `connection`:
 
@@ -35,11 +36,34 @@ What else goes in the query depends on the connection's type:
 
 | Type | `kind` can be |
 |---|---|
-| `azure` | `metrics` or `logs` |
+| `azure` | `metrics`, `logs`, `resource-graph` or `activity-log` |
 | `github` | `issues`, `prs` or `runs` |
 | `sqlserver` | `sql` |
 | `prometheus` | `range` or `instant` |
 | `adx` | `kql` |
+| `demo` | any `azure` or `prometheus` kind |
+
+## Sample data
+
+A `demo` connection draws made-up data, the same as `termetry demo`, so a dashboard shows something before it's pointed at your data. `termetry new` starts every dashboard with one, called `sample`. It takes no settings, and answers queries written for `azure` (`metrics`, `logs`, `resource-graph`, `activity-log`) and `prometheus` (`range`, `instant`):
+
+```yaml
+name: sample
+connections:
+  sample:
+    type: demo
+panes:
+  - title: requests
+    type: line
+    query:
+      connection: sample
+      kind: logs
+      kql: |
+        AppRequests
+        | summarize requests = count() by bin(TimeGenerated, _grain)
+```
+
+While a pane uses one, the header shows `sample data`. To use your own data, add a real connection, point the panes at it, and delete the `demo` one.
 
 ## Share connections between dashboards
 

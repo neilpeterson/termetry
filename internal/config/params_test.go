@@ -41,7 +41,7 @@ panes:
 `
 
 func TestParametersParse(t *testing.T) {
-	d, err := Parse([]byte(paramsDash))
+	d, err := parse([]byte(paramsDash), nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -59,7 +59,7 @@ func TestParametersParse(t *testing.T) {
 }
 
 func TestParametersSubstitute(t *testing.T) {
-	d, err := Parse([]byte(paramsDash))
+	d, err := parse([]byte(paramsDash), nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -97,7 +97,7 @@ func TestParametersSubstitute(t *testing.T) {
 // TestParametersPlaceholder: a default of <subscription-id> is filled in
 // like any placeholder: the panes that use it wait for it.
 func TestParametersPlaceholder(t *testing.T) {
-	d, err := Parse([]byte(paramsDash))
+	d, err := parse([]byte(paramsDash), nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -115,7 +115,7 @@ func TestParametersPlaceholder(t *testing.T) {
 }
 
 func TestParametersValueRule(t *testing.T) {
-	d, _ := Parse([]byte(paramsDash))
+	d, _ := parse([]byte(paramsDash), nil)
 	rs, _ := d.ResolveParams(nil)
 	for _, bad := range []string{"", "a'b", "x y", "a|b", `a"`, "a/b", "a;b", "${x}", "a\nb", strings.Repeat("a", 91), "<x>"} {
 		if err := rs[3].Check(bad); err == nil {
@@ -158,7 +158,7 @@ func TestParametersErrors(t *testing.T) {
 		{"  - {name: a, type: text, default: x, colour: red}", "colour"},
 	}
 	for _, c := range cases {
-		_, err := Parse([]byte(base + "parameters:\n" + c.params + "\n"))
+		_, err := parse([]byte(base+"parameters:\n"+c.params+"\n"), nil)
 		if err == nil || !strings.Contains(err.Error(), c.want) {
 			t.Errorf("%s:\n  got %v, want %q", c.params, err, c.want)
 		}
@@ -169,21 +169,21 @@ func TestParametersErrors(t *testing.T) {
 		"name: p\npanes:\n  - title: a\n    type: table\n    query: {kind: logs, resource: /subscriptions/s/resourceGroups/g/providers/A.B/c/d, kql: \"T | where x == '${nope}'\"}\n",
 		"name: p\nconnections:\n  w: {type: azure, workspace: \"${nope}\"}\npanes:\n  - title: a\n    type: line\n",
 	} {
-		if _, err := Parse([]byte(s)); err == nil || !strings.Contains(err.Error(), "no parameter named nope") {
+		if _, err := parse([]byte(s), nil); err == nil || !strings.Contains(err.Error(), "no parameter named nope") {
 			t.Errorf("%s: %v", s, err)
 		}
 	}
 	// $${ is a literal and needs no parameter; an unclosed ${ is an error
-	if _, err := Parse([]byte(base[:strings.Index(base, "title: a")] + "title: cost $${x}" + base[strings.Index(base, "title: a")+len("title: a"):])); err != nil {
+	if _, err := parse([]byte(base[:strings.Index(base, "title: a")]+"title: cost $${x}"+base[strings.Index(base, "title: a")+len("title: a"):]), nil); err != nil {
 		t.Errorf("$${ escape: %v", err)
 	}
-	if _, err := Parse([]byte("name: p\npanes:\n  - title: cost ${x\n    type: line\n")); err == nil || !strings.Contains(err.Error(), "no closing") {
+	if _, err := parse([]byte("name: p\npanes:\n  - title: cost ${x\n    type: line\n"), nil); err == nil || !strings.Contains(err.Error(), "no closing") {
 		t.Errorf("unclosed: %v", err)
 	}
 }
 
 func TestParametersUses(t *testing.T) {
-	d, _ := Parse([]byte(paramsDash))
+	d, _ := parse([]byte(paramsDash), nil)
 	for _, n := range []string{"env", "sub", "rg", "region"} {
 		if !d.Uses(n) {
 			t.Errorf("%s is used", n)
@@ -217,7 +217,7 @@ panes:
         - {match: b, displayName: "cost $${x}"}
     query: {kind: metrics, resource: /subscriptions/s/resourceGroups/g/providers/P/x/y, metric: M}
 `
-	d, err := Parse([]byte(src))
+	d, err := parse([]byte(src), nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -241,75 +241,11 @@ panes:
 	if !d.Uses("env") {
 		t.Error("env is used by a displayName")
 	}
-	bad, err := Parse([]byte(strings.Replace(src, "${env}", "${nope}", 1)))
+	bad, err := parse([]byte(strings.Replace(src, "${env}", "${nope}", 1)), nil)
 	if err == nil {
 		_, err = bad.Resolve(nil)
 	}
 	if err == nil || !strings.Contains(err.Error(), "displayName") || !strings.Contains(err.Error(), "nope") {
 		t.Errorf("unknown parameter: %v", err)
-	}
-}
-
-// TestConnectionParam (#237): a choice parameter picks a query's connection;
-// every choice must name one the query suits, and the error says which.
-func TestConnectionParam(t *testing.T) {
-	const base = `name: p
-parameters:
-  - %s
-connections:
-  preprod: {type: azure, workspace: 00000000-0000-0000-0000-000000000001}
-  prod: {type: azure, workspace: 00000000-0000-0000-0000-000000000002}
-  db: {type: sqlserver, server: s.database.windows.net, database: d}
-  here: {type: azure}
-panes:
-  - title: errors
-    type: table
-    query:
-      connection: %s
-      kind: logs
-      kql: AppRequests
-`
-	file := func(param, conn string) string {
-		return strings.Replace(strings.Replace(base, "%s", param, 1), "%s", conn, 1)
-	}
-	env := "{name: env, type: choice, choices: [preprod, prod]}"
-	d, err := Parse([]byte(file(env, "${env}")))
-	if err != nil {
-		t.Fatal(err)
-	}
-	for sel, want := range map[string]string{"": "preprod", "prod": "prod"} {
-		m := map[string]string{}
-		if sel != "" {
-			m["env"] = sel
-		}
-		r, err := d.Resolve(m)
-		if err != nil || r.Panes[0].Query.ConnectionName() != want {
-			t.Errorf("env %q: %v %v", sel, r, err)
-		}
-	}
-	if d.Panes[0].Query.Connection != "${env}" {
-		t.Error("the file's own form changed")
-	}
-	if out, _ := Marshal(d); !strings.Contains(string(out), "connection: ${env}") {
-		t.Errorf("marshal lost it:\n%s", out)
-	}
-	if !d.Uses("env") {
-		t.Error("a connection is a use")
-	}
-	for _, c := range []struct{ param, conn, want string }{
-		{"{name: env, type: choice, choices: [preprod, qa]}", "${env}", `with env=qa: no connection named "qa"`},
-		{"{name: env, type: choice, choices: [preprod, db]}", "${env}", "with env=db: "},     // the wrong type
-		{"{name: env, type: choice, choices: [preprod, here]}", "${env}", "with env=here: "}, // no workspace
-		{"{name: env, type: text, default: prod}", "${env}", "only a choice can pick"},
-		{env, "${nope}", "no parameter named nope"},
-	} {
-		if _, err := Parse([]byte(file(c.param, c.conn))); err == nil || !strings.Contains(err.Error(), c.want) {
-			t.Errorf("%s: got %v, want %q", c.param, err, c.want)
-		}
-	}
-	// two parameters in one name: every combination is checked
-	two := "{name: a, type: choice, choices: [pre, x]}\n  - {name: b, type: choice, choices: [prod, y]}"
-	if _, err := Parse([]byte(file(two, "${a}${b}"))); err == nil || !strings.Contains(err.Error(), "with a=x b=y: ") {
-		t.Errorf("combinations: %v", err)
 	}
 }

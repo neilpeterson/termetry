@@ -330,7 +330,7 @@ func (m *Model) chips(c *render.Canvas, left, right int) int {
 	}
 	x := right - total
 	start := x
-	bg := render.Lerp(render.Bg, m.baseTheme().G[1], 0.28)
+	bg := render.Lerp(c.UI.Bg, m.baseTheme().G[1], 0.28)
 	for _, ch := range cs[:n] {
 		w := width(ch)
 		for i := range w {
@@ -365,17 +365,17 @@ func (m *Model) drawParams(c *render.Canvas, top int) render.Rect {
 	for y := r.Y; y < r.Y+r.H; y++ {
 		for x := r.X; x < r.X+r.W; x++ {
 			c.Set(x, y, ' ', render.Text, false)
-			c.Paint(x, y, render.TipBg)
+			c.Paint(x, y, c.UI.TipBg)
 		}
 	}
 	g := m.baseTheme().G
-	c.Frame(r, render.Lerp(render.Border, g[1], 0.7))
+	c.Frame(r, render.Lerp(c.UI.Border, g[1], 0.7))
 	tx := c.Text(r.X+2, r.Y, " ", render.Title, false)
 	tx = c.Text(tx, r.Y, "p", render.Accent, true)
 	c.Text(tx, r.Y, " parameters ", render.Title, true)
 	inner := r.W - 6
 	y0, y1 := r.Y+2, r.Y+r.H-3
-	hi := render.Lerp(render.TipBg, g[1], 0.3)
+	hi := render.Lerp(c.UI.TipBg, g[1], 0.3)
 	highlight := func(y int) {
 		for x := r.X + 1; x < r.X+r.W-1; x++ {
 			c.Paint(x, y, hi)

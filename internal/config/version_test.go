@@ -39,7 +39,7 @@ func TestMigrationFixtures(t *testing.T) {
 		if !IsOld(src) {
 			t.Errorf("%s: not detected as an older format", in)
 		}
-		d, err := Parse(src)
+		d, err := parse(src, nil)
 		if err != nil {
 			t.Fatalf("%s: %v", in, err)
 		}
@@ -81,7 +81,7 @@ func TestVersionRules(t *testing.T) {
 		{src: "version: -1\n" + body, err: "use a whole number"},
 	}
 	for _, c := range cases {
-		d, err := Parse([]byte(c.src))
+		d, err := parse([]byte(c.src), nil)
 		switch {
 		case c.err == "" && err != nil:
 			t.Errorf("%q: %v", c.src, err)
@@ -114,7 +114,7 @@ func TestDroppedThemes(t *testing.T) {
 // connections: key migrates to one connections mapping, not two keys.
 func TestMigrateEmptyConnections(t *testing.T) {
 	src := "version: 3\nname: x\nconnections:\npanes:\n  - title: a\n    type: line\n    query: {kind: metrics, resource: /subscriptions/s/resourceGroups/r/providers/Microsoft.Web/sites/w, metric: Requests}\n"
-	d, err := Parse([]byte(src))
+	d, err := parse([]byte(src), nil)
 	if err != nil {
 		t.Fatal(err)
 	}

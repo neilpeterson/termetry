@@ -80,13 +80,8 @@ func (g Gradient) At(t float64) RGB {
 // Flat is a single-color gradient.
 func Flat(c RGB) Gradient { return Gradient{c, c, c} }
 
-// The UI palette. termetry owns the background so fills fade predictably.
+// The fixed text and accent colors: the same on every background.
 var (
-	Bg     = Hex("#0c1019")
-	TipBg  = Hex("#161d2e")
-	Border = Hex("#243049")
-	Grid   = Hex("#182033")
-	Cross  = Hex("#3a4a70")
 	Title  = Hex("#f2f5ff")
 	Text   = Hex("#c9d1e6")
 	Dim    = Hex("#6c7894")
@@ -94,24 +89,28 @@ var (
 	Other  = Hex("#7a86a3") // none, and the "other" category
 )
 
-// The UI colors as first designed, on the default background; SetBackground
-// keeps each one's offset from the background.
-var base = struct{ bg, tip, border, grid, cross RGB }{Bg, TipBg, Border, Grid, Cross}
+// UI is the screen's background (#111: each theme has its own) and the
+// colors drawn near it: the tooltip panel, borders, the grid and the
+// crosshair. It is a value, computed once per frame from the dashboard's
+// theme and carried on the canvas (Canvas.UI) to everything that draws,
+// background rasterizers included, so two dashboards on different
+// backgrounds can render at once in one process (#359).
+type UI struct{ Bg, TipBg, Border, Grid, Cross RGB }
 
-// UI is the palette's background-relative colors at one moment: what a
-// background rasterizer reads, taken when the image is asked for, so
-// SetBackground (each frame, on the app's goroutine) never races with it
-// (#266).
-type UI struct{ Bg, TipBg, Border, Grid, Cross, Title RGB }
+// DefaultUI is the palette as first designed, on the default background.
+var DefaultUI = UI{
+	Bg:     Hex("#0c1019"),
+	TipBg:  Hex("#161d2e"),
+	Border: Hex("#243049"),
+	Grid:   Hex("#182033"),
+	Cross:  Hex("#3a4a70"),
+}
 
-// CurrentUI is the palette now.
-func CurrentUI() UI { return UI{Bg, TipBg, Border, Grid, Cross, Title} }
-
-// SetBackground sets the screen's background (#111: each theme has its own)
-// and the UI colors drawn near it: the panel, border, grid and crosshair
-// keep their offsets from it, so they read the same on every background.
-// The app sets it at the start of each frame, from the dashboard's theme.
-func SetBackground(bg RGB) {
+// NewUI is the palette on background bg: the panel, border, grid and
+// crosshair keep their offsets from the background in DefaultUI, so they
+// read the same on every background.
+func NewUI(bg RGB) UI {
+	base := DefaultUI
 	shift := func(c RGB) RGB {
 		ch := func(v, from, to uint8) uint8 { // v - from + to, clamped to 0-255
 			if to >= from {
@@ -125,9 +124,9 @@ func SetBackground(bg RGB) {
 			}
 			return 0
 		}
-		return RGB{ch(c.R, base.bg.R, bg.R), ch(c.G, base.bg.G, bg.G), ch(c.B, base.bg.B, bg.B)}
+		return RGB{ch(c.R, base.Bg.R, bg.R), ch(c.G, base.Bg.G, bg.G), ch(c.B, base.Bg.B, bg.B)}
 	}
-	Bg, TipBg, Border, Grid, Cross = bg, shift(base.tip), shift(base.border), shift(base.grid), shift(base.cross)
+	return UI{Bg: bg, TipBg: shift(base.TipBg), Border: shift(base.Border), Grid: shift(base.Grid), Cross: shift(base.Cross)}
 }
 
 // Status colors (#111): the same hue in every theme, so a color means the
