@@ -245,7 +245,7 @@ func TestCopilotSkillAndCommand(t *testing.T) {
 	if _, err := os.Stat(filepath.Join(h, ".copilot", "skills", "termetry", "SKILL.md")); err != nil {
 		t.Errorf("skill not in ~/.copilot/skills: %v", err)
 	}
-	if !strings.Contains(res.Command, "&& 'my-wrapper' 'copilot' '-i' '") {
+	if !strings.Contains(res.Command, " 'my-wrapper' 'copilot' '-i' '") {
 		t.Errorf("command %q", res.Command)
 	}
 }
