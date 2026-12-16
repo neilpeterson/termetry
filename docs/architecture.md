@@ -2,7 +2,7 @@
 
 How the product is split into packages, the interfaces between them, and the rules that let several agents build in parallel without colliding. [spec.md](spec.md) says *what* termetry does; this says *where* each piece lives. Work is tracked as GitHub issues; [workflow.md](workflow.md) says how they're run in parallel along these boundaries.
 
-Status: **draft**, written before the rebuild. Change it when a boundary turns out wrong, in the same change that moves the code.
+Change it when a boundary turns out wrong, in the same change that moves the code.
 
 ## Principles
 
@@ -16,19 +16,19 @@ Status: **draft**, written before the rebuild. Change it when a boundary turns o
 ## Packages
 
 ```
-cmd/termetry/                 CLI: open, demo, list, validate, new, check, export, edit, skills, audit, cache; flags; wiring
+cmd/termetry/                 CLI: open, demo, list, validate, new, check, export, edit, skills, audit, cache, settings; flags; wiring
 internal/config/            dashboard schema (Go types), YAML load, lookup paths, validation
 internal/config/version.go  the file format's version and the migration chain
 internal/config/watch.go    hot reload (file watching)
 internal/history/           saved versions of a dashboard: undo, redo, history list
 internal/guard/             read-only allowlists (List: rules per connector), the azcore policy and HTTP transport that apply them, audit log
-internal/azure/             credential, the azure allowlist and guarded Azure clients (metrics, logs, Resource Graph, metric definitions)
+internal/azure/             credential, the azure allowlist and guarded Azure clients (metrics and metrics:getBatch, logs, Resource Graph, the Activity Log, subscriptions and resource groups)
 internal/frame/             Frame, Field, FieldConfig, Meta: the one data shape; the disk cache encoding
-internal/connect/           Connector, Connection, Query, Source, Describer, SignIn, a fake for tests
+internal/connect/           Connector, Connection, Query, Source, the optional interfaces (see Widgets and data connections), the Table and Count helpers for record sources, Fake for tests
 internal/connect/connecttest/ the conformance test every connector runs, and the guard check every HTTP connector runs (docs/connectors.md)
-internal/connect/azure/     the azure connector: metrics and logs queries, parameter choices; its demo data (demo*.go: metrics shaped by name, a toy KQL reader for logs and resource-graph, activity-log operations)
+internal/connect/azure/     the azure connector: metrics, logs, resource-graph and activity-log queries, parameter choices; its demo data (demo*.go: metrics shaped by name, a toy KQL reader for logs and resource-graph, activity-log operations)
 internal/connect/github/    the github connector (#96): issues, PRs and Actions runs over the REST API, token from gh auth token, its own allowlist; its demo data (made-up items)
-internal/connect/sqlserver/ the sqlserver connector: read-only SQL on Azure SQL, signed in with Entra ID
+internal/connect/sqlserver/ the sqlserver connector: read-only SQL on Azure SQL, signed in with Entra ID; no demo data yet
 internal/connect/prometheus/ the prometheus connector (#217): PromQL range and instant queries; its demo data (a made-up Kubernetes cluster)
 internal/connect/adx/       the adx connector (#97): KQL on Azure Data Explorer clusters and Fabric Eventhouses over /v2/rest/query
 internal/connect/kql/       what KQL connectors share: the window's lets, row caps, _grain series, result tables as frames
@@ -50,6 +50,7 @@ internal/widgets/table/     the table widget (reads one frame as rows)
 internal/widgets/{stat,gauge,bar,pie,heatmap,text}/ the other widgets, one package each
 internal/catalog/           the lists of widgets and connectors; validation and the file's JSON Schema built from them
 internal/check/             termetry check (#167): runs each pane's queries through its connections and the widget's prepare and check, and reports what it would show; no cache, no UI
+internal/handoff/           starts the user's own coding agent in a terminal split beside the dashboard (#337): installs the skill, writes the prompt; termetry has no agent of its own
 internal/app/               Bubble Tea model: panes (sources, connections, data), layout, header, keys, selection, full screen, scroll, zoom, help, the query editor (#181), export (#286), the demo's welcome card, the disco ball
 examples/                   the one example dashboard (cluster.yaml), embedded for termetry new and termetry demo
 schema/dashboard.schema.json
@@ -70,16 +71,18 @@ cmd/termetry ─► app ─► catalog ─► widgets/* ─► render/*, data, f
 
 ## Interfaces
 
-These are the contracts tasks build against. The foundation task (T0) writes them as Go code with stub implementations; later tasks fill them in. Names below are a sketch; T0 settles the exact signatures.
+These are the contracts packages build against. Signatures are abbreviated; the Go code is authoritative.
 
 ### Config (`internal/config`)
 
 ```go
 type Dashboard struct {
+    Version     int    // the file format's version (see below)
     Name        string
     Range       string // "15m" | "1h" | "4h" | "1d" | "7d" | "30d"
     Theme       string
-    Connections map[string]Connection // an "azure" connection exists even when not named
+    Parameters  []Parameter           // in order (#39)
+    Connections map[string]Connection // none is built in (#240)
     Panes       []Pane
 }
 
@@ -91,7 +94,7 @@ type Connection struct {
 
 type Pane struct {
     Title   string
-    Type    string // a widget kind: "line" | "table"
+    Type    string // a widget type: "line", "table", "stat"… (catalog.Types)
     Width   string // "" | "full"
     Height  int    // 0 = share the screen; else rows (≥ 16)
     Theme   string // overrides the dashboard
@@ -102,7 +105,7 @@ type Pane struct {
 }
 
 type Query struct {
-    Connection string  // "" = azure
+    Connection string  // required (#240)
     Kind       string  // the connector's kind of query: metrics, logs
     Params     []Param // the connector's keys, in file order (YAML and JSON keep it)
 }
@@ -153,12 +156,15 @@ func ZoomWindow(start, end time.Time) Window           // finest grain with ≤ 
 ### Azure and the guard (`internal/azure`, `internal/guard`)
 
 ```go
-func NewCredential() (azcore.TokenCredential, error)  // Azure CLI credential
-func ClientOptions() *policy.ClientOptions            // always includes Allowlist.Policy()
+func NewCredential() (azcore.TokenCredential, error)         // Azure CLI credential
+func ClientOptions(t policy.Transporter) policy.ClientOptions // always includes Allowlist.Policy()
 
 type MetricsAPI   interface { List(ctx, resource string, q MetricQuery) (MetricResponse, error) }
-type LogsAPI      interface { QueryResource(ctx, resource, kql string, start, end time.Time) (LogResponse, error) }
-type DiscoveryAPI interface { FindResources(ctx, q ResourceQuery) ([]Resource, error); MetricDefinitions(ctx, resource string) ([]MetricDefinition, error) }
+type BatchAPI     interface { QueryBatch(ctx, b Batch) (map[string]BatchResult, error) } // metrics:getBatch
+type LogsAPI      interface { QueryResource(…); QueryWorkspace(ctx, workspaceID, kql string, start, end time.Time) (LogResponse, error) }
+type GraphAPI     interface { Resources(ctx, q GraphQuery) (GraphResponse, error) }        // Resource Graph
+type ActivityAPI  interface { Events(ctx, q ActivityQuery) ([]Event, bool, error) }       // the Activity Log; true: more matched than q.Max
+type DiscoveryAPI interface { Subscriptions(ctx) ([]Named, error); ResourceGroups(ctx, subscription string) ([]Named, error) }
 ```
 
 Only the azure connector (`internal/connect/azure`) and `cmd/termetry` use these; everything else reads through a connection.
@@ -209,18 +215,7 @@ Versions live in the user state folder, keyed by the dashboard file's absolute p
 
 ## Widgets and data connections (decided, #44)
 
-The shape for adding data sources and pane types without either knowing about the other (see spec, Scope). The data side landed in #56 (frames, connections, the azure connector, a cache of frames); the widget side and the new file format in #57.
-
-```
-internal/frame/             Frame, Field, FieldConfig; encoding for the disk cache
-internal/connect/           Connector, Connection, Query, Description
-internal/connect/azure/     the azure connector: metrics, logs; later resource graph, health (uses internal/azure + guard)
-internal/widgets/           Widget, Type, capability interfaces, DrawContext, shared helpers and field settings
-internal/widgets/line/      …and table; later stat, state, text, bar, pie, heatmap
-internal/catalog/           the lists: Types() and Connectors()
-internal/data/              windows, grains, scheduling, cache (stores frames)
-internal/prepare/           Want (raw, series) and Frames: the prepare step between connection and widget
-```
+The shape for adding data sources and pane types without either knowing about the other (see spec, Scope). The packages are in the list above; this is what they share.
 
 ```go
 // internal/frame
@@ -238,7 +233,7 @@ type Field struct {
 }
 // Meta: Type (the declared kind: Series, SeriesLong or Table, #99), Fetched,
 // Grain (time series: the bucket size the source used), Capped (the row cap
-// hit, 0 = none). A wide time series (Series) is one frame: a time field,
+// hit, 0 = none), From (where a capped series' data starts, #352). A wide time series (Series) is one frame: a time field,
 // then a number field per series labeled with its split value. SeriesLong
 // is rows to pivot; a Table is rows. frame.Check holds the rules; the
 // connector contract is docs/connectors.md.
@@ -250,7 +245,7 @@ type Connector interface {
     QuerySchema() json.RawMessage      // one query's fields
     CheckConfig(cfg json.RawMessage) error   // a connection's settings, when a file loads
     CheckQuery(fields json.RawMessage) error // a query's fields, when a file loads
-    Open(name string, cfg json.RawMessage, env Env) (Connection, error) // env: empty today; later guarded HTTP and the audit log for connectors that make their own calls
+    Open(name string, cfg json.RawMessage, env Env) (Connection, error) // env: empty today
 }
 type Connection interface {
     Name() string
@@ -259,9 +254,10 @@ type Connection interface {
 type Query struct {
     Connection string
     Fields     json.RawMessage // decoded by the connector
+    Full       bool            // incremental: false (#112); not part of Fields or the cache key
 }
-// Optional, found by type assertion:
-type Describer interface {   // a query's title name, caption, source and empty message (connect.Describe falls back to the kind)
+// Optional on a Connection, found by type assertion:
+type Describer interface {   // a query's title name, caption, source, empty message and Snapshot (#350); connect.Describe falls back to the kind
     Describe(q Query) Description
 }
 type Keyer interface {       // a connection's type and a hash of its resolved settings (SettingsKey); part of Source.ID, the cache key
@@ -273,20 +269,33 @@ type Incremental interface { // which queries a live refresh may fetch only the 
 type Batcher interface {     // several queries in one call, a result per query in order (#80); the loader groups by connection and window
     QueryMany(ctx context.Context, qs []Query, w data.Window) []data.Result
 }
-// And on a Connector:
+type Chooser interface {     // a parameter's choices (#39); every listing is a read
+    Choices(ctx context.Context, q ChoiceQuery) ([]Choice, error)
+}
+type Reacher interface {     // the hosts it contacts and how it signs in, for termetry check (#365); every connection has it
+    Reach() Reach
+}
+// Optional on a Connector:
 type ConnectionQueryChecker interface { // a query check that also reads its connection's settings (azure: a logs query may use the connection's workspace); config.Validate calls it in place of CheckQuery
     CheckQueryOn(cfg, fields json.RawMessage) error
+}
+type CacheFiler interface {  // files of its own in the cache folder (azure: regions.json), removed by termetry cache clear (#268)
+    CacheFiles() []string
 }
 type Demoer interface {      // made-up data for its own queries, for the demo connection (#358); no connection is opened
     Connector
     Demo(q Query, w data.Window, s DemoState) ([]frame.Frame, error) // DemoState: Now (stamps frames), Incident (zero for none)
     DemoDescribe(q Query) Description
 }
-//   Choices    – a parameter's choices (#39)
+// On an error:
+type Explained interface{ ErrorDetail() string } // the source's longer explanation; check and the query editor show it
 
 // internal/catalog (connect and widgets can't hold their lists: the listed packages import them)
-func Types() []widgets.Type             { return []widgets.Type{line.Type, table.Type} }
-func Connectors() []connect.Connector   { return []connect.Connector{&connazure.Connector{}} }
+func Types() []widgets.Type           // every widget type, in the order errors list them
+func Connectors() []connect.Connector // the sources (azure first), then demo
+func Demoers() []connect.Demoer       // the sources that implement connect.Demoer, in Connectors() order
+func Demo() *conndemo.Connection      // the demo connection built from Demoers()
+type Catalog struct{}                 // config's checks through these lists: pass catalog.Catalog{} to config.Parse, Load, Validate
 
 // internal/widgets
 type Widget interface {
@@ -302,6 +311,7 @@ type Type struct {                   // "kind" is only a query's kind:, never a 
     Schema  json.RawMessage          // options schema; a test checks it against Options
     Prepare prepare.Want             // raw (unset) or series: series-long frames pivoted before Accepts (#109)
     Accepts func([]frame.Frame) error   // sees prepared frames
+    Lint    func([]frame.Frame, *config.Fields) string // optional: a termetry check warning ("" = none)
     New     func(spec config.Pane) (Widget, error)
     MinHeight, MinWidth int                     // fewest rows and columns, borders included
     Data    bool                                // reads a query (text doesn't)
@@ -326,6 +336,12 @@ type HitTester interface {   // its own clickable controls (table headers, line 
 type Animator interface {    // draws new data in: the app redraws while it animates (line, bar)
     Arrived(w data.Window) time.Time
 }
+type Spreader interface {    // fills tiles with the theme's gradient, spread over the dashboard (#205: stat's color: background)
+    SpreadTiles(ctx DrawContext, w int) int
+}
+type Carrier interface {     // takes its view state (a table's sort and widths) from the widget it replaces on a rebuild
+    CarryFrom(old Widget)
+}
 ```
 
 Rules:
@@ -334,7 +350,7 @@ Rules:
 - **The app runs queries, widgets draw.** The app opens the file's connections through their connectors (reopening one whose settings change), resolves each pane's queries through them (with parameters, #39), fetches through `data` (cache, refresh, backoff), keeps each query's last good frames, and once every query of a pane has answered, prepares the frames for the widget (`prepare.Frames` with `Type.Prepare`: series-long pivoted for a widget that wants a series; the previous window too), checks `Type.Accepts` on the prepared frames in query order and hands them to `Widget.SetData`. The cache keeps frames as the connection returned them. Frames a widget can't take, or that fail to pivot, show `this <type> pane can't show this data: <reason>`. A pane with a `<placeholder>` fetches nothing. A widget never fetches and never reads connector keys such as `resource`.
 - **One schema source.** `schema/dashboard.schema.json` is built by `internal/catalog` from `Type.Schema`, `ConfigSchema` and `QuerySchema`; `config.Validate` checks through the same lists (`CheckQuery`, `CheckConfig`, options decoded strictly into `Type.Options`). Tests keep the schema file and each options schema in step.
 - **Field settings are applied by shared code** in `internal/widgets` (`Settings`: a field's overrides over the defaults, the unit falling back to the connection's; the name inference behind `display: auto`; the `http-status` colors; `Format` by unit and decimals, `LevelOf` and `LevelColor` for thresholds in the theme's `Warn`/`Crit`, `Scale` for min and max; `Categorical` and `Other`, the palette for categories), so every widget formats and colors the same way.
-- **The connector contract (#99)** is docs/connectors.md: frames declare their kind (`Meta.Type`), the window reaches query languages as `_start`, `_end` and `_grain`, no data is a typed frame with no rows, a sign-in error implements `connect.SignIn`. `connect.Source.Fetch` runs `frame.CheckAll` on every result, so a bad frame is a pane error, never a wrong drawing. Each connector has a conformance test through `internal/connect/connecttest`.
+- **The connector contract (#99)** is docs/connectors.md: frames declare their kind (`Meta.Type`), the window reaches query languages as `_start`, `_end` and `_grain`, no data is a typed frame with no rows, a sign-in error has a `SignInCommand() string` method and its message names that command. `connect.Source.Fetch` runs `frame.CheckAll` on every result, so a bad frame is a pane error, never a wrong drawing. Each connector has a conformance test through `internal/connect/connecttest`.
 - **Read-only per connector.** A connector that makes HTTP calls does so through a policy it declares and the audit log; the Azure connector keeps using `internal/azure` and the guard. When its clients can't be built (no Azure CLI), the azure connection still opens and every query fails with that error, so the dashboard opens and panes show it.
 
 ## Testing
