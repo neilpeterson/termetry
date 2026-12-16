@@ -3,6 +3,7 @@ package render
 import (
 	"fmt"
 	"math"
+	"slices"
 	"strings"
 	"unicode"
 )
@@ -73,20 +74,15 @@ type Canvas struct {
 // command line can't make an enormous or overflowing allocation.
 const MaxSide = 4096
 
-// side clamps a canvas side to 0..MaxSide.
-func side(v int) int { return min(max(v, 0), MaxSide) }
-
 // NewCanvas returns a canvas filled with ui's background color; a side
 // below 0 is 0 and one above MaxSide is MaxSide.
 func NewCanvas(w, h int, ui UI) *Canvas {
-	if w < 0 || h < 0 || w > MaxSide || h > MaxSide {
-		return NewCanvas(side(w), side(h), ui)
+	w, h = min(max(w, 0), MaxSide), min(max(h, 0), MaxSide)
+	row := make([]Cell, w)
+	for i := range row {
+		row[i] = Cell{Ch: ' ', FG: Text, BG: ui.Bg}
 	}
-	c := &Canvas{W: w, H: h, Cells: make([]Cell, w*h), UI: ui}
-	for i := range c.Cells {
-		c.Cells[i] = Cell{Ch: ' ', FG: Text, BG: ui.Bg}
-	}
-	return c
+	return &Canvas{W: w, H: h, Cells: slices.Repeat(row, h), UI: ui}
 }
 
 // At returns the cell at (x, y), or nil outside the canvas.
