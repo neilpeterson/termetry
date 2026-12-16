@@ -147,6 +147,7 @@ type Clients struct {
 	Metrics   MetricsAPI
 	Batch     BatchAPI // nil = no batching (each query is read on its own)
 	Logs      LogsAPI
+	Graph     GraphAPI // Resource Graph (#350)
 	Discovery DiscoveryAPI
 }
 
@@ -170,10 +171,15 @@ func newWith(cred azcore.TokenCredential, transport policy.Transporter) (*Client
 	if err != nil {
 		return nil, err
 	}
+	graph, err := newGraph(cred, transport)
+	if err != nil {
+		return nil, err
+	}
 	return &Clients{
 		Metrics:   &metricsClient{cred: cred, transport: transport, bySub: map[string]*armmonitor.MetricsClient{}},
 		Batch:     &batchClient{cred: cred, transport: transport, byRegion: map[string]*azmetrics.Client{}},
 		Logs:      &logsClient{c: logs},
+		Graph:     graph,
 		Discovery: disc,
 	}, nil
 }

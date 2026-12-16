@@ -96,6 +96,9 @@ type Description struct {
 	Caption string // what the query reads (azure: "Requests (sum) by Code", or the log table)
 	From    string // the service, for "loading 4h from …" (azure: Azure Monitor, Log Analytics)
 	Empty   string // what to say when a query returns no rows ("" = a plain "no rows")
+	// Snapshot: the result doesn't depend on the window (an inventory), so
+	// there's no previous window to compare with (#350).
+	Snapshot bool
 }
 
 // Describer is a connection that describes its queries.

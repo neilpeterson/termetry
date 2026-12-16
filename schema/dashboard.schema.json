@@ -785,6 +785,53 @@
                         "kql"
                       ],
                       "type": "object"
+                    },
+                    {
+                      "additionalProperties": false,
+                      "not": {
+                        "required": [
+                          "subscriptions",
+                          "management-group"
+                        ]
+                      },
+                      "properties": {
+                        "connection": {
+                          "description": "the connection it runs on: one the dashboard or settings.yaml declares (none is built in). ${name} lets a choice parameter pick it",
+                          "type": "string"
+                        },
+                        "incremental": {
+                          "description": "false: always refetch the whole range on refresh, instead of only the newest buckets (default true); not sent to the connection",
+                          "type": "boolean"
+                        },
+                        "kind": {
+                          "const": "resource-graph"
+                        },
+                        "kql": {
+                          "description": "a Resource Graph query (its KQL dialect)",
+                          "type": "string"
+                        },
+                        "label": {
+                          "description": "names this query's series in a chart (a split adds ' · <value>'); not sent to the connection",
+                          "type": "string"
+                        },
+                        "management-group": {
+                          "description": "a management group ID to read, instead of subscriptions",
+                          "type": "string"
+                        },
+                        "subscriptions": {
+                          "description": "subscription IDs to read; none: every subscription the sign-in can see",
+                          "items": {
+                            "type": "string"
+                          },
+                          "type": "array"
+                        }
+                      },
+                      "required": [
+                        "connection",
+                        "kind",
+                        "kql"
+                      ],
+                      "type": "object"
                     }
                   ]
                 },
@@ -1253,6 +1300,53 @@
                             "kql"
                           ],
                           "type": "object"
+                        },
+                        {
+                          "additionalProperties": false,
+                          "not": {
+                            "required": [
+                              "subscriptions",
+                              "management-group"
+                            ]
+                          },
+                          "properties": {
+                            "connection": {
+                              "description": "the connection it runs on: one the dashboard or settings.yaml declares (none is built in). ${name} lets a choice parameter pick it",
+                              "type": "string"
+                            },
+                            "incremental": {
+                              "description": "false: always refetch the whole range on refresh, instead of only the newest buckets (default true); not sent to the connection",
+                              "type": "boolean"
+                            },
+                            "kind": {
+                              "const": "resource-graph"
+                            },
+                            "kql": {
+                              "description": "a Resource Graph query (its KQL dialect)",
+                              "type": "string"
+                            },
+                            "label": {
+                              "description": "names this query's series in a chart (a split adds ' · <value>'); not sent to the connection",
+                              "type": "string"
+                            },
+                            "management-group": {
+                              "description": "a management group ID to read, instead of subscriptions",
+                              "type": "string"
+                            },
+                            "subscriptions": {
+                              "description": "subscription IDs to read; none: every subscription the sign-in can see",
+                              "items": {
+                                "type": "string"
+                              },
+                              "type": "array"
+                            }
+                          },
+                          "required": [
+                            "connection",
+                            "kind",
+                            "kql"
+                          ],
+                          "type": "object"
                         }
                       ]
                     },
@@ -1385,6 +1479,53 @@
                       "workspace": {
                         "description": "Log Analytics workspace: its ARM ID or its Workspace ID (GUID); an address, not a credential",
                         "type": "string"
+                      }
+                    },
+                    "required": [
+                      "connection",
+                      "kind",
+                      "kql"
+                    ],
+                    "type": "object"
+                  },
+                  {
+                    "additionalProperties": false,
+                    "not": {
+                      "required": [
+                        "subscriptions",
+                        "management-group"
+                      ]
+                    },
+                    "properties": {
+                      "connection": {
+                        "description": "the connection it runs on: one the dashboard or settings.yaml declares (none is built in). ${name} lets a choice parameter pick it",
+                        "type": "string"
+                      },
+                      "incremental": {
+                        "description": "false: always refetch the whole range on refresh, instead of only the newest buckets (default true); not sent to the connection",
+                        "type": "boolean"
+                      },
+                      "kind": {
+                        "const": "resource-graph"
+                      },
+                      "kql": {
+                        "description": "a Resource Graph query (its KQL dialect)",
+                        "type": "string"
+                      },
+                      "label": {
+                        "description": "names this query's series in a chart (a split adds ' · <value>'); not sent to the connection",
+                        "type": "string"
+                      },
+                      "management-group": {
+                        "description": "a management group ID to read, instead of subscriptions",
+                        "type": "string"
+                      },
+                      "subscriptions": {
+                        "description": "subscription IDs to read; none: every subscription the sign-in can see",
+                        "items": {
+                          "type": "string"
+                        },
+                        "type": "array"
                       }
                     },
                     "required": [
@@ -1853,6 +1994,53 @@
                           "workspace": {
                             "description": "Log Analytics workspace: its ARM ID or its Workspace ID (GUID); an address, not a credential",
                             "type": "string"
+                          }
+                        },
+                        "required": [
+                          "connection",
+                          "kind",
+                          "kql"
+                        ],
+                        "type": "object"
+                      },
+                      {
+                        "additionalProperties": false,
+                        "not": {
+                          "required": [
+                            "subscriptions",
+                            "management-group"
+                          ]
+                        },
+                        "properties": {
+                          "connection": {
+                            "description": "the connection it runs on: one the dashboard or settings.yaml declares (none is built in). ${name} lets a choice parameter pick it",
+                            "type": "string"
+                          },
+                          "incremental": {
+                            "description": "false: always refetch the whole range on refresh, instead of only the newest buckets (default true); not sent to the connection",
+                            "type": "boolean"
+                          },
+                          "kind": {
+                            "const": "resource-graph"
+                          },
+                          "kql": {
+                            "description": "a Resource Graph query (its KQL dialect)",
+                            "type": "string"
+                          },
+                          "label": {
+                            "description": "names this query's series in a chart (a split adds ' · <value>'); not sent to the connection",
+                            "type": "string"
+                          },
+                          "management-group": {
+                            "description": "a management group ID to read, instead of subscriptions",
+                            "type": "string"
+                          },
+                          "subscriptions": {
+                            "description": "subscription IDs to read; none: every subscription the sign-in can see",
+                            "items": {
+                              "type": "string"
+                            },
+                            "type": "array"
                           }
                         },
                         "required": [

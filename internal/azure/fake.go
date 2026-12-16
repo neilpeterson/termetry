@@ -112,3 +112,18 @@ func (f *FakeBatch) QueryBatch(_ context.Context, b Batch) (map[string]BatchResu
 
 // Count returns how many calls were made.
 func (f *FakeBatch) Count() int { f.mu.Lock(); defer f.mu.Unlock(); return len(f.Calls) }
+
+// FakeGraph answers Resource Graph queries with Resp, recording each.
+type FakeGraph struct {
+	mu    sync.Mutex
+	Resp  GraphResponse
+	Err   error
+	Calls []GraphQuery
+}
+
+func (f *FakeGraph) Resources(_ context.Context, q GraphQuery) (GraphResponse, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.Calls = append(f.Calls, q)
+	return f.Resp, f.Err
+}

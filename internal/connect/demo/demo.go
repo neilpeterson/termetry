@@ -141,6 +141,9 @@ func (c *Connection) Describe(q connect.Query) connect.Description {
 	if name == "" {
 		name = shortName(v.Workspace)
 	}
+	if v.Kind == "resource-graph" {
+		return connect.Description{Name: "all subscriptions", Caption: azure.GraphCaption(v.KQL), From: From, Snapshot: true}
+	}
 	caption := v.Kind
 	switch {
 	case v.Metric != "":
@@ -176,10 +179,36 @@ func (c *Connection) Query(_ context.Context, q connect.Query, w data.Window) ([
 	if github.IsKind(v.Kind) {
 		return github.Frames(q.Fields, github.DemoItems(q.Fields, w), w, now), nil
 	}
+	if v.Kind == "resource-graph" {
+		return []frame.Frame{inventoryFrame(v, now)}, nil
+	}
 	if v.Metric != "" || v.Kind == "metrics" {
 		return []frame.Frame{metrics(v, w, now)}, nil
 	}
 	f := logs(v, w, now)
 	connect.AggregationsFromNames(&f) // as the azure connector does
 	return []frame.Frame{f}, nil
+}
+
+// inventoryWindow is the fixed window a resource-graph query's made-up
+// rows come from: inventory doesn't change with the range or the clock.
+var inventoryWindow = data.Window{Start: time.Date(2026, 1, 5, 9, 0, 0, 0, time.UTC), End: time.Date(2026, 1, 5, 9, 15, 0, 0, time.UTC), Grain: time.Minute, Key: "inventory"}
+
+// inventoryNames are made-up resource names for a name column.
+var inventoryNames = []string{"vm-web-01", "vm-web-02", "disk-web-01-os", "nic-web-01", "stweblogs", "app-orders", "kv-shop-prod", "pip-gateway", "vm-data-01", "appi-shop"}
+
+// inventoryFrame answers a resource-graph query: its KQL read as a logs
+// query's is, over a fixed window, with resource names (#350).
+func inventoryFrame(v query, now time.Time) frame.Frame {
+	f := logs(v, inventoryWindow, now)
+	connect.AggregationsFromNames(&f)
+	for i := range f.Fields {
+		if fl := &f.Fields[i]; strings.EqualFold(fl.Name, "name") && fl.Type == frame.String {
+			for r := range fl.Values {
+				fl.Values[r] = inventoryNames[r%len(inventoryNames)]
+			}
+		}
+	}
+	f.Meta.Fetched = now
+	return f
 }

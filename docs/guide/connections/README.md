@@ -4,7 +4,7 @@ A connection is where data comes from. termetry signs in with tools you already 
 
 | Type | Reads | Sign in with |
 |---|---|---|
-| [`azure`](azure.md) | Azure Monitor metrics, Log Analytics and Application Insights logs | `az login` |
+| [`azure`](azure.md) | Azure Monitor metrics, Log Analytics and Application Insights logs, Resource Graph inventory | `az login` |
 | [`github`](github.md) | Issues, pull requests and Actions runs | `gh auth login` |
 | [`sqlserver`](sqlserver.md) | SQL queries on Azure SQL and SQL Server | `az login` |
 | [`prometheus`](prometheus.md) | PromQL on Prometheus and Azure Monitor managed Prometheus | `az login`, or nothing for your own server |
@@ -36,7 +36,7 @@ What else goes in the query depends on the connection's type:
 
 | Type | `kind` can be |
 |---|---|
-| `azure` | `metrics` or `logs` |
+| `azure` | `metrics`, `logs` or `resource-graph` |
 | `github` | `issues`, `prs` or `runs` |
 | `sqlserver` | `sql` |
 | `prometheus` | `range` or `instant` |
@@ -45,7 +45,7 @@ What else goes in the query depends on the connection's type:
 
 ## Sample data
 
-A `demo` connection draws made-up data, the same as `termetry demo`, so a dashboard shows something before it's pointed at your data. `termetry new` starts every dashboard with one, called `sample`. It takes no settings, and answers queries written for `azure` (`metrics`, `logs`) and `prometheus` (`range`, `instant`):
+A `demo` connection draws made-up data, the same as `termetry demo`, so a dashboard shows something before it's pointed at your data. `termetry new` starts every dashboard with one, called `sample`. It takes no settings, and answers queries written for `azure` (`metrics`, `logs`, `resource-graph`) and `prometheus` (`range`, `instant`):
 
 ```yaml
 name: sample

@@ -76,7 +76,7 @@ func (*Connector) ConfigSchema() json.RawMessage {
 // workspaceDoc describes a workspace key (JSON text).
 const workspaceDoc = `"Log Analytics workspace: its ARM ID or its Workspace ID (GUID); an address, not a credential"`
 
-// QuerySchema is one metrics or logs query.
+// QuerySchema is one metrics, logs or resource-graph query.
 func (*Connector) QuerySchema() json.RawMessage {
 	return json.RawMessage(`{"oneOf":[` +
 		`{"type":"object","additionalProperties":false,"required":["kind","resource","metric"],"properties":{` +
@@ -85,7 +85,12 @@ func (*Connector) QuerySchema() json.RawMessage {
 		`{"type":"object","additionalProperties":false,"properties":{` +
 		`"kind":{"const":"logs"},"resource":{"type":"string","description":"Azure resource ID (a resource, or an Application Insights component)"},` +
 		`"workspace":{"type":"string","description":` + workspaceDoc + `},"kql":{"type":"string"}},` +
-		`"required":["kind","kql"],"not":{"required":["resource","workspace"]}}]}`)
+		`"required":["kind","kql"],"not":{"required":["resource","workspace"]}},` +
+		`{"type":"object","additionalProperties":false,"required":["kind","kql"],"properties":{` +
+		`"kind":{"const":"resource-graph"},"kql":{"type":"string","description":"a Resource Graph query (its KQL dialect)"},` +
+		`"subscriptions":{"type":"array","items":{"type":"string"},"description":"subscription IDs to read; none: every subscription the sign-in can see"},` +
+		`"management-group":{"type":"string","description":"a management group ID to read, instead of subscriptions"}},` +
+		`"not":{"required":["subscriptions","management-group"]}}]}`)
 }
 
 // Aggregations are a metrics query's aggregations; sum is the default.
@@ -176,11 +181,12 @@ func (*Connector) CheckQuery(fields json.RawMessage) error {
 	var kind string
 	json.Unmarshal(raw["kind"], &kind)
 	allowed := map[string][]string{
-		"metrics": {"kind", "resource", "metric", "aggregation", "split"},
-		"logs":    {"kind", "resource", "workspace", "kql"},
+		"metrics":        {"kind", "resource", "metric", "aggregation", "split"},
+		"logs":           {"kind", "resource", "workspace", "kql"},
+		"resource-graph": {"kind", "kql", "subscriptions", "management-group"},
 	}[kind]
 	if allowed == nil {
-		return fmt.Errorf("kind %q: use metrics or logs", kind)
+		return fmt.Errorf("kind %q: use metrics, logs or resource-graph", kind)
 	}
 	keys := make([]string, 0, len(raw))
 	for k := range raw {
@@ -190,6 +196,13 @@ func (*Connector) CheckQuery(fields json.RawMessage) error {
 	for _, k := range keys {
 		if !slices.Contains(allowed, k) {
 			return fmt.Errorf("unknown key %q for a %s query: use %s", k, kind, strings.Join(allowed[1:], ", "))
+		}
+		if k == "subscriptions" {
+			var subs []string
+			if json.Unmarshal(raw[k], &subs) != nil {
+				return errors.New("subscriptions must be a list of subscription IDs")
+			}
+			continue
 		}
 		var s string
 		if json.Unmarshal(raw[k], &s) != nil {
@@ -217,6 +230,18 @@ func (*Connector) CheckQuery(fields json.RawMessage) error {
 		}
 		if strings.TrimSpace(v.KQL) == "" {
 			return errors.New("kql is required")
+		}
+	case "resource-graph":
+		if strings.TrimSpace(v.KQL) == "" {
+			return errors.New("kql is required (a Resource Graph query, e.g. Resources | summarize count() by type)")
+		}
+		if len(v.Subscriptions) > 0 && v.ManagementGroup != "" {
+			return errors.New("use subscriptions or management-group, not both")
+		}
+		for _, s := range v.Subscriptions {
+			if !az.IsGUID(s) && !strings.Contains(s, "${") && !wholePlaceholder.MatchString(s) {
+				return fmt.Errorf("subscriptions: %q isn't a subscription ID", s)
+			}
 		}
 	}
 	return nil
@@ -251,7 +276,7 @@ func (c *Connector) Open(name string, cfg json.RawMessage, env connect.Env) (con
 		if err != nil {
 			c.err = err
 			f := failing{err}
-			c.Clients = &az.Clients{Metrics: f, Logs: f, Discovery: f}
+			c.Clients = &az.Clients{Metrics: f, Logs: f, Graph: f, Discovery: f}
 			return
 		}
 		c.Clients = cl
@@ -291,6 +316,10 @@ func (f failing) QueryResource(context.Context, string, string, time.Time, time.
 
 func (f failing) QueryWorkspace(context.Context, string, string, time.Time, time.Time) (az.LogResponse, error) {
 	return az.LogResponse{}, f.err
+}
+
+func (f failing) Resources(context.Context, az.GraphQuery) (az.GraphResponse, error) {
+	return az.GraphResponse{}, f.err
 }
 
 func (f failing) Subscriptions(context.Context) ([]az.Named, error) { return nil, f.err }
@@ -359,6 +388,9 @@ type query struct {
 	Split       string `json:"split"`
 	Workspace   string `json:"workspace"`
 	KQL         string `json:"kql"`
+	// resource-graph (#350)
+	Subscriptions   []string `json:"subscriptions"`
+	ManagementGroup string   `json:"management-group"`
 }
 
 // decodeQuery reads a query's fields strictly: an unknown field is an error.
@@ -406,7 +438,27 @@ func (c *Connection) Describe(q connect.Query) connect.Description {
 		}
 		return d
 	}
+	if v.Kind == "resource-graph" {
+		d := connect.Description{Caption: GraphCaption(v.KQL), From: "Resource Graph", Empty: "no resources match", Snapshot: true}
+		switch {
+		case v.ManagementGroup != "":
+			d.Name = v.ManagementGroup
+		case len(v.Subscriptions) == 1:
+			d.Name = v.Subscriptions[0]
+		case len(v.Subscriptions) > 1:
+			d.Name = fmt.Sprintf("%d subscriptions", len(v.Subscriptions))
+		default:
+			d.Name = "all subscriptions"
+		}
+		return d
+	}
 	return connect.Description{Name: name, Caption: v.Kind, From: "Azure"}
+}
+
+// GraphCaption is a resource-graph query's caption: resource graph · <its
+// first table>.
+func GraphCaption(kql string) string {
+	return "resource graph · " + strings.TrimPrefix(LogsCaption(kql), "logs · ")
 }
 
 // MetricsCaption is a metrics query's caption: Requests (sum) by code.
@@ -488,8 +540,21 @@ func (c *Connection) Query(ctx context.Context, q connect.Query, w data.Window) 
 			f.Meta.Capped = limit
 		}
 		return []frame.Frame{f}, nil
+	case "resource-graph":
+		if c.c.Graph == nil {
+			return nil, errors.New("Azure isn't available")
+		}
+		resp, err := c.c.Graph.Resources(ctx, az.GraphQuery{KQL: v.KQL, Subscriptions: v.Subscriptions, ManagementGroup: v.ManagementGroup})
+		if err != nil {
+			return nil, az.Explain(err, "")
+		}
+		f := logsFrame(resp.LogResponse, time.Now()) // always a table: inventory has no window
+		if resp.Truncated {
+			f.Meta.Capped = len(resp.Rows)
+		}
+		return []frame.Frame{f}, nil
 	}
-	return nil, fmt.Errorf("unknown azure query kind %q (metrics or logs)", v.Kind)
+	return nil, fmt.Errorf("unknown azure query kind %q (metrics, logs or resource-graph)", v.Kind)
 }
 
 // Incremental (connect.Incremental): a metrics query always (each bucket

@@ -57,6 +57,7 @@ Smooth line charts with a gradient fill that fades into the background, a hairli
 
 - **Azure Monitor metrics:** any resource's platform metrics, with an aggregation and a split by dimension.
 - **Log Analytics KQL:** a resource's logs, a whole workspace, or an Application Insights component's telemetry.
+- **Azure Resource Graph:** inventory across subscriptions, such as resources by type or VMs by power state.
 - **GitHub:** a repository's issues, pull requests and Actions runs, as tables or as counts over time.
 - **SQL Server:** `SELECT` queries on Azure SQL Database and SQL Managed Instance, as tables or time series, signed in with `az login`.
 - **Prometheus:** PromQL on any Prometheus server, including Azure Monitor managed Prometheus, as time series or current values.
@@ -92,7 +93,7 @@ The [tutorial](docs/guide/tutorial.md) builds a dashboard on your own data, Azur
 
 ## Dashboards: widgets and connections
 
-Each pane on a dashboard combines a **widget**, which draws the data, with **queries** on a **connection**, which fetches it. The `azure` connection reads Azure Monitor metrics and Log Analytics logs: a resource's, a whole workspace's (`workspace:`) or an Application Insights component's. Neither side knows about the other, so a line can chart several metrics from different resources, a table can show any KQL, and new widgets and data sources slot in as they're added. **Field settings** (`fields:`) say how values read: units, display and HTTP status coloring.
+Each pane on a dashboard combines a **widget**, which draws the data, with **queries** on a **connection**, which fetches it. The `azure` connection reads Azure Monitor metrics, Log Analytics logs (a resource's, a whole workspace's (`workspace:`) or an Application Insights component's) and Resource Graph inventory. Neither side knows about the other, so a line can chart several metrics from different resources, a table can show any KQL, and new widgets and data sources slot in as they're added. **Field settings** (`fields:`) say how values read: units, display and HTTP status coloring.
 
 **Widget types** (a pane's `type:`): [`line`](docs/guide/panes/line.md), [`table`](docs/guide/panes/table.md), [`stat`](docs/guide/panes/stat.md), [`gauge`](docs/guide/panes/gauge.md), [`bar`](docs/guide/panes/bar.md), [`pie`](docs/guide/panes/pie.md), [`heatmap`](docs/guide/panes/heatmap.md) and [`text`](docs/guide/panes/text.md). Each page says what it shows, the data it takes and its options, with a whole dashboard to paste.
 

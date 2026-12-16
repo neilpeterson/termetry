@@ -70,13 +70,19 @@ func (m *Model) newPane(d *config.Dashboard, spec config.Pane) *pane {
 	}
 	p := &pane{Widget: w, spec: spec, accepts: accepts, want: want, compare: compare, got: map[string][]outcome{}, fetchTook: map[string][]time.Duration{}, rejected: map[string]error{}}
 	p.placeholder = m.placeholder(d, spec)
+	snapshot := true
 	for _, q := range spec.AllQueries() {
 		conn := m.connection(d, q.ConnectionName())
 		cq := connect.FromConfig(q)
-		p.desc = append(p.desc, connect.Describe(conn, cq))
+		desc := connect.Describe(conn, cq)
+		p.desc = append(p.desc, desc)
+		snapshot = snapshot && desc.Snapshot
 		if p.placeholder == "" {
 			p.srcs = append(p.srcs, connect.Source{Conn: conn, Q: cq})
 		}
+	}
+	if snapshot && len(p.desc) > 0 {
+		p.compare = false // an inventory has no previous window (#350)
 	}
 	return p
 }
