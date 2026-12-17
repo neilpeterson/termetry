@@ -354,6 +354,14 @@
                         "name",
                         "query"
                       ]
+                    },
+                    "stack": {
+                      "description": "split each bar into one segment per series: none (default), normal, or percent (every bar fills the track)",
+                      "enum": [
+                        "none",
+                        "normal",
+                        "percent"
+                      ]
                     }
                   },
                   "type": "object"

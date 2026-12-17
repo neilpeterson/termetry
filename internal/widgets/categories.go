@@ -192,17 +192,21 @@ func Totals(agg string) bool { return agg == "sum" || agg == "count" }
 // SortCategories orders categories in place: "value" largest first,
 // "name" by label, "query" (or anything else) as read. Ties keep their
 // order.
-func SortCategories(cs []Category, by string) {
+func SortCategories(cs []Category, by string) { sortBy(cs, by, func(c Category) Category { return c }) }
+
+// sortBy orders xs in place by their categories (cat), as SortCategories
+// says.
+func sortBy[T any](xs []T, by string, cat func(T) Category) {
 	switch by {
 	case "value":
-		sort.SliceStable(cs, func(i, j int) bool { return cs[i].Value > cs[j].Value })
+		sort.SliceStable(xs, func(i, j int) bool { return cat(xs[i]).Value > cat(xs[j]).Value })
 	case "name":
-		sort.SliceStable(cs, func(i, j int) bool {
-			a, b := strings.ToLower(cs[i].Name()), strings.ToLower(cs[j].Name())
+		sort.SliceStable(xs, func(i, j int) bool {
+			a, b := strings.ToLower(cat(xs[i]).Name()), strings.ToLower(cat(xs[j]).Name())
 			if a != b {
 				return a < b
 			}
-			return cs[i].Name() < cs[j].Name()
+			return cat(xs[i]).Name() < cat(xs[j]).Name()
 		})
 	}
 }

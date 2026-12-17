@@ -665,21 +665,8 @@ func (l legend) swatches(x, y int, looks []render.Gradient) []pixels.Swatch {
 	return out
 }
 
-// Percent is a share for the legend: whole percents from 10%, one
-// decimal below, and a sliver to its first significant digit (0.04%).
-func Percent(v, total float64) string {
-	if !(total > 0) || v <= 0 {
-		return "0%"
-	}
-	p := float64(v / total * 100)
-	switch {
-	case p >= 9.95:
-		return strconv.FormatFloat(math.Round(p), 'f', 0, 64) + "%"
-	case p >= 0.095:
-		return strconv.FormatFloat(p, 'f', 1, 64) + "%"
-	}
-	return strconv.FormatFloat(p, 'g', 1, 64) + "%"
-}
+// Percent is a share for the legend (widgets.Percent).
+func Percent(v, total float64) string { return widgets.Percent(v, total) }
 
 // tooltip shows the hovered slice's label, exact value and share; it
 // returns the box drawn.

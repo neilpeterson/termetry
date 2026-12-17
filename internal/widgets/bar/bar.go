@@ -41,6 +41,10 @@ type Options struct {
 	// Limit is how many bars show (1–50, default 10); the rest are summed
 	// into a muted "other" bar.
 	Limit int `yaml:"limit" json:"limit"`
+	// Stack splits each bar into one segment per series (#386): none (the
+	// default), normal (segments sized by value) or percent (every bar
+	// fills the track, segments sized by their share).
+	Stack string `yaml:"stack" json:"stack"`
 }
 
 // Type declares the bar widget.
@@ -49,7 +53,8 @@ var Type = widgets.Type{
 	Options: func() any { return &Options{} },
 	Schema: json.RawMessage(`{"type":"object","additionalProperties":false,"properties":{` +
 		`"sort":{"enum":["value","name","query"],"description":"bar order: value (largest first, default), name, or query (the query's own order)"},` +
-		`"limit":{"type":"integer","minimum":1,"maximum":50,"description":"most bars shown (default 10); the rest are summed into an other bar"}}}`),
+		`"limit":{"type":"integer","minimum":1,"maximum":50,"description":"most bars shown (default 10); the rest are summed into an other bar"},` +
+		`"stack":{"enum":["none","normal","percent"],"description":"split each bar into one segment per series: none (default), normal, or percent (every bar fills the track)"}}}`),
 	Prepare:   prepare.Series,
 	Accepts:   Accepts,
 	Lint:      widgets.LintCategories,
@@ -71,6 +76,14 @@ type Pane struct {
 	opts    Options
 	results widgets.Results
 	arrived map[string]time.Time // first data per window, for the grow-in
+
+	// colors keeps each series' palette color for the session (#111)
+	colors widgets.Colors
+	// from the last stacked draw, for hover
+	stacks []stackRow
+	series []string
+	looks  []render.Gradient
+	pct    bool
 
 	scroll    int
 	maxScroll int
@@ -107,6 +120,9 @@ func New(spec config.Pane) (widgets.Widget, error) {
 	}
 	if o.Limit <= 0 {
 		o.Limit = DefaultLimit
+	}
+	if o.Stack == "" {
+		o.Stack = "none"
 	}
 	return &Pane{spec: spec, opts: o, results: widgets.Results{}, arrived: map[string]time.Time{}}, nil
 }
@@ -196,15 +212,12 @@ func (p *Pane) Bars(fs []frame.Frame) ([]widgets.Category, error) {
 
 // Draw renders the bars, labels, values and hover tooltip.
 func (p *Pane) Draw(c *render.Canvas, r render.Rect, ctx widgets.DrawContext) {
-	p.area, p.rows = render.Rect{}, nil
-	e, ok := p.results[ctx.Window.Key]
-	if (!ok || e.Frames == nil) && ctx.Parent != nil {
-		// a zoom shows the parent window's bars until its own data lands
-		if pe, pok := p.results[ctx.Parent.Key]; pok && pe.Frames != nil {
-			e, ok = widgets.Entry{Frames: pe.Frames}, true
-		}
+	p.area, p.rows, p.stacks = render.Rect{}, nil, nil
+	if p.opts.Stack != "none" {
+		p.drawStacked(c, r, ctx)
+		return
 	}
-	have := ok && e.Frames != nil
+	e, have := p.entry(ctx)
 	var bars []widgets.Category
 	if have {
 		bars, _ = p.Bars(e.Frames)
@@ -329,6 +342,18 @@ func (p *Pane) Draw(c *render.Canvas, r render.Rect, ctx widgets.DrawContext) {
 			ctx.Occlude(box)
 		}
 	}
+}
+
+// entry is the window's data, or a zoom's parent window's until its own
+// lands.
+func (p *Pane) entry(ctx widgets.DrawContext) (widgets.Entry, bool) {
+	e, ok := p.results[ctx.Window.Key]
+	if (!ok || e.Frames == nil) && ctx.Parent != nil {
+		if pe, pok := p.results[ctx.Parent.Key]; pok && pe.Frames != nil {
+			e, ok = widgets.Entry{Frames: pe.Frames}, true
+		}
+	}
+	return e, ok && e.Frames != nil
 }
 
 // scale is the bars' range: from 0 (or a nice round negative low) to a
@@ -545,6 +570,11 @@ func (o *Options) Check() error {
 	}
 	if o.Limit != 0 && (o.Limit < 1 || o.Limit > 50) {
 		return fmt.Errorf("limit %d: use 1–50", o.Limit)
+	}
+	switch o.Stack {
+	case "", "none", "normal", "percent":
+	default:
+		return fmt.Errorf("stack %q: use none, normal or percent", o.Stack)
 	}
 	return nil
 }

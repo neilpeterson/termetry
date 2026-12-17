@@ -71,7 +71,7 @@ Connections come first. A Grafana export never holds a data source's address (on
 | `stat`, `singlestat` | `stat` | `reduceOptions.calcs`: `lastNotNull`/`last` → `reduce: last`, `mean` → `avg`, `sum` → `total`, `max`, `min`. `colorMode: background` → `color: background`. `graphMode: none` → `sparkline: false` |
 | `gauge` | `gauge` | `showThresholdMarkers`/`showThresholdLabels` → `thresholdMarkers`/`thresholdLabels` |
 | `bargauge` | `bar`, or `gauge` for a few values with a max | A bar gauge of one value per series reads well as `bar` with `fields` `min`/`max` |
-| `barchart` | `bar` | |
+| `barchart` | `bar` | `stacking: normal` → `stack: normal`, `stacking: percent` → `stack: percent`. Group by the first text field; the series are a second text field or several number fields |
 | `piechart` | `pie` | `pieType: pie` → `shape: pie` |
 | `heatmap` | `heatmap` | Prometheus histograms: `sum by (le) (rate(x_bucket[$__rate_interval]))` with `legend: "{{le}}"` |
 | `table`, `table-old` | `table` | Prometheus: `kind: instant` (format `table`) |
@@ -107,7 +107,7 @@ Heights: a Grafana row unit is about 30 px; a termetry `height` is in terminal r
 | `decimals`, `min`, `max`, `displayName` | The same keys |
 | `thresholds.steps` (base green, then a yellow/orange step, then red) | `thresholds`: `warn` (the first non-base step), `critical` (the red one); `good: high` when red is the low end |
 | `color.fixedColor` | `color` with the nearest named color (`blue`, `teal`, `violet`, `pink`, `lime`, `sky`, `purple`, `sand`) |
-| `custom.*` (line width, fill opacity, stacking, draw style) | Drop: termetry draws its own style. Stacking and bars-over-time aren't supported |
+| `custom.*` (line width, fill opacity, stacking, draw style) | Drop: termetry draws its own style. Stacking is supported only on `barchart` (`stack`, above); stacked lines and bars over time aren't |
 | `overrides` matching `byName` | An `overrides` item with `match:` the series or column name; `byRegexp` and `byType` have no equivalent |
 | `mappings` (value → text) | Only HTTP status has a mapping (`mapping: http-status`); report the rest |
 

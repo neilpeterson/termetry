@@ -18,6 +18,7 @@ import (
 	"github.com/neilpeterson/termetry/internal/render"
 	"github.com/neilpeterson/termetry/internal/theme"
 	"github.com/neilpeterson/termetry/internal/widgets"
+	"github.com/neilpeterson/termetry/internal/widgets/bar"
 	"github.com/neilpeterson/termetry/internal/widgets/line"
 	"github.com/neilpeterson/termetry/internal/widgets/table"
 )
@@ -148,4 +149,37 @@ func TestGoldenNoNewKeys(t *testing.T) {
 	tctx := ctx("", theme.ByName("tide"), "logs · AzureDiagnostics")
 	p.Draw(c, render.Rect{W: 120, H: 20}, tctx)
 	golden(t, "table", c.String())
+}
+
+// TestGoldenStackedBar (#386): a stacked bar in text, by status class
+// (class colors, class order), segment values inside the segments that fit,
+// totals on the right and the legend under the bars.
+func TestGoldenStackedBar(t *testing.T) {
+	w := data.PresetWindow("4h", now)
+	u := frame.Field{Name: "Url", Type: frame.String}
+	s := frame.Field{Name: "ResultCodeCategory", Type: frame.String}
+	n := frame.Field{Name: "count_", Type: frame.Number}
+	for _, r := range []struct {
+		u, s string
+		v    float64
+	}{
+		{"/api/orders", "2xx", 12040}, {"/api/orders", "4xx", 1210}, {"/api/orders", "5xx", 380},
+		{"/api/products", "2xx", 17300}, {"/api/products", "3xx", 820}, {"/api/products", "4xx", 430},
+		{"/api/users", "2xx", 8600}, {"/api/users", "4xx", 2100},
+		{"/health", "2xx", 5000},
+	} {
+		u.Values, s.Values, n.Values = append(u.Values, r.u), append(s.Values, r.s), append(n.Values, r.v)
+	}
+	fs := []frame.Frame{{Meta: frame.Meta{Type: frame.Table, Fetched: now}, Fields: []frame.Field{u, s, n}}}
+	for _, mode := range []string{"normal", "percent"} {
+		p, err := bar.Type.New(config.Pane{Title: "requests by url", Type: "bar", Options: map[string]any{"stack": mode}})
+		if err != nil {
+			t.Fatal(err)
+		}
+		p.SetData(w, fs, nil)
+		c := render.NewCanvas(80, 14, render.DefaultUI)
+		p.Draw(c, render.Rect{W: 80, H: 14}, widgets.DrawContext{Window: w, Theme: theme.Default, Hover: -1, Now: now.Add(time.Hour),
+			Desc: []connect.Description{{Name: "app-insights", Caption: "logs · AppRequests"}}})
+		golden(t, "bar-stacked-"+mode, c.String())
+	}
 }
