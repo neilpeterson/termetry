@@ -28,11 +28,11 @@ func TestCommands(t *testing.T) {
 		t.Error("new should refuse to overwrite")
 	}
 	b, _ := os.ReadFile("edge.yaml")
-	if !strings.Contains(string(b), "name: edge") || !strings.Contains(string(b), "type: demo") || !strings.Contains(string(b), "type: table") {
+	if !strings.Contains(string(b), "name: edge") || !strings.Contains(string(b), "type: text") || strings.Contains(string(b), "connections:") {
 		t.Errorf("starter file:\n%s", b)
 	}
 	out.Reset()
-	if code := run([]string{"validate", "edge"}, &out, &errb); code != 0 || !strings.Contains(out.String(), "edge.yaml: valid (2 panes)") {
+	if code := run([]string{"validate", "edge"}, &out, &errb); code != 0 || !strings.Contains(out.String(), "edge.yaml: valid (1 pane") {
 		t.Errorf("validate: %d %s", code, out.String())
 	}
 	// the old form still validates

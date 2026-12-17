@@ -1,30 +1,15 @@
-# A new dashboard on sample data. Point its panes at a real connection
-# (see the guide's Connections page), or press a to build it with your
-# coding agent.
+# A new dashboard. Press e to edit it, or a to build it with your coding
+# agent.
 name: starter
 range: 1h
-connections:
-  sample:
-    type: demo
 panes:
-  - title: requests
-    type: line
+  - title: getting started
+    type: text
     width: full
-    query:
-      connection: sample
-      kind: logs
-      kql: |
-        AppRequests
-        | summarize requests = count(), failed = countif(Success == false)
-          by bin(TimeGenerated, _grain)
-  - title: slowest operations
-    type: table
-    width: full
-    query:
-      connection: sample
-      kind: logs
-      kql: |
-        AppRequests
-        | summarize requests = count(), p95_ms = percentile(DurationMs, 95)
-          by OperationName
-        | sort by p95_ms desc
+    options:
+      content: |
+        ## A new dashboard
+        Nothing to show yet. Two ways to build it:
+        1. **Edit it yourself.** Press **e** to open this file in the editor; **ctrl+s** saves it and the dashboard redraws.
+        2. **Build it with your coding agent.** It has the termetry skill, so it knows how to build termetry dashboards: tell it what you want to watch and where that data lives, and it adds the connection and the panes. This dashboard reloads each time it's saved.
+        > Not in Rex? Press **a** to start the agent.

@@ -7,7 +7,7 @@
 //	termetry check <name>        run its queries; report what each pane would show
 //	termetry export <name>       draw it, or one pane, as a PNG or SVG
 //	termetry skills [install]    the agent skill: show it, or write it for your AI agent
-//	termetry new <name>                  write the example as a starter dashboard here
+//	termetry new <name>                  write a starter dashboard here
 //	termetry edit <name>         open the file in $EDITOR
 //	termetry audit               print the audit log's path
 //	termetry cache [clear]       the disk cache: where it is and its size, or delete it
@@ -68,7 +68,7 @@ func tidyFolders(stderr io.Writer) {
 var commandHelp = []helpSection{
 	{"dashboards", []helpRow{
 		{"list", "[folder]", "the dashboards termetry can find, or a folder's"},
-		{"new", "<name>", "write the example as a starter dashboard in this folder"},
+		{"new", "<name>", "write a starter dashboard in this folder"},
 		{"import", "<export.json>", "convert a Grafana dashboard with your coding agent"},
 		{"edit", "<dashboard>", "open a dashboard file in $EDITOR"},
 		{"demo", "", "the example on simulated data, with nothing saved"},
@@ -399,7 +399,7 @@ func newCommand(args []string, stdout, stderr io.Writer) int {
 		return flagError(err, stdout, stderr, "termetry new", func(w io.Writer) {
 			s := styleFor(w)
 			writeHelp(w, s.bold("termetry new")+" "+"· start a dashboard", helpPage{
-				intro:    "Writes <name>.yaml in this folder: a line chart and a table on sample data. In a terminal it then opens it and starts your coding agent beside it, which asks what you'd like to build. It never overwrites a file.",
+				intro:    "Writes <name>.yaml in this folder: a getting started pane that says how to build it. In a terminal it then opens it and starts your coding agent beside it, which asks what you'd like to build. It never overwrites a file.",
 				usage:    []helpRow{{"termetry new", "<name>", ""}},
 				sections: []helpSection{{"flags", flagRows(fs, nil, "no-agent")}},
 				examples: []string{"termetry new web-app", "termetry new web-app -no-agent"},
@@ -471,7 +471,7 @@ func newDashboard(name string, s examples.Named, note string, stdout, stderr io.
 	}
 	st := styleFor(stdout)
 	if note == "" {
-		note = "its panes show sample data until you point them at yours; open it with"
+		note = "press e to edit it, or a to build it with your coding agent; open it with"
 	}
 	fmt.Fprintf(stdout, "%swrote %s: %s %s\n", st.mark("ok"), st.bold(oneLine(path)), st.dim(note), "termetry "+base)
 	return path, 0

@@ -45,7 +45,7 @@ What else goes in the query depends on the connection's type:
 
 ## Sample data
 
-A `demo` connection draws made-up data, the same as `termetry demo`, so a dashboard shows something before it's pointed at your data. `termetry new` starts every dashboard with one, called `sample`. It takes no settings, and answers queries written for `azure` (`metrics`, `logs`, `resource-graph`, `activity-log`) and `prometheus` (`range`, `instant`):
+A `demo` connection draws made-up data, the same as `termetry demo`, so a dashboard shows something before it's pointed at your data. `termetry import` converts onto one when you have no source at hand. It takes no settings, and answers queries written for `azure` (`metrics`, `logs`, `resource-graph`, `activity-log`) and `prometheus` (`range`, `instant`):
 
 ```yaml
 name: sample

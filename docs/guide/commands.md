@@ -22,7 +22,7 @@ Opening a dashboard or the demo takes these flags, before or after the name (`te
 
 | Command | What it does |
 |---|---|
-| `termetry new <name>` | [Start a dashboard](#start-a-dashboard): write one on sample data in this folder, open it, and start your coding agent beside it. `-no-agent` doesn't start the agent |
+| `termetry new <name>` | [Start a dashboard](#start-a-dashboard): write one in this folder, open it, and start your coding agent beside it. `-no-agent` doesn't start the agent |
 | `termetry import <export.json>` | [Import a Grafana dashboard](import.md): write a dashboard in this folder for a Grafana JSON export, open it, and start your coding agent beside it to convert the export. `-o <name>` names the dashboard (default: the export's title) |
 | `termetry edit <name>` | Open a dashboard in `$VISUAL`, else `$EDITOR` (else `vi`, or `notepad` on Windows) |
 | `termetry skills install` | Install the [AI agent](agent.md) skill. `-dir` picks the folder. `termetry skills` alone shows the skill |
@@ -33,7 +33,7 @@ Opening a dashboard or the demo takes these flags, before or after the name (`te
 termetry new mydash
 ```
 
-`termetry new` writes `mydash.yaml`: a line chart and a table on [sample data](connections/README.md#sample-data), so something draws at once, with a `sample data` badge in the header. It opens the dashboard and starts your [coding agent](agent.md) beside it, which asks you to describe what you'd like to build, finds your data and replaces the sample panes with real ones. That happens in Rex, a terminal built on libghostty that termetry can split into panes; in other terminals, press `a` to start the agent. Without an agent, point the panes at a [connection](connections/README.md) yourself.
+`termetry new` writes `mydash.yaml`: a `getting started` pane that says how to build it. Press `e` to edit the file yourself ([keys](keys.md#the-whole-file)), or let your [coding agent](agent.md) build it: termetry opens the dashboard and starts the agent beside it, which has the termetry skill, asks you to describe what you'd like to build, finds your data and adds the panes. That happens in Rex, a terminal built on libghostty that termetry can split into panes; in other terminals, press `a` to start the agent.
 
 ## The example
 
