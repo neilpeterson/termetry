@@ -427,12 +427,72 @@ func TestFill(t *testing.T) {
 	if colored(cv, render.Ink(render.StatusError), "▀▄") == 0 {
 		t.Error("no digits in the fill's ink")
 	}
+	// the labels take the full ink too (#387): the red tile's "Missed SLA"
+	if n := labelIn(cv, "Missed SLA"); n == nil || n.FG != render.Ink(render.StatusError) {
+		t.Errorf("label not in the fill's ink: %+v", n)
+	}
 	// color: value (the default) fills nothing
 	spec.Options = nil
 	q := mustNew(t, spec)
 	q.SetData(w, threeRow(6459, 264, 434), nil)
 	if q.SpreadTiles(ctx, 90) != 0 {
 		t.Error("an unfilled pane takes spread slots")
+	}
+}
+
+// labelIn is the first cell of the first place s is written on c, or nil.
+func labelIn(c *render.Canvas, s string) *render.Cell {
+	rs := []rune(s)
+	for y := range c.H {
+		for x := 0; x+len(rs) <= c.W; x++ {
+			ok := true
+			for i, r := range rs {
+				if c.At(x+i, y).Ch != r {
+					ok = false
+					break
+				}
+			}
+			if ok {
+				return c.At(x, y)
+			}
+		}
+	}
+	return nil
+}
+
+// TestInks (#387): on a filled tile the label and digits take the ink, and
+// the softened ink (unit, sparkline, delta) still reads at 3:1 on every
+// fill a tile can take (palette, status colors, every theme's gradient),
+// across the tile's shading.
+func TestInks(t *testing.T) {
+	type fill struct {
+		name    string
+		col, bg render.RGB
+	}
+	var fills []fill
+	for i, col := range widgets.Palette {
+		fills = append(fills, fill{config.Colors[i], col, theme.Default.Bg})
+	}
+	for _, n := range []string{"ok", "info", "warn", "error"} {
+		col, _ := widgets.NamedColor(n)
+		fills = append(fills, fill{n, col, theme.Default.Bg})
+	}
+	for _, th := range theme.Named {
+		for i := 0; i <= 20; i++ {
+			fills = append(fills, fill{th.Name, th.G.At(float64(i) / 20), th.Bg})
+		}
+	}
+	white := render.Hex("#ffffff")
+	for _, f := range fills {
+		ink, soft := inks(f.col)
+		if ink != render.Ink(f.col) {
+			t.Errorf("%s: ink %v, want %v", f.name, ink, render.Ink(f.col))
+		}
+		for _, sh := range []render.RGB{render.Lerp(f.col, f.bg, 0.12), f.col, render.Lerp(f.col, white, 0.12)} {
+			if c := render.Contrast(soft, sh); c < 3 {
+				t.Errorf("%s %v: softened ink %v on %v is %.2f, want 3", f.name, f.col, soft, sh, c)
+			}
+		}
 	}
 }
 

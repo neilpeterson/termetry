@@ -90,7 +90,7 @@ func TestPixelsColors(t *testing.T) {
 	fill := render.Hex("#3b82f6")
 	pt, _ = p.tileArt(r, r, v, "", delta{}, &fill, pixCtx(w))
 	ink := render.Ink(fill)
-	if a := pt.art; *a.Flat != ink || *a.SparkFlat != render.Lerp(ink, fill, 0.3) || a.UnitCol != render.Lerp(ink, fill, 0.3) {
+	if a := pt.art; *a.Flat != ink || *a.SparkFlat != render.Lerp(ink, fill, 0.15) || a.UnitCol != render.Lerp(ink, fill, 0.15) {
 		t.Errorf("filled colors %+v", a)
 	}
 	buf = pixels.NewBuffer(160, 144, render.DefaultUI.Bg)
