@@ -122,8 +122,10 @@ One horizontal bar per category.
 |---|---|---|
 | `sort` | `value` | `value`, `name` or `query` |
 | `limit` | `10` | 1 to 50 bars; the rest go into `other` |
+| `stack` | `none` | `normal` splits each bar into one segment per series; `percent` also fills every bar (segments show shares) |
 
-- Messages: `it has no number field`; `it needs a text column and a number column`.
+- Stacked (`stack: normal` or `percent`): a table with two text columns gives one bar per value of the first, split by the second (`summarize count() by Url, ResultCodeCategory`); a table with one text column and several number columns splits by the number columns (named by column, so name them in the query: `summarize Prod = countif(…), NonProd = countif(…) by Tenant`); a split time series stacks per split value by metric (field) name. Segments take the categorical palette by series, largest first (status classes take their colors, in class order); series past the fifth sum into a slate `other`. The total is on the right, each segment's value inside it when it fits, and a legend of the series is under the bars. `sort: value` and `limit` go by total; the `other` bar sums each series. `displayName` still renames the bars, not the series.
+- Messages: `it has no number field`; `it needs a text column and a number column`; `a stacked bar can't show negative values`.
 
 ## pie
 
