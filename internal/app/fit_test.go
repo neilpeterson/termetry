@@ -70,12 +70,12 @@ func TestFitOnFewerPanes(t *testing.T) {
 func TestFitHelp(t *testing.T) {
 	m := newModel(t, MinW, MinH, 10)
 	key(m, "?")
-	if m.help.max != len(helpRows)-helpShown(m.h-m.paneTop()) {
+	if m.help.max != len(helpRows)-helpShown(m.h-m.paneTop()-1) {
 		t.Fatalf("help max %d before any frame", m.help.max)
 	}
 	key(m, "G")
 	m.Update(tea.WindowSizeMsg{Width: MinW, Height: MinH + 10})
-	if m.help.max != max(0, len(helpRows)-helpShown(m.h-m.paneTop())) || m.help.scroll != m.help.max {
+	if m.help.max != max(0, len(helpRows)-helpShown(m.h-m.paneTop()-1)) || m.help.scroll != m.help.max {
 		t.Errorf("help scroll %d of %d after a resize", m.help.scroll, m.help.max)
 	}
 	noFrame(t, m)

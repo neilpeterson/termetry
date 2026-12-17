@@ -39,7 +39,7 @@ func (m *Model) fit() {
 	if !m.help.open && m.cards.shown {
 		m.help.t = 0 // the image card closes at once: no text fly-out sliding out
 	}
-	m.help.max = max(0, len(helpRows)-helpShown(view.H))
+	m.help.max = max(0, len(helpRows)-helpShown(view.H-1)) // the card stops a row short of the bottom
 	m.help.scroll = max(0, min(m.help.max, m.help.scroll))
 	if m.picker.open {
 		m.picker.fit(view)
@@ -152,10 +152,10 @@ func (m *Model) key(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 			m.scrollHelp(1)
 			return m, nil
 		case "pgup":
-			m.scrollHelp(-(m.help.rect.H - 5))
+			m.scrollHelp(-helpShown(m.help.rect.H))
 			return m, nil
 		case "pgdown", " ":
-			m.scrollHelp(m.help.rect.H - 5)
+			m.scrollHelp(helpShown(m.help.rect.H))
 			return m, nil
 		case "g", "home":
 			m.help.scroll = 0

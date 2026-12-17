@@ -59,8 +59,8 @@ func (m *Model) drawIntro(c *render.Canvas, view render.Rect) render.Rect {
 	if r, ok := m.drawIntroCard(c, view); ok {
 		return r
 	}
-	w := min(view.W-4, 84)
-	tw := w - 6 // text width inside
+	w := min(view.W-4, 84+2*panelPadX)
+	tw := w - 2*panelPadX - 6 // text width inside
 	var lines []string
 	for i, p := range introParas {
 		if i > 0 {
@@ -68,22 +68,16 @@ func (m *Model) drawIntro(c *render.Canvas, view render.Rect) render.Rect {
 		}
 		lines = append(lines, wrap(p, tw)...)
 	}
-	h := len(lines) + len(introTries) + 7
-	r := render.Rect{X: view.X + (view.W-w)/2, Y: view.Y + max(1, (view.H-h)/2), W: w, H: min(h, view.H-1)}
-	c.Fill(r, c.UI.TipBg)
-	for y := r.Y; y < r.Y+r.H; y++ {
-		for x := r.X; x < r.X+r.W; x++ {
-			c.Set(x, y, ' ', render.Text, false)
-		}
-	}
+	h := len(lines) + len(introTries) + 7 + 2*panelPadY
+	card := render.Rect{X: view.X + (view.W-w)/2, Y: view.Y + max(1, (view.H-h)/2), W: w, H: min(h, view.H-1)}
+	r := m.panelCard(c, card)
 	g := m.baseTheme().G
-	c.Frame(r, render.Lerp(c.UI.Border, g[1], 0.7))
 	c.Text(r.X+2, r.Y, " welcome to the termetry demo ", render.Title, true)
 	c.Text(r.X+2, r.Y+r.H-1, render.Clip(" any key or click to start · q quit ", r.W-4), render.Dim, false)
 	y, bottom := r.Y+2, r.Y+r.H-2
 	for _, l := range lines {
 		if y >= bottom {
-			return r
+			return card
 		}
 		c.Text(r.X+3, y, l, render.Text, false)
 		y++
@@ -105,5 +99,5 @@ func (m *Model) drawIntro(c *render.Canvas, view render.Rect) render.Rect {
 		c.Text(r.X+3+kw+3, y, render.Clip(t[1], tw-kw-3), render.Dim, false)
 		y++
 	}
-	return r
+	return card
 }

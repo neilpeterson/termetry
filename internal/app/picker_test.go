@@ -150,6 +150,7 @@ func TestPickerFolders(t *testing.T) {
 		m.Update(tea.WindowSizeMsg{Width: MinW, Height: h})
 		for i, c := range choices {
 			m.picker.idx = i
+			m.picker.fit(m.paneArea()) // as Update does after a key
 			if out := plain(m); !strings.Contains(out, "› "+c.Name) {
 				t.Fatalf("height %d: %s isn't shown:\n%s", h, c.Name, out)
 			}
