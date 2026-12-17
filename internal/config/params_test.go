@@ -117,12 +117,15 @@ func TestParametersPlaceholder(t *testing.T) {
 func TestParametersValueRule(t *testing.T) {
 	d, _ := parse([]byte(paramsDash), nil)
 	rs, _ := d.ResolveParams(nil)
-	for _, bad := range []string{"", "a'b", " x", "x ", "x  y", "a / b", "x\ty", "a|b", `a"`, "/a", "a/", "a//b", "a/../b", "../x", "a/.", "..", ".", "a;b", "${x}", "a\nb", strings.Repeat("a", 91), "<x>"} {
+	for _, bad := range []string{"", "a'b", " x", "x ", "x  y", "a / b", "x\ty", "a|b", `a"`, "/a", "a/", "a//b", "a/../b", "../x", "a/.", "..", ".", "a;b", "${x}", "a\nb", strings.Repeat("a", 91), "<x>",
+		// #385: a : only joins two names inside a word
+		":9100", "node1:", "a::b", "a: b", "a :b", "a:/b", "a/:b", "C:/x", "https:/x", ":", "a:b:"} {
 		if err := rs[3].Check(bad); err == nil {
 			t.Errorf("%q passed the value rule", bad)
 		}
 	}
-	for _, good := range []string{"westus2", "00000000-0000-0000-0000-000000000000", "rg.name_(1)", strings.Repeat("a", 90), "cli/cli", "Microsoft.Web/sites", "a..b", "SC Platform", "x y z", "SC Platform/web app"} {
+	for _, good := range []string{"westus2", "00000000-0000-0000-0000-000000000000", "rg.name_(1)", strings.Repeat("a", 90), "cli/cli", "Microsoft.Web/sites", "a..b", "SC Platform", "x y z", "SC Platform/web app",
+		"node1:9100", "10.0.0.1:9100", "job:http_requests:rate5m", "a:b c:d", "ns/pod:8080"} {
 		if err := rs[3].Check(good); err != nil {
 			t.Errorf("%q: %v", good, err)
 		}

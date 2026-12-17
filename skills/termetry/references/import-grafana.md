@@ -60,7 +60,7 @@ Connections come first. A Grafana export never holds a data source's address (on
 - Format suffixes: `${x:sqlstring}` and `${x:singlequote}` → `${x:quoted}`; `${x:doublequote}` → `${x:doublequoted}`; `${x:csv}`, `${x:pipe}`, `${x:regex}`, `${x:raw}` keep their names; `${x:percentencode}` and `${x:customqueryparam}` belong to links, which don't convert.
 - A SQL `query` variable's `__text`/`__value` columns: `__value` first (or `value-column: __value`), `__text` second (`label-column`). A variable that only feeds links (`hide: hideVariable`, used in no query) is dropped.
 - `refresh`, `sort`, `regex` and `current` have no equivalent: termetry lists choices when the dashboard opens and `p` opens, in the query's order (sort in the query), and a `default` is the first value or `All`.
-- Parameter values are letters, digits, `.`, `_`, `(`, `)`, `-`, single spaces and `/` between names, at most 90 characters. A value with `:` (an `instance` such as `host:9100`) can't be one yet: list another label (`nodename`, `job`) and match on that, or report it.
+- Parameter values are letters, digits, `.`, `_`, `(`, `)`, `-`, single spaces, and `:` or `/` between names, at most 90 characters. An `instance` such as `host:9100` is a value as it is; IPv6 instances (`[::1]:9100`) aren't: list another label (`nodename`, `job`) and match on that, or report it.
 - Rename `$var` and `[[var]]` to `${var}`. Variables named like Grafana's built-ins (`$__…`) are not parameters.
 
 ## Panels to panes
