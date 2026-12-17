@@ -259,16 +259,10 @@ func (m *Model) drawExport(c *render.Canvas, view render.Rect) render.Rect {
 	}
 	title := " export · " + m.exp.what + " "
 	foot := " ↑↓ pick · enter go · esc close "
-	w := min(view.W-4, max(36, len([]rune(foot))+4, len([]rune(title))+4))
-	r := render.Rect{X: view.X + (view.W-w)/2, Y: view.Y + 1, W: w, H: len(exportItems) + 4}
-	c.Fill(r, c.UI.TipBg)
-	for y := r.Y; y < r.Y+r.H; y++ {
-		for x := r.X; x < r.X+r.W; x++ {
-			c.Set(x, y, ' ', render.Text, false)
-		}
-	}
+	w := min(view.W-4, max(36, len([]rune(foot))+4, len([]rune(title))+4)+2*panelPadX)
+	card := render.Rect{X: view.X + (view.W-w)/2, Y: view.Y + 1, W: w, H: len(exportItems) + 4 + 2*panelPadY}
+	r := m.panelCard(c, card)
 	accent := m.baseTheme().G[1]
-	c.Frame(r, render.Lerp(c.UI.Border, accent, 0.7))
 	c.Text(r.X+2, r.Y, render.Clip(title, r.W-4), render.Title, true)
 	c.Text(r.X+2, r.Y+r.H-1, render.Clip(foot, r.W-4), render.Dim, false)
 	for i, it := range exportItems {
@@ -281,5 +275,5 @@ func (m *Model) drawExport(c *render.Canvas, view render.Rect) render.Rect {
 		x := c.Text(r.X+3, y, it.key, accent, true)
 		c.Text(x+2, y, it.desc, render.Text, false)
 	}
-	return r
+	return card
 }

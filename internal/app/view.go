@@ -555,9 +555,13 @@ var helpRows = func() []helpRow {
 	return rows
 }()
 
-// helpShown is how many content rows fit in a panel h rows tall: all but
-// the borders, the blank rows that hold the markers and the footer.
-func helpShown(h int) int { return max(0, h-5) }
+// helpW is the fly-out's frame width (#146).
+const helpW = 52
+
+// helpShown is how many content rows fit in a fly-out card h rows tall:
+// all but the inset, the borders, the blank rows that hold the markers and
+// the footer.
+func helpShown(h int) int { return max(0, h-2*panelPadY-5) }
 
 // drawHelp renders the fly-out at its slide position.
 func (m *Model) drawHelp(c *render.Canvas, top int) render.Rect {
@@ -574,25 +578,22 @@ func (m *Model) drawHelp(c *render.Canvas, top int) render.Rect {
 		}
 		m.cards.shown = false
 	}
-	hw := 52
+	// a card that slides in from the right and stops a cell short of the
+	// screen's right and bottom edges, so a terminal's window padding never
+	// widens it there; its frame is 52 columns wide
+	slot := helpW + 2*panelPadX + 1
 	e := 1 - math.Pow(1-m.help.t, 3)
-	x0 := m.w - int(math.Round(e*float64(hw)))
-	r := render.Rect{X: x0, Y: top, W: hw, H: m.h - top}
-	m.help.rect = r
-	for y := r.Y; y < r.Y+r.H; y++ {
-		for x := r.X; x < r.X+r.W; x++ {
-			c.Set(x, y, ' ', render.Text, false)
-			c.Paint(x, y, c.UI.TipBg)
-		}
-	}
+	x0 := m.w - int(math.Round(e*float64(slot)))
+	card := render.Rect{X: x0, Y: top, W: slot - 1, H: m.h - top - 1}
+	m.help.rect = card
+	r := m.panelCard(c, card)
 	g := m.baseTheme().G
-	c.Frame(r, render.Lerp(c.UI.Border, g[1], 0.7))
 	tx := c.Text(r.X+2, r.Y, " ", render.Title, false)
 	tx = c.Text(tx, r.Y, "?", render.Accent, true)
 	c.Text(tx, r.Y, " commands ", render.Title, true)
 	rows := helpRows
 	y0, y1 := r.Y+2, r.Y+r.H-3 // content rows [y0, y1); the footer is at r.H-2
-	n := helpShown(r.H)
+	n := helpShown(card.H)
 	keysIn := func(rs []helpRow) int {
 		c := 0
 		for _, rw := range rs {
@@ -623,5 +624,5 @@ func (m *Model) drawHelp(c *render.Canvas, top int) render.Rect {
 		footer = "↑↓ scroll · " + footer
 	}
 	c.Text(r.X+3, r.Y+r.H-2, footer, render.Dim, false)
-	return r
+	return card
 }

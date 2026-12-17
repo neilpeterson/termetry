@@ -640,8 +640,10 @@ func TestHelpScrollsAtMinimum(t *testing.T) {
 		var out []string
 		for _, l := range strings.Split(plain(m), "\n") {
 			r := []rune(l)
-			if len(r) >= 52 {
-				out = append(out, strings.TrimSpace(string(r[len(r)-51:len(r)-1])))
+			// inside the frame, which sits panelPadX in from a card that
+			// stops a cell short of the right edge
+			if right := 1 + panelPadX + 1; len(r) >= helpW+right {
+				out = append(out, strings.TrimSpace(string(r[len(r)-right-helpW+2:len(r)-right])))
 			}
 		}
 		return out
@@ -649,7 +651,7 @@ func TestHelpScrollsAtMinimum(t *testing.T) {
 	seen := map[string]bool{}
 	for step := 0; step < 200; step++ {
 		p := panel()
-		foot := p[len(p)-2]
+		foot := p[len(p)-2-panelPadY-1] // above the frame, the inset and the row under the card
 		if !strings.HasSuffix(foot, "? or esc to close") || !strings.HasPrefix(foot, "↑↓ scroll") {
 			t.Fatalf("step %d: footer overdrawn: %q", step, foot)
 		}

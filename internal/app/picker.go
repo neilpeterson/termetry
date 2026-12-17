@@ -191,16 +191,17 @@ func (m *Model) pickerPlace() string {
 	return config.FolderNames()
 }
 
-// rect is where the picker's panel goes in view.
+// rect is where the picker's card goes in view.
 func (p *pickerState) rect(view render.Rect) render.Rect {
-	w := min(view.W-4, 72)
-	h := min(view.H-2, max(len(p.pickerRows(p.all)), 3)+7)
-	return render.Rect{X: view.X + (view.W-w)/2, Y: view.Y + 1, W: w, H: max(8, h)}
+	w := min(view.W-4, 72+2*panelPadX)
+	h := min(view.H-2, max(len(p.pickerRows(p.all)), 3)+7+2*panelPadY)
+	return render.Rect{X: view.X + (view.W-w)/2, Y: view.Y + 1, W: w, H: max(8+2*panelPadY, h)}
 }
 
-// pickerListRows is how many list rows the panel r shows: all but the
-// filter, the blank row under it, the blank or error row and the borders.
-func pickerListRows(r render.Rect) int { return r.H - 6 }
+// pickerListRows is how many list rows the card r shows: all but the
+// inset, the filter, the blank row under it, the blank or error row and
+// the borders.
+func pickerListRows(r render.Rect) int { return panelInset(r).H - 6 }
 
 // fit scrolls the list so the cursor's row, and the heading right above
 // it, are in the panel it gets in view (#360).
@@ -236,14 +237,8 @@ func (m *Model) drawPicker(c *render.Canvas, view render.Rect) render.Rect {
 		return render.Rect{}
 	}
 	list := p.shown()
-	r := p.rect(view)
-	c.Fill(r, c.UI.TipBg)
-	for y := r.Y; y < r.Y+r.H; y++ {
-		for x := r.X; x < r.X+r.W; x++ {
-			c.Set(x, y, ' ', render.Text, false)
-		}
-	}
-	c.Frame(r, render.Lerp(c.UI.Border, m.baseTheme().G[1], 0.7))
+	card := p.rect(view)
+	r := m.panelCard(c, card)
 	c.Text(r.X+2, r.Y, " dashboards ", render.Title, true)
 	foot := " type to filter · enter open · esc close "
 	if m.o.Path == "" {
@@ -256,15 +251,15 @@ func (m *Model) drawPicker(c *render.Canvas, view render.Rect) render.Rect {
 	x = c.Text(x, r.Y+2, render.Clip(p.q, r.W-6), render.Text, false)
 	c.Set(x, r.Y+2, '▏', render.Accent, false)
 
-	rows := pickerListRows(r)
+	rows := pickerListRows(card)
 	top := r.Y + 4
 	switch {
 	case len(p.all) == 0:
 		c.Text(r.X+2, top, render.Clip("no dashboards in "+m.pickerPlace(), r.W-4), render.Dim, false)
-		return r
+		return card
 	case len(list) == 0:
 		c.Text(r.X+2, top, "nothing matches", render.Dim, false)
-		return r
+		return card
 	}
 	lines := p.pickerRows(list)
 	for i := p.top; i < len(lines) && i < p.top+rows; i++ {
@@ -299,5 +294,5 @@ func (m *Model) drawPicker(c *render.Canvas, view render.Rect) render.Rect {
 	if p.err != nil {
 		c.Text(r.X+2, r.Y+r.H-2, render.Clip(p.err.Error(), r.W-4), render.Accent, false)
 	}
-	return r
+	return card
 }

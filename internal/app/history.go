@@ -116,25 +116,19 @@ func (m *Model) drawHistory(c *render.Canvas, view render.Rect) render.Rect {
 	if !m.hist.open {
 		return render.Rect{}
 	}
-	w := min(view.W-4, 84)
-	h := min(view.H-2, len(m.hist.vs)+5)
-	r := render.Rect{X: view.X + (view.W-w)/2, Y: view.Y + 1, W: w, H: max(6, h)}
-	c.Fill(r, c.UI.TipBg)
-	for y := r.Y; y < r.Y+r.H; y++ {
-		for x := r.X; x < r.X+r.W; x++ {
-			c.Set(x, y, ' ', render.Text, false)
-		}
-	}
-	c.Frame(r, render.Lerp(c.UI.Border, m.baseTheme().G[1], 0.7))
+	w := min(view.W-4, 84+2*panelPadX)
+	h := min(view.H-2, len(m.hist.vs)+5+2*panelPadY)
+	card := render.Rect{X: view.X + (view.W-w)/2, Y: view.Y + 1, W: w, H: max(6+2*panelPadY, h)}
+	r := m.panelCard(c, card)
 	c.Text(r.X+2, r.Y, " history ", render.Title, true)
 	c.Text(r.X+2, r.Y+r.H-1, " ↑↓ pick · enter go back to it · esc close ", render.Dim, false)
 	if m.hist.err != nil {
 		c.Text(r.X+2, r.Y+2, render.Clip(m.hist.err.Error(), r.W-4), render.Accent, false)
-		return r
+		return card
 	}
 	if len(m.hist.vs) == 0 {
 		c.Text(r.X+2, r.Y+2, "no saved versions yet", render.Dim, false)
-		return r
+		return card
 	}
 	rows := r.H - 4
 	first := max(0, min(m.hist.idx-rows/2, len(m.hist.vs)-rows))
@@ -156,5 +150,5 @@ func (m *Model) drawHistory(c *render.Canvas, view render.Rect) render.Rect {
 		x = c.Text(x+1, y, fmt.Sprintf("%-7s", v.Who), render.Dim, false)
 		c.Text(x+1, y, render.Clip(v.Summary, r.X+r.W-x-3), render.Title, false)
 	}
-	return r
+	return card
 }
