@@ -612,11 +612,10 @@ func (p *Pane) Draw(c *render.Canvas, r render.Rect, ctx widgets.DrawContext) {
 // tileText draws a pixels tile's text, centered: the label, the delta, and
 // the value when Square can't draw it.
 func (p *Pane) tileText(c *render.Canvas, t render.Rect, label string, d delta, fill *render.RGB, pt pixTile) {
-	labelCol := render.Dim
+	labelCol, vsCol := render.Dim, render.Dim
 	if fill != nil {
-		ink := render.Ink(*fill)
-		soft := render.Lerp(ink, *fill, 0.3)
-		labelCol = soft
+		ink, soft := inks(*fill)
+		labelCol, vsCol = ink, soft
 		d.col = soft
 		if d.bold {
 			d.col = ink
@@ -633,7 +632,7 @@ func (p *Pane) tileText(c *render.Canvas, t render.Rect, label string, d delta, 
 		c.Text(center(render.Width(v)), pt.textY, v, pt.textCol, true)
 	}
 	if pt.deltaY >= 0 {
-		drawDelta(c, inner, pt.deltaY, d, labelCol)
+		drawDelta(c, inner, pt.deltaY, d, vsCol)
 	}
 }
 
@@ -649,6 +648,14 @@ func drawDelta(c *render.Canvas, inner render.Rect, y int, d delta, vsCol render
 	if txt != d.text {
 		c.Text(x+2, y, d.vs, vsCol, false)
 	}
+}
+
+// inks are the colors drawn on a filled tile (#205, #387): the ink, for
+// the label and the digits, and the ink 15% toward the fill, for the unit,
+// the sparkline and the delta.
+func inks(fill render.RGB) (ink, soft render.RGB) {
+	ink = render.Ink(fill)
+	return ink, render.Lerp(ink, fill, 0.15)
 }
 
 // fillColor is a filled tile's color (#205): warn or error at that
@@ -686,15 +693,14 @@ func paintFill(c *render.Canvas, t render.Rect, col render.RGB) {
 // the tile is filled with that color and everything on it is drawn in the
 // ink that reads on it.
 func (p *Pane) drawTile(c *render.Canvas, t render.Rect, v Value, label string, d delta, full bool, fill *render.RGB, ctx widgets.DrawContext) {
-	// colors: on a filled tile, one ink (labels and the delta softened
-	// toward the fill)
+	// colors: on a filled tile, one ink (the unit, sparkline and delta
+	// softened toward the fill)
 	labelCol, unitCol := render.Dim, render.Dim
 	var ink, soft render.RGB
 	if fill != nil {
 		paintFill(c, t, *fill)
-		ink = render.Ink(*fill)
-		soft = render.Lerp(ink, *fill, 0.3)
-		labelCol, unitCol = soft, soft
+		ink, soft = inks(*fill)
+		labelCol, unitCol = ink, soft
 		if d.text != "" {
 			d.col = soft
 			if d.bold {
@@ -801,7 +807,7 @@ func (p *Pane) drawTile(c *render.Canvas, t render.Rect, v Value, label string, 
 		y++
 	}
 	if d.text != "" && y < room {
-		drawDelta(c, inner, y, d, labelCol)
+		drawDelta(c, inner, y, d, unitCol)
 	}
 }
 

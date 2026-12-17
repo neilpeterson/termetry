@@ -92,8 +92,7 @@ func (p *Pane) tileArt(t render.Rect, img render.Rect, v Value, label string, d 
 		a.Flat = &dim
 	}
 	if fill != nil {
-		ink := render.Ink(*fill)
-		soft := render.Lerp(ink, *fill, 0.3)
+		ink, soft := inks(*fill)
 		a.Flat, a.SparkFlat, a.UnitCol = &ink, &soft, soft
 	}
 	if sh > 0 {
