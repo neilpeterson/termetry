@@ -86,6 +86,13 @@
     });
   });
 
+  // Sidebar sections stay as you left them, from page to page: the ones
+  // open are saved, and side.html opens them again before the page draws.
+  const secs = [...document.querySelectorAll(".side .sec")];
+  for (const d of secs) d.addEventListener("toggle", () => {
+    try { localStorage.sideOpen = JSON.stringify(secs.filter((s) => s.open).map((s) => $("summary", s).textContent)); } catch {}
+  });
+
   // The sidebar is a menu on narrow screens.
   const menu = $("#menu");
   if (menu) {

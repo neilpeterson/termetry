@@ -1,12 +1,17 @@
-{{- /* The docs sidebar: every page in data/nav.yaml. */ -}}
+{{- /* The docs sidebar: every page in data/nav.yaml. Each section folds;
+the one holding this page starts open, as do any opened on earlier pages
+(site.js saves them). */ -}}
 <nav class="side" aria-label="Docs">
   <details id="menu"><summary>Menu</summary>
   {{ range hugo.Data.nav }}
-  <section class="box"><h2 class="box-title">{{ .title }}</h2>
+  {{- $here := false }}{{ range .pages }}{{ with site.GetPage .path }}{{ if eq .Path $.Path }}{{ $here = true }}{{ end }}{{ end }}{{ end }}
+  <details class="sec"{{ if $here }} open{{ end }}><summary>{{ .title }}</summary>
     <ul>{{ range .pages }}{{ with site.GetPage .path }}
       <li><a href="{{ .RelPermalink }}"{{ if eq .Path $.Path }} aria-current="page"{{ end }}>{{ partial "title.html" . }}</a></li>{{ else }}{{ errorf "site/data/nav.yaml: no page %s" .path }}{{ end }}{{ end }}
     </ul>
-  </section>
+  </details>
   {{ end }}
   </details>
+  {{- /* Sections opened on earlier pages stay open (site.js saves them); here, before the page draws. */}}
+  <script>try{var o=JSON.parse(localStorage.sideOpen||"[]");document.querySelectorAll(".side .sec").forEach(function(d){if(o.indexOf(d.firstElementChild.textContent)>=0)d.open=true})}catch(e){}</script>
 </nav>

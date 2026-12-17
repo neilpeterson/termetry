@@ -8,8 +8,6 @@
     - { path: /docs/commands, title: Commands }
     - { path: /docs/keys, title: Keys }
     - { path: /docs/agent, title: With an AI agent }
-    - { path: /docs/import, title: Import from Grafana }
-    - { path: /docs/export, title: Export pictures }
 - title: Dashboards
   pages:
     - { path: /docs/dashboards, title: Dashboard files }
@@ -36,6 +34,10 @@
     - { path: /docs/connections/sqlserver, title: SQL Server }
     - { path: /docs/connections/prometheus, title: Prometheus }
     - { path: /docs/connections/adx, title: Azure Data Explorer }
+- title: Features
+  pages:
+    - { path: /docs/import, title: Import from Grafana }
+    - { path: /docs/export, title: Export pictures }
 - title: How it works
   pages:
     - { path: /docs/how-it-works/refresh, title: Refresh and caching }
