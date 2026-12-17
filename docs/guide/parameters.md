@@ -226,7 +226,7 @@ Your picks last until you quit. The file never changes.
 
 - `${name}` works in queries, connection settings and pane titles. In a pane query's `connection`, it must be a `choice`; a `query` parameter's list can take its `connection` from any parameter above it.
 - A parameter can use the ones above it, as `rg` uses `${sub}`, but not the ones below.
-- Values can have letters, digits, `.`, `_`, `(`, `)` and `-`, single spaces between words (`SC Platform`), and `/` between names (`cli/cli`, `Microsoft.Web/sites`), up to 90 characters. Put a value that can have a space in quotes in the query (`WHERE team = '${team}'`); `termetry check` warns when it isn't. This keeps a value from ever [becoming part of a query](how-it-works/security.md#parameter-values). A listed value that breaks the rule isn't offered.
+- Values can have letters, digits, `.`, `_`, `(`, `)` and `-`, single spaces between words (`SC Platform`), and `:` or `/` between names (`node1:9100`, `cli/cli`, `Microsoft.Web/sites`), up to 90 characters. Put a value that can have a space in quotes in the query (`WHERE team = '${team}'`); `termetry check` warns when it isn't. This keeps a value from ever [becoming part of a query](how-it-works/security.md#parameter-values). A listed value that breaks the rule isn't offered.
 - Each of several values follows the same rules, and termetry adds the separators and quotes, so a value can never add its own. A value with a space is fine in a format that quotes it (`in (${ns})` in KQL and SQL).
 - A `multi` parameter can't pick a connection, and a connection without a format for several values (GitHub, Azure `metrics`) needs one: `termetry check` says so.
 - Write `$${` for a literal `${`.

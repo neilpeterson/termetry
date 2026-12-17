@@ -99,7 +99,7 @@ The agent reports each of these when it meets one:
 - **Long ranges:** termetry's ranges stop at 30 days, so a trend over months becomes a bar or a table by month, and a panel's own time range is dropped.
 - **Currency units:** termetry has none, so the currency goes in the title.
 - **Links, colors and styling:** data links, fixed series colors, stacking, fill and line widths. termetry draws its own style, and status colors mean the same everywhere.
-- **Parameter values with `:`**, such as a Prometheus `instance` like `host:9100`: the agent picks another label to match on.
+- **IPv6 parameter values**, such as a Prometheus `instance` like `[::1]:9100`: the agent picks another label to match on. (`host:9100` is fine.)
 
 ## Without an agent
 

@@ -507,12 +507,12 @@ func TestParamsNoValidValue(t *testing.T) {
 		m.choices = map[string]choiceList{}
 	}
 	m.choices["env"] = choiceList{key: "k", loading: true}
-	m.onChoices(choicesMsg{name: "env", key: "k", items: []connect.Choice{{Value: "repo:tag"}, {Value: "a;b"}}})
+	m.onChoices(choicesMsg{name: "env", key: "k", items: []connect.Choice{{Value: "repo::tag"}, {Value: "a;b"}}})
 	if !m.failed("env") || m.choices["env"].err != config.ErrNoValidValue {
 		t.Errorf("all refused: failed with the value rule: %+v", m.choices["env"])
 	}
 	m.choices["env"] = choiceList{key: "k2", loading: true}
-	m.onChoices(choicesMsg{name: "env", key: "k2", items: []connect.Choice{{Value: "repo:tag"}, {Value: "ok"}}})
+	m.onChoices(choicesMsg{name: "env", key: "k2", items: []connect.Choice{{Value: "repo::tag"}, {Value: "ok"}}})
 	if m.failed("env") || len(m.choices["env"].items) != 1 {
 		t.Errorf("some pass: the rest are left out quietly: %+v", m.choices["env"])
 	}

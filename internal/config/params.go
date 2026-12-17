@@ -67,8 +67,13 @@ func (p Parameter) Title() string {
 // Microsoft.Web/sites), so no value can close a quoted string. A / only
 // joins two parts; no part is . or .. (#241). Words in a part may be
 // separated by single spaces (#241: SQL names such as "SC Platform"), never
-// at the ends; quote ${name} where a value may have one (Unquoted).
-var valueRE = regexp.MustCompile(`^[A-Za-z0-9._()\-]+( [A-Za-z0-9._()\-]+)*(/[A-Za-z0-9._()\-]+( [A-Za-z0-9._()\-]+)*)*$`)
+// at the ends; quote ${name} where a value may have one (Unquoted). A :
+// only joins two names inside a word (#385: Prometheus instances such as
+// node1:9100), so it never starts or ends a word and never meets a /.
+var valueRE = regexp.MustCompile(`^` + valueWord + `( ` + valueWord + `)*(/` + valueWord + `( ` + valueWord + `)*)*$`)
+
+// valueWord is one word of a value: names joined by single colons.
+const valueWord = `[A-Za-z0-9._()\-]+(:[A-Za-z0-9._()\-]+)*`
 
 // wholePlaceholderRE is a value that is all <placeholder>: a default still
 // to be filled in, which keeps the panes that use it from fetching.
@@ -86,7 +91,7 @@ func CheckValue(v string) error {
 		}
 	}
 	if bad {
-		return fmt.Errorf("value %q: use 1 to 90 letters, digits, . _ ( ) -, single spaces between words, or / (between names)", v)
+		return fmt.Errorf("value %q: use 1 to 90 letters, digits, . _ ( ) -, single spaces between words, or : and / between names", v)
 	}
 	return nil
 }
@@ -682,7 +687,7 @@ func WaitingOn(earlier []Resolved, refs []string) (Resolved, bool) {
 
 // ErrNoValidValue is a listing whose values all fail the value rule
 // (#241): it failed, though the query worked.
-var ErrNoValidValue = errors.New("no value it listed passes the value rule (letters, digits, . _ ( ) -, single spaces between words, and / between names)")
+var ErrNoValidValue = errors.New("no value it listed passes the value rule (letters, digits, . _ ( ) -, single spaces between words, and : and / between names)")
 
 // Unquoted is the ${name}s, of those in names, that q uses outside quotes
 // in its own text (not its connection): a value with a space there could

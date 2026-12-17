@@ -294,3 +294,51 @@ panes:
 		t.Errorf("quoted references: %v", err)
 	}
 }
+
+// TestColonValues: a Prometheus instance (host:port) is a value (#385); it
+// resolves as written into a label match, a regex, a list and a URL.
+func TestColonValues(t *testing.T) {
+	const file = `name: c
+parameters:
+  - name: inst
+    type: choice
+    choices: [node1:9100, 10.0.0.2:9100]
+    multi: true
+  - name: prom
+    type: choice
+    choices: [prom.example.com:9443]
+connections:
+  p: {type: prometheus, url: 'https://${prom}'}
+  la: {type: azure, workspace: 00000000-0000-0000-0000-000000000001}
+panes:
+  - title: up on ${inst}
+    type: line
+    query: {connection: p, kind: range, promql: 'up{instance=~"${inst}"}'}
+  - title: logs
+    type: table
+    query: {connection: la, kind: logs, kql: 'T | where Instance in (${inst})'}
+`
+	d, err := config.Parse([]byte(file), catalog.Catalog{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	r, err := d.Resolve(map[string]string{"inst": "node1:9100,10.0.0.2:9100"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := r.Panes[0].Title; got != "up on node1:9100, 10.0.0.2:9100" {
+		t.Errorf("title %q", got)
+	}
+	if got := r.Panes[0].Query.Params[0].Value.(string); !strings.Contains(got, `instance=~"node1:9100|10\\.0\\.0\\.2:9100"`) {
+		t.Errorf("promql %q", got)
+	}
+	if got := r.Panes[1].Query.Params[0].Value.(string); !strings.Contains(got, `in ('node1:9100','10.0.0.2:9100')`) {
+		t.Errorf("kql %q", got)
+	}
+	if got := r.Connections["p"].Settings["url"]; got != "https://prom.example.com:9443" {
+		t.Errorf("url %v", got)
+	}
+	if _, err := d.Resolve(map[string]string{"inst": "node1::9100"}); err == nil || !strings.Contains(err.Error(), ": and / between names") {
+		t.Errorf("a doubled colon: %v", err)
+	}
+}

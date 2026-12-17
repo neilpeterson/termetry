@@ -2866,7 +2866,7 @@
             "type": "array"
           },
           "default": {
-            "description": "Required for text. A query parameter without one takes its first listed value, or All with all: true. A multi parameter may give a list, and an all one All. Values are 1-90 letters, digits, . _ ( ) or -, single spaces between words, and / between names.",
+            "description": "Required for text. A query parameter without one takes its first listed value, or All with all: true. A multi parameter may give a list, and an all one All. Values are 1-90 letters, digits, . _ ( ) or -, single spaces between words, and : and / between names (node1:9100, owner/repo).",
             "items": {
               "type": "string"
             },
