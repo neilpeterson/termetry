@@ -8,8 +8,6 @@ termetry draws telemetry dashboards in the terminal from YAML files.
 - [Commands](commands.md): every command and flag.
 - [Keys](keys.md): every key.
 - [With an AI agent](agent.md): have an agent write dashboards with you.
-- [Import from Grafana](import.md): convert a Grafana dashboard with your agent, connections first.
-- [Export pictures](export.md): copy or save a dashboard or pane as PNG or SVG, from the app or on a schedule.
 
 **Writing dashboards**
 
@@ -23,6 +21,11 @@ termetry draws telemetry dashboards in the terminal from YAML files.
 **Sources**
 
 - [Connections](connections/README.md): [Azure](connections/azure.md), [GitHub](connections/github.md), [SQL Server](connections/sqlserver.md), [Prometheus](connections/prometheus.md) and [Azure Data Explorer](connections/adx.md).
+
+**Features**
+
+- [Import from Grafana](import.md): convert a Grafana dashboard with your agent, connections first.
+- [Export pictures](export.md): copy or save a dashboard or pane as PNG or SVG, from the app or on a schedule.
 
 **How it works**
 
