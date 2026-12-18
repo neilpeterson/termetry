@@ -1,0 +1,9 @@
+{{- /* A guide's picture is a .jpg in docs/media, by relative path as GitHub reads it; the site serves it at /media. Any other picture fails the build. */ -}}
+{{- $file := path.Join (path.Dir (partial "source.html" .Page)) .Destination -}}
+{{- $pic := false -}}
+{{- if strings.HasPrefix $file "docs/media/" }}{{ $pic = resources.Get (strings.TrimPrefix "docs/" $file) }}{{ end -}}
+{{- with $pic -}}
+<img src="{{ .RelPermalink }}" width="{{ .Width }}" height="{{ .Height }}" alt="{{ $.Text }}" loading="lazy">
+{{- else -}}
+  {{- errorf "%s shows %s, which isn't a .jpg in docs/media" $.Page.Path $.Destination -}}
+{{- end -}}

@@ -25,6 +25,7 @@ module:
     - { source: data, target: data }
     - { source: assets, target: assets }
     - { source: static, target: static }
+    - { source: ../docs/media, target: assets/media, files: ["*.jpg"] }
 outputFormats:
   search: { mediaType: application/json, baseName: search, isPlainText: true, notAlternative: true }
 outputs:
