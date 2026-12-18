@@ -2,7 +2,7 @@
 
 [![ci](https://github.com/neilpeterson/termetry/actions/workflows/ci.yml/badge.svg)](https://github.com/neilpeterson/termetry/actions/workflows/ci.yml) [![OpenSSF Scorecard](https://api.scorecard.dev/projects/github.com/neilpeterson/termetry/badge)](https://scorecard.dev/viewer/?uri=github.com/neilpeterson/termetry)
 
-Beautiful, fast, agent-enabled dashboards for your telemetry, right in the terminal. Chart metrics and logs from many sources, and build dashboards by describing what you want to your coding agent (Claude Code, GitHub Copilot and others), or by editing them yourself. Every dashboard is a YAML file you can version and share.
+Beautiful, fast, agent-enabled dashboards for your telemetry, right in the terminal. Chart metrics and logs from many sources, and build dashboards by describing what you want to your coding agent (Claude Code, GitHub Copilot and others), or by editing them yourself.
 
 termetry is a single binary that needs only a truecolor terminal. It signs in with the tools you already use, such as `az login` and `gh auth login`, and sends no telemetry of its own. See the [full documentation](https://neilpeterson.github.io/termetry/).
 
