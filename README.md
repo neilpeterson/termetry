@@ -6,7 +6,11 @@ Beautiful, fast terminal dashboards for your telemetry: smooth charts, tables, s
 
 ![termetry demo: a streaming Kubernetes cluster dashboard](docs/media/demo.gif)
 
+**[See the agent in action](https://youtu.be/PqfGu0sZOPY)**: a video of an AI agent building a dashboard, live in the terminal.
+
 ## Quickstart
+
+For the best experience, run termetry in [Rex](https://www.superlogical.com/rex): charts draw as smooth images, and your coding agent opens in a split beside the dashboard.
 
 Install it (Homebrew; for Windows or Go see [Install](#install)):
 

@@ -2,6 +2,10 @@
 
 Any AI agent that edits files can build dashboards with you: Claude Code, GitHub Copilot, Codex and others. Keep the dashboard open while it works, and you'll see each change as it's saved.
 
+See it in action (video, on YouTube):
+
+[![Video: Claude Code building a Kubernetes dashboard beside termetry](../media/agent.jpg)](https://youtu.be/PqfGu0sZOPY)
+
 ## Open it from a dashboard
 
 Press `a` in a dashboard to open your coding agent beside it: Claude Code, or GitHub Copilot when Claude Code isn't installed. In Rex, a terminal built on libghostty that termetry can split into panes, it opens in a split with a prompt about the dashboard, and the dashboard reloads as the agent saves. Press `a` again to go back to it. Outside Rex, the command that starts it goes on your clipboard, to run in another terminal.
