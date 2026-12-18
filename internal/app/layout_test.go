@@ -305,6 +305,26 @@ func TestLayoutHeights(t *testing.T) {
 	}
 }
 
+// TestLayoutGaugeHeight (#407): a gauge is 13 rows by default, tall enough
+// for a dial, alone or beside other panes; a height: still wins.
+func TestLayoutGaugeHeight(t *testing.T) {
+	rs, _ := lay("gauge 1/2, gauge 1/2, line full", 200, 50)
+	if rs[0].H != 13 || rs[1].H != 13 || rs[2].Y != 14 {
+		t.Errorf("gauge row: %+v", rs)
+	}
+	rs, _ = lay("gauge 1/2, stat 1/2, line full", 200, 50)
+	if rs[0].H != 13 || rs[1].H != 9 || rs[1].Y != 2 {
+		t.Errorf("gauge beside stat: %+v", rs)
+	}
+	rs, _ = lay("line 1/2, gauge 1/2", 200, 40)
+	if rs[0].H != 40 || rs[1].H != 13 {
+		t.Errorf("gauge beside line: %+v", rs)
+	}
+	if rs, _ := lay("gauge 1/2 h7, line full", 200, 50); rs[0].H != 7 {
+		t.Errorf("gauge with height: %+v", rs)
+	}
+}
+
 // TestLayoutFractionalGolden: mixed widths at 100, 140 and 200 columns.
 func TestLayoutFractionalGolden(t *testing.T) {
 	var b strings.Builder

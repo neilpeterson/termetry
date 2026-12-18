@@ -67,7 +67,7 @@ panes:
 
 ## Heights
 
-Rows share the height of the screen, and the dashboard scrolls if they can't all fit. Stats, bars, pies, heatmaps and text take only the height they need.
+Rows share the height of the screen, and the dashboard scrolls if they can't all fit. Stats, gauges, bars, pies, heatmaps and text take only the height they need.
 
 Set `height` to fix a pane's height in rows, borders included. The smallest you can use:
 
@@ -76,6 +76,7 @@ Set `height` to fix a pane's height in rows, borders included. The smallest you 
 | line, table | 16 |
 | bar, pie, heatmap | 10 |
 | stat | 7, or 11 for big digits |
+| gauge | 7, but a dial needs about 11 (13 without `height`) |
 | text | 3 |
 
 A row with several heights uses the largest. [How charts draw](how-it-works/drawing.md#layout) has the exact rules.

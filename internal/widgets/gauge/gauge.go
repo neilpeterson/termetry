@@ -72,6 +72,7 @@ var Type = widgets.Type{
 	Accepts:   stat.Accepts,
 	New:       func(spec config.Pane) (widgets.Widget, error) { return New(spec) },
 	MinHeight: 7,
+	Height:    13, // a dial needs 9 to 11, by the font and the names (#407)
 	MinWidth:  16,
 	Data:      true,
 }

@@ -62,6 +62,10 @@ type Type struct {
 	// MinHeight is the fewest rows the widget draws in, borders included;
 	// a pane's height: must be at least this.
 	MinHeight int
+	// Height is how tall a compact widget is when its pane has no height:,
+	// borders and the box's padding included (0 = MinHeight plus the
+	// padding), for one that needs more room to look right than to draw.
+	Height int
 	// MinWidth is the fewest columns, borders included; layout widens a
 	// pane's fraction until it fits.
 	MinWidth int

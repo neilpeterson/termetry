@@ -19,7 +19,7 @@ A theme sets the background and the color gradient. Status colors and chart pale
 
 - A row ends when the next pane doesn't fit, and then stretches to fill the width. `2/3` followed by `1/2` is two rows.
 - A pane narrower than its minimum widens a step at a time (`1/4`, `1/3`, `1/2`, `2/3`, `full`). Lines and tables need 48 columns, so on a screen under 100 they each take a row.
-- A row of only small panes keeps its own height: 9 rows for stats; 12 for bars, pies and heatmaps. Text takes what it needs, up to half the screen.
+- A row of only small panes keeps its own height: 9 rows for stats; 13 for gauges; 12 for bars, pies and heatmaps. Text takes what it needs, up to half the screen.
 - A small pane beside a taller one keeps its height and is centered.
 - Every pane has a blank row under its title and above its caption.
 - A pane without `subtitle` shows its source's name: the resource, component or workspace. Notes such as `(truncated)` and `slow (43s)` show even with the caption hidden.
