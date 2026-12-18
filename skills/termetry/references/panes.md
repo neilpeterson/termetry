@@ -1,6 +1,6 @@
 # Pane types
 
-Every pane type, the data it reads, its `options:` and the messages it shows when the data doesn't fit. Minimum heights (borders included): `line` and `table` 16, `stat` 7 (11 for big digits), `gauge` 7 (14 for big digits), `bar`, `pie` and `heatmap` 10, `text` 3. Unknown options are errors.
+Every pane type, the data it reads, its `options:` and the messages it shows when the data doesn't fit. Minimum heights (borders included): `line` and `table` 16, `stat` 7 (11 for big digits), `gauge` 7 (13 by default; 14 for big digits), `bar`, `pie` and `heatmap` 10, `text` 3. Unknown options are errors.
 
 ## line
 
@@ -85,7 +85,7 @@ A value against its range: a 270° arc from min to max, filled to the value, the
 - Data as `stat`: a time series or a single row. Messages: `<n> rows; summarize to one row`.
 - The range: `fields` `min` and `max`; else 0–100 for `unit: percent` and 0–1 for `unit: ratio`; else the lowest and highest value loaded, so a value at the bottom of its range is an empty arc. For counts, set `min: 0` and a `max`.
 - With `thresholds`, the arc and value turn amber or red at warn or critical; else the theme's gradient, or the field's `color`.
-- `height: 14` or more for big digits; too small for an arc, each value is a meter row.
+- 13 rows tall by default; `height: 14` or more for big digits. Too small for an arc (under about 11 rows, or very narrow), each value is a meter row: a flat bar. A pane that shows bars where a dial was meant needs more height.
 
 ```yaml
 name: vm

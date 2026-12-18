@@ -67,4 +67,4 @@ With [thresholds](../fields.md#thresholds), the arc and the value turn amber at 
 
 ## Small panes
 
-Give a gauge `height: 14` or more for big digits in the middle. When a pane is too small for even one arc, it shows each value as a meter row instead.
+A gauge is 13 rows tall unless you set `height:`. Give it `height: 14` or more for big digits in the middle. When a pane is too small for even one arc (shorter than about 11 rows, or very narrow), it shows each value as a meter row instead: a flat bar.

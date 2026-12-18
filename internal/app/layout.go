@@ -28,6 +28,7 @@ func unitWidth(u, dw int) int {
 // paneSize is what layout needs from a pane's widget kind.
 type paneSize struct {
 	minW, minH int
+	height     int // a compact widget's default height (0 = minH and the padding)
 	fit        func(config.Pane, int) int
 }
 
@@ -40,13 +41,19 @@ func sizeOf(p config.Pane, kind func(string) (widgets.Type, bool)) paneSize {
 		if k.MinHeight > 0 {
 			s.minH = k.MinHeight
 		}
+		s.height = k.Height
 		s.fit = k.Fit
 	}
 	// A compact widget grows by the box's padding (#144), so the padding
 	// never takes rows from its content. Fit already counts it; panes that
-	// share the screen fill it as before.
+	// share the screen fill it as before. A widget with a default height of
+	// its own (gauge, #407) takes that instead.
 	if s.compact() && s.fit == nil {
-		s.minH += 2 * render.BoxPad
+		if s.height > 0 {
+			s.minH = s.height
+		} else {
+			s.minH += 2 * render.BoxPad
+		}
 	}
 	return s
 }
@@ -58,7 +65,7 @@ func (s paneSize) compact() bool { return s.minH < config.MinHeight }
 
 // natural is the height a compact widget draws at, w columns wide in a
 // pane area vh rows high: its pane's height:, else what its content needs
-// (Fit, at most half the pane area), else its MinHeight.
+// (Fit, at most half the pane area), else its default height.
 func (s paneSize) natural(p config.Pane, w, vh int) int {
 	if p.Height > 0 {
 		return p.Height

@@ -209,6 +209,23 @@ func TestSmall(t *testing.T) {
 	}
 }
 
+// TestDefaultHeight (#407): at the type's default height gauges are dials,
+// not meter rows: one or several named, with or without threshold labels,
+// in square and tall cells.
+func TestDefaultHeight(t *testing.T) {
+	in := render.Inner(render.Rect{W: 60, H: Type.Height})
+	for _, labels := range []bool{false, true} {
+		p := pane(t, map[string]any{"thresholdLabels": labels}, limits(70, 90))
+		for _, asp := range []float64{0.9, 1, 1.2} {
+			for n := 1; n <= 2; n++ {
+				if _, shown := p.layout(in, make([]Gauge, n), n > 1, asp); shown != n {
+					t.Errorf("%d gauges, labels %v, aspect %v: %d dials", n, labels, asp, shown)
+				}
+			}
+		}
+	}
+}
+
 func TestStates(t *testing.T) {
 	p := pane(t, nil, nil)
 	if plain := draw(p, 40, 14, nil).Plain(); !strings.Contains(plain, "loading") {
